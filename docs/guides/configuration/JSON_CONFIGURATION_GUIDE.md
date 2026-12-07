@@ -7,8 +7,8 @@ preOBD can export its whole configuration as JSON and import it again. Use it to
 - **Keep several setups** on an SD card (street, track, dyno) and swap between them
 - **Edit in bulk** — change a file on your computer instead of typing many commands
 
-> **Board support:** JSON export/import is available on Teensy 3.6/4.0/4.1 and
-> ESP32-S3. It is left out of the Arduino Mega build to fit its flash and RAM.
+> **Board support:** JSON export/import is available on Teensy 3.6/4.0/4.1, the
+> Feather STM32F405 and ESP32-S3. It is left out of the Arduino Mega build to fit its flash and RAM.
 > SD card save/load additionally needs an SD card (built in on Teensy 4.1).
 
 ## Table of Contents

@@ -1,9 +1,25 @@
-# preOBD - Open Source Engine Monitoring System
+<p align="center">
+  <img src="webapp/icon-512.png" alt="preOBD" width="220">
+</p>
+<p align="center">
+  <strong>Open-source engine monitoring for classic cars and other vehicles without OBD-II diagnostics.</strong>
+</p>
 
-**⚠️ BETA SOFTWARE** - See [DISCLAIMER](DISCLAIMER.md) for important safety information.
+<p align="center">
+  <a href="docs/getting-started/GETTING_STARTED.md">Getting Started</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="https://preobd.github.io/preOBD/">Web Bluetooth page</a> ·
+  <a href="docs/reference/SERIAL_COMMANDS.md">Command reference</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-Open-source engine monitoring for classic cars and other vehicles without OBD-II
-diagnostics.
+<p align="center">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <img alt="Boards" src="https://img.shields.io/badge/boards-Teensy%20%C2%B7%20STM32%20%C2%B7%20ESP32--S3%20%C2%B7%20Mega-2e5c34">
+  <img alt="Licence: MIT + NonCommercial" src="https://img.shields.io/badge/licence-MIT%20%2B%20NonCommercial-blue">
+</p>
+
+> **⚠️ BETA SOFTWARE** — See [DISCLAIMER](DISCLAIMER.md) for important safety information.
 
 ---
 
@@ -11,9 +27,10 @@ diagnostics.
 
 preOBD reads the temperature, pressure, voltage, RPM and speed senders a classic
 car already has — or new ones you fit — and makes the readings available on a
-dash LCD, in OBD-II phone apps, in RealDash, and in SD-card logs. It can sound
-alarms and switch relays for fans and pumps. It runs on a Teensy, ESP32-S3,
-Feather STM32F405 or Arduino Mega and is configured by typing commands over USB.
+dash LCD or OLED, in OBD-II phone apps, in RealDash, on CAN gauges and dashes,
+and in SD-card logs. It can sound
+alarms and switch relays for fans and pumps. It runs on a Teensy,
+Feather STM32F405, ESP32-S3 or Arduino Mega and is configured by typing commands over USB.
 
 **What it does:**
 - Reads temperature (thermocouples, VDO/Smiths/Stewart-Warner/AC Delco/Bosch/Jeep senders, NTC thermistors, 0.5–4.5V sensors)
@@ -21,10 +38,11 @@ Feather STM32F405 or Arduino Mega and is configured by typing commands over USB.
 - Reads battery voltage, engine RPM (from the alternator W terminal) and vehicle speed (hall-effect sensors)
 - Reads ambient temperature, pressure and humidity (BME280)
 - Imports OBD-II PIDs from a modern ECU on the CAN bus — mix classic gauges with an engine swap's data
-- Shows readings on a 20×4 LCD
+- Shows readings on a 20×4 LCD, or on the Adafruit FeatherWing OLED 128×64 on the Feather STM32F405
 - Answers OBD-II requests over CAN, so ELM327 adapters and apps such as Torque and OBD Fusion work
 - Emulates an ELM327 over Bluetooth LE, so OBD-II apps can connect with no adapter
 - Streams to RealDash
+- Broadcasts every sensor on CAN for gauges and dashes: preOBD's own frames (`PREOBD`, with a [DBC file](docs/can/preOBD.dbc)) or a Haltech ECU's broadcast (`HALTECH`), so a gauge made for a Haltech shows preOBD's readings with no setup
 - Logs to an SD card or the serial port
 - Sounds alarms and switches 12V relays (cooling fans, pumps, warning lights)
 - Can also be configured and monitored from a browser over Bluetooth, with the [Web Bluetooth page](https://preobd.github.io/preOBD/)
@@ -62,8 +80,8 @@ Type `HELP` on the device for the full command list.
 |-------|-------|
 | **Teensy 4.1** | Recommended — every feature, built-in SD slot, 3 native CAN buses |
 | Teensy 4.0 / 3.6 | Every feature; native CAN |
+| Feather STM32F405 | Every feature; native CAN (bxCAN), built-in SD slot, takes the [OLED FeatherWing](docs/guides/outputs/LCD_DISPLAY_GUIDE.md#oled-featherwing-feather-stm32f405) |
 | ESP32-S3 | Every feature; native CAN (TWAI) |
-| Feather STM32F405 | Every feature; native CAN (bxCAN), built-in SD slot |
 | Arduino Mega 2560 | 5V; up to 8 inputs; no SD logging, RealDash or Bluetooth OBD (8 KB RAM) |
 
 See [Choosing Hardware](docs/getting-started/CHOOSING_HARDWARE.md) for the full comparison.

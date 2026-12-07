@@ -17,7 +17,7 @@ different part on the end of the wire.
 
 | Item | Notes |
 |------|-------|
-| A supported board | **Teensy 4.1** recommended; Arduino Mega 2560, Teensy 4.0/3.6 and ESP32-S3 also work. See [Choosing Hardware](CHOOSING_HARDWARE.md) |
+| A supported board | **Teensy 4.1** recommended; Teensy 4.0/3.6, the Feather STM32F405, the ESP32-S3 and the Arduino Mega 2560 also work. See [Choosing Hardware](CHOOSING_HARDWARE.md) |
 | USB cable | Micro-USB for Teensy; USB-B for the Mega. It must be a *data* cable, not charge-only |
 | Breadboard and jumper wires | |
 | 100 Ω resistor | The "bias" resistor every resistive sender needs |

@@ -6,20 +6,24 @@ CAN, and has room to grow.
 
 ## Board Comparison
 
-| | Teensy 4.1 | Teensy 4.0 | Teensy 3.6 | ESP32-S3 | Feather STM32F405 | Arduino Mega 2560 |
+| | Teensy 4.1 | Teensy 4.0 | Teensy 3.6 | Feather STM32F405 | ESP32-S3 | Arduino Mega 2560 |
 |---|---|---|---|---|---|---|
 | **Recommended** | ✅ Yes | Good | Older | Good | Good | Limited |
 | Logic voltage | 3.3V | 3.3V | 3.3V | 3.3V | 3.3V | 5V |
 | ADC | 12-bit | 12-bit | 13-bit | 12-bit | 12-bit | 10-bit |
-| Max inputs | 40 | 40 | 32 | 32 | 40 | 8 |
-| CAN | 3 × native (FlexCAN) | 3 × native | 2 × native | 1 × native (TWAI) | 1 × native (bxCAN) | 1 × MCP2515 module (SPI) |
-| SD card logging | Built-in slot | External module (`SD_PIN`) | Built-in slot | External module (`SD_PIN`) | Built-in slot | ❌ |
+| Max inputs | 40 | 40 | 32 | 40 | 32 | 8 |
+| CAN | 3 × native (FlexCAN) | 3 × native | 2 × native | 1 × native (bxCAN) | 1 × native (TWAI) | 1 × MCP2515 module (SPI) |
+| SD card logging | Built-in slot | External module (`SD_PIN`) | Built-in slot | Built-in slot | External module (`SD_PIN`) | ❌ |
 | LCD, alarms, relays | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (2 alarm Rules, 2 relays) |
+| OLED FeatherWing display | — | — | — | ✅ | — | — |
 | OBD-II output (Torque, etc.) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | RealDash output | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | ELM327 emulator over Bluetooth | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | JSON backup/restore | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Test mode (simulated sensors) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+
+The boards are listed in the order we recommend them: the Teensys, then the
+Feather STM32F405, then the ESP32-S3, then the Mega.
 
 Every native CAN port needs an external **CAN transceiver** chip or module
 (SN65HVD230 on 3.3V boards, MCP2551/TJA1050 on 5V) — see the
@@ -54,6 +58,9 @@ from the Teensy:
   analog pin, and never connect 12V to BAT.
 - The 20×4 LCD's backpack usually needs **5V**: power it from the **USB** pin.
   SDA/SCL tolerate 5V.
+- **The Adafruit FeatherWing OLED 128×64 stacks on the board** and shows the
+  LCD's readings (`DISPLAY TYPE OLED`). Its buttons share pins with CAN and
+  the nRF link; see the [display guide](../guides/outputs/LCD_DISPLAY_GUIDE.md#oled-featherwing-feather-stm32f405).
 
 ## 3.3V vs 5V
 

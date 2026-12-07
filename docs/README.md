@@ -71,10 +71,12 @@ lists every command.
 ### Outputs
 | Guide | Covers |
 |-------|--------|
-| [LCD Display](guides/outputs/LCD_DISPLAY_GUIDE.md) | 20×4 I2C LCD |
+| [LCD and OLED Display](guides/outputs/LCD_DISPLAY_GUIDE.md) | 20×4 I2C LCD; the OLED FeatherWing on the Feather STM32F405 |
 | [OBD-II Scanners](guides/outputs/OBD2_SCANNER_GUIDE.md) | ELM327 adapters, Torque, OBD Fusion |
 | [Direct BLE OBD](guides/outputs/DIRECT_BLE_OBD_GUIDE.md) | OBD-II apps over Bluetooth, no adapter |
 | [RealDash](guides/outputs/REALDASH_SETUP_GUIDE.md) | RealDash dashboards |
+| [PREOBD CAN frames](can/README.md) | preOBD's own CAN broadcast for gauges and dashes, with a DBC file |
+| [HALTECH CAN frames](can/HALTECH.md) | The Haltech ECU broadcast, for gauges and dashes made for a Haltech |
 | [Data Logging](guides/outputs/DATA_LOGGING_GUIDE.md) | SD card and serial CSV |
 | [Relay Control](guides/outputs/RELAY_CONTROL.md) | Fans, pumps and lights |
 

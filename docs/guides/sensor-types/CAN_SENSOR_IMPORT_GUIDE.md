@@ -131,7 +131,7 @@ refuses it:
   `NOTE: output 0 not started: ...`. It stays enabled but not running
   (`OUTPUT LIST` says so). Move it to another bus (`OUTPUT 0 TRANSPORT`), or
   move or switch off CAN input, and it starts. A `JSON IMPORT` that has both imports the OBD output switched off.
-- **Boards with one CAN bus** (ESP32-S3, Feather STM32F405, Mega) do one job:
+- **Boards with one CAN bus** (Feather STM32F405, ESP32-S3, Mega) do one job:
   read the car with CAN input, or answer gauges with the OBD output. To show
   readings on a phone or dash while CAN input reads the car, use the ELM327
   output (serial or Bluetooth) or RealDash instead of the OBD output.
@@ -162,7 +162,7 @@ round already takes longer than the setting, so only a short table notices it.
 | Teensy 4.1 | 3 | CAN2 is pins 0/1, which is Serial1: with the nRF link use CAN1 (22/23) and CAN3 (30/31) |
 | Teensy 4.0 | 3 | The same; CAN3 is the pair of pads on the underside, 30/31 |
 | Teensy 3.6 | 2 | CAN1 on 3/4, CAN2 on 33/34 |
-| ESP32-S3, Feather STM32F405, Arduino Mega | 1 | One job: CAN input or the OBD output |
+| Feather STM32F405, ESP32-S3, Arduino Mega | 1 | One job: CAN input or the OBD output |
 
 `BUS CAN JSON` reports `pinsFree` for each bus: whether its pins are free to
 bring it up, the same check `BUS CAN <bus> ENABLE` makes. On a Teensy 4 with
