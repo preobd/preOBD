@@ -31,6 +31,11 @@
 // touch, not cached by initAlarmOutput(): that runs only while the alarm output
 // is on, and TEST OUTPUT chirps whatever that state is (#646).
 static inline bool buzzerHeld() { return builtinPinHeld(BPK_BUZZER); }
+// Whether tone() is on. The buzzer is driven only when this changes: on ESP32
+// every tone()/noTone() queues a message to the core's tone task, which then
+// rewrites LEDC, and calling noTone() each pass logged an LEDC error each pass
+// on a board with nothing else on LEDC (#708).
+static bool s_buzzerOn = false;
 #endif
 
 #if INCLUDE_RULES_ENGINE
@@ -105,7 +110,8 @@ void initAlarmOutput() {
 #if INCLUDE_ALARMS && defined(BUZZER_PIN)
     if (buzzerHeld()) {
         pinOutputAt(BUZZER_PIN, LOW);   // silent before the driver turns on
-        platformNoTone(BUZZER_PIN);
+        if (s_buzzerOn) platformNoTone(BUZZER_PIN);   // re-init while sounding
+        s_buzzerOn = false;
     }
 #endif
 
@@ -122,7 +128,10 @@ void initAlarmOutput() {
 // is watching. The mode slot (CONFIG indication) is not the alarm's and stays.
 void stopAlarmOutput() {
 #if INCLUDE_ALARMS && defined(BUZZER_PIN)
-    if (buzzerHeld()) platformNoTone(BUZZER_PIN);
+    if (buzzerHeld() && s_buzzerOn) {
+        platformNoTone(BUZZER_PIN);
+        s_buzzerOn = false;
+    }
 #endif
 #if INCLUDE_LED
     rgbLedRelease(PRIORITY_ALARM);
@@ -234,10 +243,13 @@ void updateAlarmOutput() {
 #if INCLUDE_ALARMS && defined(BUZZER_PIN)
     if (!buzzerHeld()) {
         // Refused at boot: the pin is another function's (§12.5)
-    } else if (unackedSeverity == SEVERITY_ALARM && !isInConfigMode()) {
-        tone(BUZZER_PIN, 700);
     } else {
-        platformNoTone(BUZZER_PIN);
+        const bool sound = unackedSeverity == SEVERITY_ALARM && !isInConfigMode();
+        if (sound != s_buzzerOn) {
+            if (sound) tone(BUZZER_PIN, 700);
+            else platformNoTone(BUZZER_PIN);
+            s_buzzerOn = sound;
+        }
     }
 #endif
 }
@@ -246,6 +258,7 @@ void updateAlarmOutput() {
 bool alarmBuzzerChirp() {
     if (!buzzerHeld()) return false;
     tone(BUZZER_PIN, 700); watchdogReset(); delay(250); platformNoTone(BUZZER_PIN);
+    s_buzzerOn = false;   // a sounding alarm restarts on the next update
     return true;
 }
 #endif

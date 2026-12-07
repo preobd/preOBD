@@ -73,7 +73,7 @@ PIN_CALLS = (
     # Arduino
     "pinMode", "digitalWrite", "digitalWriteFast", "digitalRead",
     "digitalReadFast", "analogWrite", "analogRead", "tone", "noTone",
-    "attachInterrupt", "detachInterrupt", "ledcAttachPin",
+    "attachInterrupt", "detachInterrupt", "ledcAttachPin", "neopixelWrite",
     # preOBD wrappers
     "platformNoTone", "platformAnalogRead",
     "driveAction", "pinWriteLatch", "pinOutputAt", "configureHeldPin", "releaseActionPin",

@@ -22,10 +22,13 @@ Use a **common-cathode** RGB LED (recommended for 3.3V systems):
 
 **Common-anode** LEDs are also supported via the `RGB_COMMON_ANODE` config flag.
 
-**Boards with an on-board NeoPixel** (the Feather STM32F405) use it as the
-status LED instead: its board definition declares the pixel's pin, so there is
-nothing to wire and no `RGB_PIN_*` lines to add (adding them is a build error).
-It runs at reduced brightness (`RGB_NEOPIXEL_BRIGHTNESS`, default 8 of 255).
+**Boards with an on-board NeoPixel** (the Feather STM32F405 and the
+ESP32-S3-DevKitC-1) use it as the status LED instead: its board definition
+declares the pixel's pin, so there is nothing to wire and no `RGB_PIN_*` lines
+to add (adding them is a build error). It runs at reduced brightness
+(`RGB_NEOPIXEL_BRIGHTNESS`, default 8 of 255). The DevKitC-1's pixel is on
+GPIO38 (v1.1); on the older v1.0 it is on GPIO48, so a v1.0 board adds
+`-D RGB_NEOPIXEL_PIN=48` to `boards/esp32s3/wiring.ini`.
 
 ### Pin Assignment
 

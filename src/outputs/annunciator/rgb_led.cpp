@@ -49,6 +49,33 @@ static struct {
 // ============================================================================
 
 #if defined(RGB_NEOPIXEL_PIN)
+// Adafruit_NeoPixel::setBrightness(b) scaled by (c * (b + 1)) >> 8; same here
+// so the levels chosen with it on the bench still hold.
+static inline uint8_t neoScale(uint8_t c) {
+    return (uint8_t)(((uint16_t)c * (RGB_NEOPIXEL_BRIGHTNESS + 1)) >> 8);
+}
+#endif
+
+#if defined(RGB_NEOPIXEL_PIN) && defined(ESP32)
+// One WS2812 through the core's neopixelWrite(), which sends the 24 bits on
+// the RMT peripheral (not LEDC, so tone() on the buzzer can't take it over).
+// It blocks for the ~30 us frame; writeColor() only sends on a change (#708).
+
+static void writeColor(RGBColor c) {
+    const uint8_t rgb[3] = { neoScale(c.r), neoScale(c.g), neoScale(c.b) };
+    // A pulse calls this ~255 times a second for 9 distinct levels at
+    // brightness 8; skip the repeats.
+    static uint8_t last[3] = { 0xFF, 0xFF, 0xFF };
+    if (memcmp(rgb, last, sizeof(rgb)) == 0) return;
+    memcpy(last, rgb, sizeof(rgb));
+    neopixelWrite(RGB_NEOPIXEL_PIN, rgb[0], rgb[1], rgb[2]);
+}
+
+static void initOutput() {
+    neopixelWrite(RGB_NEOPIXEL_PIN, 0, 0, 0);
+}
+
+#elif defined(RGB_NEOPIXEL_PIN)
 // One WS2812 on a single data pin, bit-banged with interrupts masked for the
 // 24 bits (~30 us); writeColor() only runs when the color changes. Bits are
 // timed on the DWT cycle counter. Not Adafruit_NeoPixel: on STM32 it times
@@ -56,17 +83,11 @@ static struct {
 // tick per show() -- the CONFIG-mode pulse ran the clock ~28% fast and RPM
 // read 25-50% low (#100).
 #if !defined(ARDUINO_ARCH_STM32)
-#error "RGB_NEOPIXEL_PIN: the WS2812 driver is STM32-only (DWT cycle counter + GPIO BSRR)"
+#error "RGB_NEOPIXEL_PIN: no WS2812 driver for this platform (STM32 and ESP32 have one)"
 #endif
 
 static GPIO_TypeDef* neoPort;
 static uint32_t neoMask;
-
-// Adafruit_NeoPixel::setBrightness(b) scaled by (c * (b + 1)) >> 8; same here
-// so the levels chosen with it on the bench still hold.
-static inline uint8_t neoScale(uint8_t c) {
-    return (uint8_t)(((uint16_t)c * (RGB_NEOPIXEL_BRIGHTNESS + 1)) >> 8);
-}
 
 static void writeColor(RGBColor c) {
     const uint8_t grb[3] = { neoScale(c.g), neoScale(c.r), neoScale(c.b) };
@@ -108,30 +129,25 @@ static void initOutput() {
 }
 
 #elif defined(ESP32)
-// ESP32 uses LEDC peripheral for PWM
-// Channel assignment: R=0, G=1, B=2
-static const uint8_t LEDC_FREQ = 5000;  // 5kHz PWM frequency
-static const uint8_t LEDC_RESOLUTION = 8;  // 8-bit resolution (0-255)
+// ESP32 with three discrete channels uses the LEDC peripheral. Channels 2-4:
+// the core's tone() (the buzzer) takes LEDC channel 0 (#708).
+static const uint32_t LEDC_FREQ = 5000;    // 5 kHz PWM
+static const uint8_t LEDC_RESOLUTION = 8;  // 8-bit duty (0-255)
+static const uint8_t LEDC_CH_R = 2, LEDC_CH_G = 3, LEDC_CH_B = 4;
 
 static void initOutput() {
-    // Configure LEDC channels
-    ledcSetup(0, LEDC_FREQ, LEDC_RESOLUTION);  // Red channel
-    ledcSetup(1, LEDC_FREQ, LEDC_RESOLUTION);  // Green channel
-    ledcSetup(2, LEDC_FREQ, LEDC_RESOLUTION);  // Blue channel
+    ledcSetup(LEDC_CH_R, LEDC_FREQ, LEDC_RESOLUTION);
+    ledcSetup(LEDC_CH_G, LEDC_FREQ, LEDC_RESOLUTION);
+    ledcSetup(LEDC_CH_B, LEDC_FREQ, LEDC_RESOLUTION);
 
-    // Attach pins to channels
-    ledcAttachPin(RGB_PIN_R, 0);
-    ledcAttachPin(RGB_PIN_G, 1);
-    ledcAttachPin(RGB_PIN_B, 2);
+    ledcAttachPin(RGB_PIN_R, LEDC_CH_R);
+    ledcAttachPin(RGB_PIN_G, LEDC_CH_G);
+    ledcAttachPin(RGB_PIN_B, LEDC_CH_B);
 }
 
 static void writePWM(uint8_t pin, uint8_t value) {
-    // Determine channel from pin
-    uint8_t channel;
-    if (pin == RGB_PIN_R) channel = 0;
-    else if (pin == RGB_PIN_G) channel = 1;
-    else channel = 2;
-
+    const uint8_t channel = pin == RGB_PIN_R ? LEDC_CH_R
+                          : pin == RGB_PIN_G ? LEDC_CH_G : LEDC_CH_B;
     ledcWrite(channel, value);
 }
 

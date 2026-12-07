@@ -147,7 +147,9 @@ src/core/platform.h  define:platformNoTone  noTone  pin   # MACRO: platform help
 # ---------------------------------------------------------------------------
 # RATCHET TARGETS -- each goes when its issue is fixed; CI refuses a rise above main.
 # None left since #646 (2026-11-15). The CLAIMED lines below were listed here first.
-src/outputs/annunciator/rgb_led.cpp  initOutput  digitalWrite  RGB_NEOPIXEL_PIN   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:233, #587)
-src/outputs/annunciator/rgb_led.cpp  initOutput  pinMode  RGB_NEOPIXEL_PIN,OUTPUT   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:233, #587)
+src/outputs/annunciator/rgb_led.cpp  initOutput  neopixelWrite  RGB_NEOPIXEL_PIN   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:249, #708)
+src/outputs/annunciator/rgb_led.cpp  writeColor  neopixelWrite  RGB_NEOPIXEL_PIN   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:249, #708)
+src/outputs/annunciator/rgb_led.cpp  initOutput  digitalWrite  RGB_NEOPIXEL_PIN   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:249, #587)
+src/outputs/annunciator/rgb_led.cpp  initOutput  pinMode  RGB_NEOPIXEL_PIN,OUTPUT   # CLAIMED: the NeoPixel claimPins() result is checked and initRGBLed() returns on refusal (rgb_led.cpp:249, #587)
 src/rules/rules_manager.cpp  driveAction  digitalWrite  a.target   # CLAIMED: driveAction() runs only for a slot rulesActionDriven() says holds its pin (§12.5, #646)
 src/rules/rules_manager.cpp  rulesActionsUpdate  driveAction  a   # CLAIMED: driveAction() runs only for a slot rulesActionDriven() says holds its pin (§12.5, #646)

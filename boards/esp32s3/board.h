@@ -26,6 +26,15 @@
 #define BOARD_RESERVED_PINS    26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 #define BOARD_RESERVED_NAME    "Module flash/PSRAM"
 
+// On-board RGB pixel (WS2812): the status LED. GPIO38 on the DevKitC-1 v1.1,
+// the current board (benched, #708). The v1.0 had it on GPIO48 (the core's
+// PIN_NEOPIXEL still says 48), so a v1.0 unit sets -D RGB_NEOPIXEL_PIN=48 in
+// wiring.ini. resolve.h turns this into INCLUDE_LED; don't wire
+// RGB_PIN_R/G/B as well.
+#ifndef RGB_NEOPIXEL_PIN
+#define RGB_NEOPIXEL_PIN       38
+#endif
+
 // ===== FEATURE CAPABILITY (what this board CAN do) =====
 // Declared by presence: a board that can't simply omits the line. Never 0.
 // boards/resolve.h turns each of these into the INCLUDE_* flag src/ tests.
@@ -68,5 +77,5 @@
 #define JSON_IMPORT_MAX_BYTES       16384
 
 // WIRED (set in wiring.ini, derived by boards/resolve.h):
-//   RGB_PIN_R/G/B → INCLUDE_LED   USER_BUTTON_PIN → INCLUDE_USER_BUTTON
+//   (status LED: on-board pixel above)   USER_BUTTON_PIN → INCLUDE_USER_BUTTON
 //   BUZZER_PIN (buzzer)   external SD_PIN → INCLUDE_SD_LOGGING   TEST_MODE_PIN (trigger)

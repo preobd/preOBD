@@ -5,9 +5,7 @@
 
 [esp32s3dev]
 wiring =
-;    -D RGB_PIN_R=11       ; RGB status LED (PWM-capable GPIO)
-;    -D RGB_PIN_G=12
-;    -D RGB_PIN_B=13
+;    -D RGB_NEOPIXEL_PIN=48 ; DevKitC-1 v1.0 only: its on-board pixel (the status LED) is on GPIO48, not 38
 ;    -D BUZZER_PIN=3       ; alarm buzzer (tone output)
 ;    -D USER_BUTTON_PIN=5  ; CONFIG-on-boot / silence button
 ;    -D TEST_MODE_PIN=14   ; hold LOW at boot to enter test mode (optional)
