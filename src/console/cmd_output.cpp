@@ -95,7 +95,11 @@ static FLASHMEM void printTransportsFor(OutputFormat fmt) {
     case FMT_PREOBD:   msg.control.println(FTXT("CAN1-CAN3")); break;
     case FMT_HALTECH:  msg.control.println(FTXT("CAN1-CAN3, at 1 Mbit/s")); break;
 #endif
+#if defined(ESP32)
+    case FMT_ELM327:   msg.control.println(FTXT("SERIAL1-8, ESP32_BT or BLE")); break;
+#else
     case FMT_ELM327:   msg.control.println(FTXT("SERIAL1-8 or BLE")); break;
+#endif
     default:           msg.control.println(FTXT("nothing in this build")); break;
     }
 }

@@ -212,9 +212,9 @@ bool outputTransportAllowed(OutputFormat format, uint8_t t) {
     // RealDash on a stream, or on BLE: the nRF's data channel (FFE1, #612 2c)
     case FMT_REALDASH: return k == OTK_STREAM || k == OTK_BLE;
     case FMT_OBD:      return k == OTK_CAN;
-    // ELM327 runs on a serial port or BLE (USB is the console's; ESP32 BT has
-    // no ELM327 binding)
-    case FMT_ELM327:   return (k == OTK_STREAM && outputTransportSerialPort(t) != 0xFF) ||
+    // ELM327 runs on a serial port, the ESP32-S3's built-in BLE (like an HM-10
+    // on a serial port, #714) or BLE (USB is the console's)
+    case FMT_ELM327:   return (k == OTK_STREAM && (outputTransportSerialPort(t) != 0xFF || t == OT_ESP32_BT)) ||
                               k == OTK_BLE;   // OT_BLE is on the board only with the framed link
 #if INCLUDE_CAN_LAYOUTS
     case FMT_PREOBD:

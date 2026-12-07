@@ -75,6 +75,16 @@ shows `<id>: ELM327 on SERIAL2 - enabled`. The emulator answers only the inputs
 routed to its output (a new input is routed to every output; `INFO <pin> ROUTE`
 shows it).
 
+**On an ESP32-S3** no HM-10 is needed either: its built-in Bluetooth looks
+like an HM-10 to the phone (device "preOBD"). It carries the ELM327 emulator
+or the console, one at a time:
+
+```
+CONSOLE TRANSPORT NONE SECONDARY   # only if the console was on ESP32_BT
+OUTPUT ADD ELM327 ESP32_BT
+SAVE
+```
+
 **With the nRF52840 coprocessor** (on a framed port) no HM-10 is needed: an
 ELM327 output on `BLE` is on by default, and phone OBD apps find the device as
 "preOBD-xxxx". BLE carries one data output, so if a RealDash output holds `BLE`

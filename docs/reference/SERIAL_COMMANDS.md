@@ -643,6 +643,9 @@ OUTPUT ADD OBD CAN1
 BUS SERIAL 2 ENABLE 38400
 OUTPUT ADD ELM327 SERIAL2
 
+# ESP32-S3: the ELM327 emulator on the built-in Bluetooth (not with the console on it)
+OUTPUT ADD ELM327 ESP32_BT
+
 # RealDash on an HC-05 on Serial5, at 50 ms for smooth gauges
 BUS SERIAL 5 ENABLE 115200
 OUTPUT ADD REALDASH SERIAL5 INTERVAL 50

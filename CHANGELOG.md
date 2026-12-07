@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- ESP32-S3: the ELM327 emulator runs on the built-in Bluetooth (`OUTPUT ADD ELM327 ESP32_BT`), which now presents itself like an HM-10, so phone OBD apps connect with no Bluetooth module; it carries the emulator or the command line, one at a time
 - `SYSTEM STATUS` says whether there are unsaved changes (`Unsaved changes: yes|no`): it compares the configuration with what the next boot would load, so changing a setting and changing it back reads as saved; Bluetooth clients get the same answer from the status frame and `SYSTEM DUMP JSON` (not on the Mega)
 
 ### Changed

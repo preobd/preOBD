@@ -162,7 +162,7 @@ void BleSerial::end()
 
 void BleSerial::onWrite(BLECharacteristic *pCharacteristic)
 {
-	if (pCharacteristic->getUUID().toString() == BLE_RX_UUID)
+	if (pCharacteristic == RxCharacteristic)   // preOBD patch (#714): one characteristic, no UUID string match
 	{
 		std::string value = pCharacteristic->getValue();
 
@@ -177,26 +177,22 @@ void BleSerial::SetupSerialService()
 
 	SerialService = Server->createService(BLE_SERIAL_SERVICE_UUID);
 
+	// preOBD patch (#714): one FFE1 characteristic for both directions, as an
+	// HM-10 has (BleSerial.h). Write with and without response: OBD apps use
+	// either.
 	RxCharacteristic = SerialService->createCharacteristic(
-		BLE_RX_UUID, BLECharacteristic::PROPERTY_WRITE);
-
-	TxCharacteristic = SerialService->createCharacteristic(
-		BLE_TX_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+		BLE_RX_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE |
+		BLECharacteristic::PROPERTY_WRITE_NR | BLECharacteristic::PROPERTY_NOTIFY);
+	TxCharacteristic = RxCharacteristic;
 
 	// preOBD patch (#709): plain READ/WRITE, not *_ENCRYPTED. Upstream asks for
 	// an encrypted link but sets up no pairing, so a central that doesn't
 	// start pairing itself (macOS, so Chrome's Web Bluetooth there) has every
-	// write refused. preOBD's S3 BLE is a transparent text console, like the
-	// HM-10/Bluefruit NUS path the webapp's terminal mode uses (ARCHITECTURE
-	// §6.4), which isn't encrypted either.
-	TxCharacteristic->setAccessPermissions(ESP_GATT_PERM_READ);
-	RxCharacteristic->setAccessPermissions(ESP_GATT_PERM_WRITE);
+	// write refused. preOBD's S3 BLE is a transparent text console, like an
+	// HM-10 (ARCHITECTURE §6.4), which isn't encrypted either.
+	RxCharacteristic->setAccessPermissions((esp_gatt_perm_t)(ESP_GATT_PERM_READ | ESP_GATT_PERM_WRITE));
 
-	TxCharacteristic->addDescriptor(new BLE2902());
 	RxCharacteristic->addDescriptor(new BLE2902());
-
-	TxCharacteristic->setReadProperty(true);
-	RxCharacteristic->setWriteProperty(true);
 	RxCharacteristic->setCallbacks(this);
 	SerialService->start();
 }

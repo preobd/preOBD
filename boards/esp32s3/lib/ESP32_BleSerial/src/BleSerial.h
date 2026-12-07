@@ -69,12 +69,14 @@ private:
 
 	bool checkMTU();
 	/*
-	Bluetooth LE GATT UUIDs for the Nordic UART profile
-	Change UUID here if required
+	preOBD patch (#714): the HM-10 layout, not the Nordic UART profile. One
+	service FFE0 with one characteristic FFE1 that takes writes and sends
+	notifies, as an HM-10 does: what BLE OBD apps look for, and the webapp
+	connects to it like any HM-10. RX and TX are the same characteristic.
 	*/
-	const char *BLE_SERIAL_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-	const char *BLE_RX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-	const char *BLE_TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+	const char *BLE_SERIAL_SERVICE_UUID = "FFE0";   // 16-bit, as an HM-10 advertises it
+	const char *BLE_RX_UUID = "FFE1";
+	const char *BLE_TX_UUID = "FFE1";
 
 	bool started = false;
 };

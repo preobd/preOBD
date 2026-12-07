@@ -58,7 +58,8 @@ extern void updateAlarmOutput();
 extern void stopAlarmOutput();
 
 #if INCLUDE_ELM327
-extern void initELM327(uint8_t id);
+extern void initELM327(uint8_t id, Stream* stream);
+static Stream* elm327StreamFor(uint8_t transport);   // below, beside TransportPrint
 extern void updateELM327();
 extern void stopELM327();
 extern void noteELM327PortState(uint8_t id);
@@ -116,7 +117,7 @@ static FLASHMEM bool startOutput(uint8_t id) {
         // BLE outputs run only while the framed link is up (#612 2c)
         if (r->transport == OT_BLE) { Elm327Framed::start(id); running = bleLinkUp(); break; }
 #endif
-        initELM327(id);
+        initELM327(id, elm327StreamFor(r->transport));
         running = elm327BoundPort() != 0xFF;
         break;
 #endif
@@ -198,6 +199,33 @@ public:
     size_t write(const uint8_t* b, size_t n) override { return t->write(b, n); }
 };
 static TransportPrint streamOut;
+
+#if INCLUDE_ELM327
+// A transport as a Stream, for ELM327 on a stream that isn't a serial port:
+// the ESP32-S3's built-in BLE (ESP32_BT, #714). Its replies go through the
+// transport's own write, so they get its chunked, congestion-aware sending.
+class TransportStream : public Stream {
+public:
+    TransportInterface* t = nullptr;
+    int available() override { return t->available(); }
+    int read() override { return t->read(); }
+    int peek() override { return t->peek(); }
+    size_t write(uint8_t c) override { return t->write(c); }
+    size_t write(const uint8_t* b, size_t n) override { return t->write(b, n); }
+    void flush() override { t->flush(); }
+};
+static TransportStream elm327Stream;
+
+// The stream an ELM327 output on `transport` answers on when it isn't a
+// serial port (initELM327() finds those itself); nullptr if not started
+static Stream* elm327StreamFor(uint8_t transport) {
+    if (outputTransportSerialPort(transport) != 0xFF) return nullptr;
+    TransportInterface* t = transportGet(transport);
+    if (!t) return nullptr;
+    elm327Stream.t = t;
+    return &elm327Stream;
+}
+#endif
 
 // Has the console fallen back to USB (#558)? Asked of the console through a
 // probe main.cpp registers (console/console_routing.h: consoleOnUsbFallback),

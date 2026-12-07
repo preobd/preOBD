@@ -37,7 +37,8 @@ public:
     explicit ELM327Output(uint8_t routeId);
     void setRouteId(uint8_t id) { _routeId = id; }
 
-    // Assign the stream it answers on: initELM327() for the serial port,
+    // Assign the stream it answers on: initELM327() for the serial port or
+    // the ESP32-S3's built-in BLE,
     // Elm327Framed::init() for BLE. Pass nullptr to detach.
     void setSerial(Stream* serial);
 

@@ -28,15 +28,26 @@ ELM327Output elm327Output(OUT_ID_NONE);   // the ELM327 output on a serial port;
 // ===== OUTPUT MODULE FREE FUNCTIONS (called by output_manager) =====
 
 static uint8_t boundPort = 0xFF;   // the port elm327Output is bound to
+static const uint8_t BOUND_STREAM = 0xFE;   // bound to a stream that isn't a serial port
 
-// Bind ELM327 output <id> to its record's serial port, unbinding from any
-// other first: OUTPUT ADD, OUTPUT <id> ENABLE | TRANSPORT and an imported
-// port change all take effect at once (#611, #612)
-void initELM327(uint8_t id) {
+// Bind ELM327 output <id> to its record's serial port, or to `stream` when
+// its transport isn't one (the ESP32-S3's built-in BLE, #714; output_manager
+// resolves it), unbinding from any other first: OUTPUT ADD, OUTPUT <id>
+// ENABLE | TRANSPORT and an imported port change all take effect at once
+// (#611, #612)
+void initELM327(uint8_t id, Stream* stream) {
     elm327Output.end();
     boundPort = 0xFF;
     const uint8_t port = outputTransportSerialPort(outputTransportOf(id));
-    if (port == 0xFF) return;
+    if (port == 0xFF) {
+        if (!stream) return;
+        elm327Output.setRouteId(id);
+        elm327Output.setSerial(stream);
+        elm327Output.begin();
+        boundPort = BOUND_STREAM;
+        msg.debug.info(TAG_ELM327, "ELM327 emulator active on built-in Bluetooth");
+        return;
+    }
     elm327Output.setRouteId(id);
 
     Stream* ser = getSerialPort(port);
