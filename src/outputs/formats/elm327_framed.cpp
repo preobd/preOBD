@@ -12,8 +12,6 @@
 #include <Arduino.h>
 #include <string.h>
 
-#include "../../transports/frame_codec.h"
-#include "../../transports/transport_mux.h"
 #include "output_elm327.h"
 #include "../table/output_table.h"   // OUT_ID_* route bits (#612)
 
@@ -92,7 +90,7 @@ FramedElmStream g_bridge;
 ELM327Output    g_elm(OUT_ID_NONE);  // route id set by start() (#612); dedicated instance: per-channel session state, kept
                         // independent of the serial-bound elm327Output singleton
 
-// Largest 0x30 payload we send. MuxTransport::sendFrame refuses a frame
+// Largest 0x30 payload we send (kMaxFramePayload). The sender refuses a frame
 // until the whole encoded frame (payload + 5) fits in the UART's free TX
 // space, and Teensy 4's Serial1 ring is only 64 bytes. A bigger frame is
 // therefore refused forever: it stays at the head of this queue, and every
@@ -100,18 +98,16 @@ ELM327Output    g_elm(OUT_ID_NONE);  // route id set by start() (#612); dedicate
 // for good. A 0x70 boost reply with headers and spaces on (~60-68 bytes)
 // did exactly that. ELM327 text is a byte stream that apps read up to the
 // '>' prompt, so splitting a reply across frames changes nothing they see.
-constexpr size_t kMaxElmFramePayload = 32;
-static_assert(kMaxElmFramePayload + FRAME_HEADER_BYTES + 1 <= kMuxMaxSendableFrame,
-              "an ELM327 frame must fit the smallest UART TX buffer");
+// main.cpp static_asserts it fits the smallest UART TX buffer.
+constexpr size_t kMaxElmFramePayload = kMaxFramePayload;
 
 // Send as many 0x30 frames as the transport accepts; stop at the first
 // back-pressured send and leave the remainder for the next handleInbound call.
-void drainOut(MuxTransport& out) {
+void drainOut(void* link, FramedSend send) {
     while (g_bridge.outPending() > 0) {
         size_t n = g_bridge.outPending();
         if (n > kMaxElmFramePayload) n = kMaxElmFramePayload;
-        if (!out.sendFrame(FRAME_TYPE_HM10, g_bridge.outPtr(),
-                           static_cast<uint16_t>(n))) {
+        if (!send(link, kFrameType, g_bridge.outPtr(), static_cast<uint16_t>(n))) {
             return;
         }
         g_bridge.outConsume(n);
@@ -137,13 +133,13 @@ void stop() {
     g_bridge.clear();
 }
 
-void handleInbound(const uint8_t* payload, uint16_t len, MuxTransport& out) {
+void handleInbound(const uint8_t* payload, uint16_t len, void* link, FramedSend send) {
     // No enabled ELM327-on-BLE output: the request goes unanswered, as with no
     // adapter on the far end
     if (!s_active) return;
     // Flush anything a prior call couldn't send before generating more output,
     // so responses stay in order on the wire.
-    drainOut(out);
+    drainOut(link, send);
 
     size_t i = 0;
     do {
@@ -152,12 +148,12 @@ void handleInbound(const uint8_t* payload, uint16_t len, MuxTransport& out) {
         g_bridge.loadIn(payload + i, n);
         g_elm.update();          // consumes the chunk; may emit a response
         i += n;
-        drainOut(out);
+        drainOut(link, send);
     } while (i < len);
 }
 
-void poll(MuxTransport& out) {
-    drainOut(out);
+void poll(void* link, FramedSend send) {
+    drainOut(link, send);
 }
 
 } // namespace Elm327Framed
@@ -167,8 +163,8 @@ void poll(MuxTransport& out) {
 namespace Elm327Framed {
 void start(uint8_t) {}
 void stop() {}
-void handleInbound(const uint8_t*, uint16_t, MuxTransport&) {}
-void poll(MuxTransport&) {}
+void handleInbound(const uint8_t*, uint16_t, void*, FramedSend) {}
+void poll(void*, FramedSend) {}
 }  // namespace Elm327Framed
 
 #endif

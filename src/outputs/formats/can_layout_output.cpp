@@ -14,8 +14,7 @@
 #include "can_layout_output.h"
 #include "can_layout.h"
 #include "../table/output_table.h"
-#include "../../buses/can_bus.h"
-#include "../../hal/bus_defaults.h"   // NUM_CAN_BUSES: a layout port per bus
+#include "../../buses/can_bus.h"   // also NUM_CAN_BUSES: a layout port per bus
 #include "../../inputs/input.h"
 #include "../../inputs/pressure_reference.h"   // baroReferenceBar: absolute fields (§14.8)
 #include "../../inputs/input_manager.h"

@@ -317,7 +317,4 @@ transports -> core          # was storage -> core (4; now from sd_manager.cpp):
 # nothing). Format: FORMATS <path under src/> -> <hal|transports>
 # ---------------------------------------------------------------------------
 
-FORMATS outputs/formats/can_layout_output.cpp -> hal         # #616: hal/bus_defaults.h (default bus numbers).
-FORMATS outputs/formats/elm327_framed.cpp -> transports      # #616: frame_codec.h, transport_mux.h -- the framed ELM327 sender.
-FORMATS outputs/formats/realdash_framed.cpp -> transports    # #616: frame_codec.h, transport_mux.h -- the framed RealDash sender.
 FORMATS outputs/formats/output_sdlog.cpp -> transports       # #616: sd_fs.h, sd_manager.h, sd_status_json.h (the status report moved here from formats/ in #616).

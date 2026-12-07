@@ -25,8 +25,17 @@
 #define REALDASH_FRAMED_H
 
 #include <Arduino.h>
+#include "framed_send.h"
 
 namespace RealdashFramed {
+
+// The frame type this module sends (FRAME_TYPE_HM10_STREAM) and the most
+// payload it puts in one frame (3 RealDash frames). main.cpp static_asserts
+// both against transports/ (#528) and registers the framed link's send hook;
+// with none registered nothing is sent.
+constexpr uint8_t kFrameType = 0x31;
+constexpr size_t  kMaxFramePayload = 48;
+void setSender(FramedSend send, void* link);
 
 // The output starts and stops (output_manager.cpp)
 void start();

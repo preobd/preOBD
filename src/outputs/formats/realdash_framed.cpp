@@ -11,19 +11,14 @@
 
 #if INCLUDE_FRAMED_TRANSPORT && INCLUDE_REALDASH
 
-#include "../../transports/transport_mux.h"
-#include "../../transports/frame_codec.h"
-
-extern MuxTransport hwSerial1;   // the framed port (main.cpp); as the applink broadcasters
-
 namespace RealdashFramed {
 
 namespace {
 
 constexpr size_t kUnit = 16;                       // one RealDash frame
 constexpr size_t kUnitsPerFrame = 3;               // 48 B payload + 5 = 53 B on the wire
-static_assert(kUnitsPerFrame * kUnit + FRAME_HEADER_BYTES + 1 <= kMuxMaxSendableFrame,
-              "a RealDash 0x31 frame must fit the smallest UART TX buffer (#528)");
+static_assert(kUnitsPerFrame * kUnit == kMaxFramePayload,
+              "kMaxFramePayload (checked against the UART TX buffer in main.cpp, #528)");
 
 // The pass's bytes. On Teensy 4 in RAM2 (DMAMEM): RAM1 is the stack's
 DMAMEM uint8_t s_passBuf[MAX_INPUTS * kUnit];
@@ -49,11 +44,15 @@ public:
     void clear() { len = sent = 0; }
 };
 
+FramedSend s_send = nullptr;   // the framed link (main.cpp)
+void*      s_link = nullptr;
 PassBuffer s_pass;
 bool s_active = false;
 uint32_t s_skipped = 0;
 
 }  // namespace
+
+void setSender(FramedSend send, void* link) { s_send = send; s_link = link; }
 
 void start() { s_pass.clear(); s_active = true; }
 void stop()  { s_active = false; s_pass.clear(); }
@@ -66,12 +65,12 @@ Print* beginPass() {
 }
 
 void tick() {
-    if (!s_active) return;
+    if (!s_active || !s_send) return;
     const size_t whole = (s_pass.len / kUnit) * kUnit;   // a short tail is never sent
     while (s_pass.sent < whole) {
         size_t n = whole - s_pass.sent;
         if (n > kUnitsPerFrame * kUnit) n = kUnitsPerFrame * kUnit;
-        if (!hwSerial1.sendFrame(FRAME_TYPE_HM10_STREAM, s_passBuf + s_pass.sent, (uint16_t)n)) return;
+        if (!s_send(s_link, kFrameType, s_passBuf + s_pass.sent, (uint16_t)n)) return;
         s_pass.sent += n;
     }
 }
@@ -83,6 +82,7 @@ uint32_t skippedPasses() { return s_skipped; }
 #else
 
 namespace RealdashFramed {
+void setSender(FramedSend, void*) {}
 void start() {}
 void stop() {}
 Print* beginPass() { return nullptr; }

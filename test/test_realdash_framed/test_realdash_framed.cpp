@@ -11,6 +11,7 @@
 #include <Arduino.h>
 #include <string.h>
 
+#include "../../src/transports/transport_mux.h"   // the mock link (the format itself includes none)
 #include "../../src/outputs/formats/realdash_framed.cpp"
 
 static uint8_t  g_cap[2048];
@@ -41,6 +42,10 @@ int    MuxTransport::peek() { return -1; }
 void   MuxTransport::flush() {}
 void   MuxTransport::update() {}
 MuxTransport hwSerial1(nullptr, "SERIAL1", 115200);
+// The send hook main.cpp wires (sendOnMux): a frame goes to the mock transport
+static bool testSend(void* link, uint8_t type, const uint8_t* p, uint16_t n) {
+    return static_cast<MuxTransport*>(link)->sendFrame(type, p, n);
+}
 
 // n RealDash-shaped units; unit i is 44 33 22 11, then i and NULs
 static void writeUnits(Print& p, int n, uint8_t* expect) {
@@ -53,6 +58,7 @@ static void writeUnits(Print& p, int n, uint8_t* expect) {
 
 void setUp(void) {
     g_capLen = 0; g_frames = 0; g_onlyStream = true; g_maxLen = 0; g_badUnit = false; g_sendOkFor = 1 << 30;
+    RealdashFramed::setSender(testSend, &hwSerial1);
     RealdashFramed::stop();
     RealdashFramed::start();
 }
@@ -107,11 +113,22 @@ static void test_stopped_it_sends_nothing(void) {
     TEST_ASSERT_EQUAL_INT(0, g_frames);
 }
 
+// No framed link registered (a build without it): the pass stays queued, nothing is sent
+static void test_no_sender_sends_nothing(void) {
+    RealdashFramed::setSender(nullptr, nullptr);
+    Print* p = RealdashFramed::beginPass();
+    static uint8_t expect[16];
+    writeUnits(*p, 1, expect);
+    RealdashFramed::tick();
+    TEST_ASSERT_EQUAL_INT(0, g_frames);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_a_pass_goes_out_as_0x31_frames_of_whole_units);
     RUN_TEST(test_a_refused_send_resumes_next_tick_without_splitting_a_frame);
     RUN_TEST(test_a_short_tail_is_never_sent);
     RUN_TEST(test_stopped_it_sends_nothing);
+    RUN_TEST(test_no_sender_sends_nothing);
     return UNITY_END();
 }

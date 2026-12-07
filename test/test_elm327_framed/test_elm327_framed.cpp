@@ -21,6 +21,7 @@
 
 // ---- canned OBD layer (real obd_query.cpp deliberately not compiled) ----
 #include "../../src/outputs/formats/obd_query.h"
+#include "../../src/transports/transport_mux.h"   // the mock link (the format itself includes none)
 static uint8_t g_lastRouteId = 0xEE;   // the route id the parser asked with
 bool obdQuery_resolve(uint8_t mode, uint8_t pid, uint8_t* out, uint8_t* outLen, uint8_t routeId) {
     g_lastRouteId = routeId;
@@ -85,6 +86,10 @@ void   MuxTransport::flush() {}
 void   MuxTransport::update() {}
 
 static MuxTransport g_out(nullptr, "TEST", 115200);
+// The send hook main.cpp wires (sendOnMux): a frame goes to the mock transport
+static bool testSend(void* link, uint8_t type, const uint8_t* p, uint16_t n) {
+    return static_cast<MuxTransport*>(link)->sendFrame(type, p, n);
+}
 
 void setUp(void) {
     g_capLen = 0;
@@ -100,7 +105,7 @@ void tearDown(void) {}
 // Feed a NUL-terminated command string as one 0x30 frame's payload.
 static void feed(const char* cmd) {
     Elm327Framed::handleInbound(reinterpret_cast<const uint8_t*>(cmd),
-                                static_cast<uint16_t>(strlen(cmd)), g_out);
+                                static_cast<uint16_t>(strlen(cmd)), &g_out, testSend);
 }
 static bool capContains(const char* needle) {
     g_cap[g_capLen < sizeof(g_cap) ? g_capLen : sizeof(g_cap) - 1] = '\0';
@@ -234,7 +239,7 @@ static void test_poll_drains_backpressured_response(void) {
     feed("ATI\r");                       // response generated but cannot send
     TEST_ASSERT_EQUAL_INT(0, g_frameCnt);
     g_sendOk = true;
-    Elm327Framed::poll(g_out);           // no inbound traffic needed
+    Elm327Framed::poll(&g_out, testSend);           // no inbound traffic needed
     TEST_ASSERT_TRUE(g_frameCnt >= 1);
     TEST_ASSERT_EQUAL_HEX8(FRAME_TYPE_HM10, g_lastType);
     TEST_ASSERT_TRUE(capContains("ELM327 v1.5"));

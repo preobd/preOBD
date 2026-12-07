@@ -62,6 +62,7 @@
 #include "outputs/applink/action_broadcaster.h"
 #include "outputs/applink/live_value_broadcaster.h"
 #include "outputs/formats/elm327_framed.h"
+#include "outputs/formats/realdash_framed.h"
 #include "outputs/display/lcd_layout.h"  // LCD input selection (#480)
 #ifdef ESP32
 // Include appropriate Bluetooth transport for ESP32 variant
@@ -88,6 +89,20 @@ SerialTransport usbSerial(&Serial, "USB", 115200);
 // Flow control starts off: initSerialPort() turns it on once Serial1 holds
 // HOST_NRF_CTS_PIN (setSerialFlowPinHook below, §12.5, #646).
 MuxTransport hwSerial1(&HW_SERIAL1, "SERIAL1", 115200);
+
+// The send hook the framed formats take (outputs/formats/framed_send.h, #616):
+// they include nothing from transports/, so the frame types and the size
+// limit they were built against are checked here. A frame bigger than the
+// smallest UART TX buffer is refused forever and stalls its sender (#528).
+static_assert(Elm327Framed::kFrameType == FRAME_TYPE_HM10, "ELM327 frames ride type 0x30");
+static_assert(RealdashFramed::kFrameType == FRAME_TYPE_HM10_STREAM, "RealDash frames ride type 0x31");
+static_assert(Elm327Framed::kMaxFramePayload + FRAME_HEADER_BYTES + 1 <= kMuxMaxSendableFrame,
+              "an ELM327 frame must fit the smallest UART TX buffer");
+static_assert(RealdashFramed::kMaxFramePayload + FRAME_HEADER_BYTES + 1 <= kMuxMaxSendableFrame,
+              "a RealDash 0x31 frame must fit the smallest UART TX buffer (#528)");
+static bool sendOnMux(void* link, uint8_t type, const uint8_t* p, uint16_t n) {
+    return static_cast<MuxTransport*>(link)->sendFrame(type, p, n);
+}
 #else
 // No nRF coprocessor on this build — Serial1 is a plain transparent transport
 // (byte-for-byte equivalent to MuxTransport's transparent mode), saving the
@@ -512,8 +527,11 @@ void setup() {
     // ELM327 over BLE (#616): 0x30 requests are answered on the same link, and
     // a reply that had to wait for a frame boundary goes out at the next one.
     // Both are no-op stubs when INCLUDE_ELM327 is off.
-    setMuxFrameHandler(FRAME_TYPE_HM10, Elm327Framed::handleInbound);
-    setMuxFrameBoundaryHandler(Elm327Framed::poll);
+    setMuxFrameHandler(FRAME_TYPE_HM10, [](const uint8_t* p, uint16_t n, MuxTransport& from) {
+        Elm327Framed::handleInbound(p, n, &from, sendOnMux);
+    });
+    setMuxFrameBoundaryHandler([](MuxTransport& from) { Elm327Framed::poll(&from, sendOnMux); });
+    RealdashFramed::setSender(sendOnMux, &hwSerial1);   // RealDash on BLE sends on the nRF link
     addMuxResyncHandler(ActionBroadcaster::resync);
     addMuxResyncHandler(LiveValueBroadcaster::resync);
     addMuxResyncHandler(AlarmBroadcaster::resync);   // held alarms for a late central (#430)

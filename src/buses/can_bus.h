@@ -24,6 +24,7 @@
 #define CAN_BUS_H
 
 #include <stdint.h>
+#include "../hal/bus_defaults.h"   // NUM_CAN_BUSES, for the consumers (outputs/formats may not include hal/, §14.10)
 
 enum CanConsumer : uint8_t {
     CANC_INPUT = 0,   // CAN input (sensors/can/input_can.cpp)

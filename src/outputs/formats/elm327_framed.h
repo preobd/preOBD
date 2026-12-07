@@ -24,10 +24,17 @@
 #define ELM327_FRAMED_H
 
 #include <stdint.h>
-
-class MuxTransport;  // forward decl; .cpp includes transport_mux.h for the full type
+#include <stddef.h>
+#include "framed_send.h"
 
 namespace Elm327Framed {
+
+// The frame type this module sends (FRAME_TYPE_HM10) and the most payload it
+// puts in one frame. main.cpp static_asserts both against transports/ (the
+// type and the smallest UART TX buffer): a bigger frame is refused forever and
+// every later reply waits behind it (#528).
+constexpr uint8_t kFrameType = 0x30;
+constexpr size_t  kMaxFramePayload = 32;
 
 // The ELM327-on-BLE output starts (output_manager.cpp, #612): bind the
 // dedicated parser to the bridge Stream with a fresh session; it answers the
@@ -35,18 +42,18 @@ namespace Elm327Framed {
 void start(uint8_t routeId);
 void stop();
 
-// Called by MuxTransport::handleFrame() when a type 0x30 frame arrives. Runs
+// Called (via main.cpp) when a type 0x30 frame arrives on `link`. Runs
 // the ELM327 parser synchronously on the payload and emits the response as
-// one or more 0x30 frames back on `out`. Non-blocking: if `out.sendFrame`
+// one or more 0x30 frames back on `link` through `send`. Non-blocking: if `send`
 // back-pressures, the unsent remainder is retried on the next 0x30 frame or
 // by poll().
-void handleInbound(const uint8_t* payload, uint16_t len, MuxTransport& out);
+void handleInbound(const uint8_t* payload, uint16_t len, void* link, FramedSend send);
 
 // Retry any response bytes a back-pressured sendFrame left queued (e.g. the
 // request was pumped from inside a partially-written text frame, when
 // emission defers to the next frame boundary -- see MuxTransport). Called
 // from MuxTransport's frame-boundary and update paths; no-op when idle.
-void poll(MuxTransport& out);
+void poll(void* link, FramedSend send);
 
 } // namespace Elm327Framed
 
