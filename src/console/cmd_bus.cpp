@@ -552,6 +552,17 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
                 // so say so rather than let a stale count from an earlier
                 // bad transfer read as a fresh one.
                 msg.control.println(FTXT(" B (since boot)"));
+#if MUX_TX_QUEUE_BYTES > 0
+                // Reply queue (#635): how full it has been, and how often a
+                // reply outgrew it and waited (stalling loop() as before)
+                msg.control.print(FTXT("  Framed TX queue: peak "));
+                msg.control.print((uint32_t)hwSerial1.txQueuePeak());
+                msg.control.print(FTXT(" of "));
+                msg.control.print((uint32_t)MUX_TX_QUEUE_BYTES);
+                msg.control.print(FTXT(" B, full "));
+                msg.control.print(hwSerial1.txQueueBlocked());
+                msg.control.println(FTXT(" times (since boot)"));
+#endif
             }
 #endif
             return 0;

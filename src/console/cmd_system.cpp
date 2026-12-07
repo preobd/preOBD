@@ -33,6 +33,7 @@
 #include "../hal/bus_defaults.h"
 #include "../transports/sd_manager.h"
 #include "../buses/serial_manager.h"
+#include "../transports/transport_registry.h"   // transportsFlushFramed before a reboot (#635)
 #include "../buses/pinctrl/pin_registry.h"
 #include "../outputs/table/output_base.h"
 #include "../outputs/formats/output_sdlog.h"
@@ -348,6 +349,7 @@ static int system_reboot(int argc, const char* const* argv, int /*tokenIndex*/) 
 #if PLATFORM_HAS_BOOTLOADER_REBOOT
     if (argc == 3 && streq_P(argv[2], PSTR("BOOTLOADER"))) {
         msg.control.println(FTXT("Rebooting into the USB DFU bootloader..."));
+        transportsFlushFramed();   // the reply may still be queued (#635)
         platformRebootToBootloader();
         return 0;
     }

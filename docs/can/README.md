@@ -139,10 +139,23 @@ wired sensor (a lower pin than `CAN:0`) comes first. An imported 0x70 boost is
 `BOOST_PRESSURE`, converted to gauge. A PID with no application reads as no data. The full list is in
 the CAN sensor import guide.
 
-## Known limitation
+## Console replies and the frame rate
 
-A long console reply (the connect-time `SYSTEM DUMP` the app sends, for
-example) can pause the whole loop for about 2 seconds, and the gauges see a
-gap in the frames while it lasts. Tracked in #635; until it is fixed or
-measured on your setup, don't treat PREOBD as a hard-real-time feed for safety
+A long console reply sent over Bluetooth through the nRF52840 link (the
+`SYSTEM DUMP JSON` the app sends when it connects, about 10 KB and 2 seconds
+at Bluetooth speed) is queued and sent a frame at a time while the CAN
+outputs keep running. On the bench, a PREOBD output at 50 ms kept the same
+spacing during a dump as at rest; before #635 each dump left a gap of about
+2 seconds.
+
+The frames can still pause while a reply is written in place, with no queue:
+
+- a reply bigger than the queue (64 KB on Teensy 4, 32 KB on the Teensy 3.6
+  and ESP32-S3, 24 KB on the Feather STM32F405; the Mega has none), which is
+  sent as before once the queue is full; `BUS SERIAL 1`
+  shows how full the queue has been, and how often it filled
+- a Bluetooth module on Serial1 in transparent mode (HM-10 and other modules
+  without framing), or a console on a hardware serial port
+
+PREOBD is a display feed; don't use it as a hard-real-time feed for safety
 gauges.

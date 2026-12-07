@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)
 
 ### Fixed
+- A long console reply over Bluetooth no longer stops the outputs while it is sent: the `SYSTEM DUMP JSON` the app sends on connect used to leave a gap of about 2 seconds in every output (CAN, OBD answers, SD log); measured on the bench, a PREOBD output at 50 ms kept the same spacing during the dump as at rest (`BUS SERIAL 1` shows the reply queue's use)
 - SD logging on the Feather STM32F405 no longer overwrites earlier log files or drops values from rows: the card now runs at 6 MHz, a card read or write that fails is repeated (`SYSTEM SD` shows the count as `retries`), and on every board a new log never replaces an existing file, even when the card can't be read; measured on the bench, 9 of 20 restarts damaged a log before and none after
 
 ## [0.17.0-beta] - 2026-11-17

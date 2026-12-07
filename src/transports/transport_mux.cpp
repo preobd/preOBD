@@ -4,6 +4,7 @@
 
 #if INCLUDE_FRAMED_TRANSPORT
 
+#include <stdint.h>
 #include <string.h>
 
 namespace {
@@ -73,6 +74,7 @@ void MuxTransport::setFramedEnabled(bool enabled) {
     // can't leak across the transition.
     rxHead = rxTail = 0;
     txAccLen = 0;
+    txq.clear();
     rxDropped = 0;
     frameDecoderReset(decoderState);
 }
@@ -133,6 +135,9 @@ void MuxTransport::flush() {
     if (framedEnabled && txAccLen > 0) {
         flushTxAcc();
     }
+    // Everything queued goes out before flush() returns: the reboot paths
+    // call this so their last words aren't left in RAM (#635).
+    if (framedEnabled) drainTxQueueUntil(SIZE_MAX);
     serial->flush();
 }
 
@@ -148,6 +153,9 @@ void MuxTransport::update() {
     if (txAccLen > 0 && (millis() - txLastByteMs) >= kTxStallMs) {
         flushTxAcc();
     }
+    // Then move queued reply bytes on (#635). After the boundary service, so
+    // a pong or an ELM327 reply goes ahead of a queued dump, not behind it.
+    drainTxQueue();
     // Abandon a frame whose remaining bytes never came (#449). Only here,
     // not inside pumpInbound(): the gap is measured against the last byte
     // actually consumed, and a pump only runs while bytes are available.
@@ -204,7 +212,7 @@ void MuxTransport::handleFrame(const Frame& f) {
         // this PING was pumped from inside a partially-written frame, defer
         // the echo to the next frame boundary -- injecting it mid-frame
         // would corrupt both frames at the nRF's decoder.
-        if (writingFrame) {
+        if (frameOnWire()) {
             pongPending = true;
             break;
         }
@@ -245,10 +253,23 @@ void MuxTransport::flushTxAcc() {
                                  txAcc,
                                  static_cast<uint16_t>(txAccLen),
                                  frame);
+    txAccLen = 0;
+    if (n > 0 && txq.enabled()) {
+        // Queued, not written (#635). When there's no room, wait for some as
+        // the old in-place write did, then queue.
+        if (!txq.fits(n)) {
+            ++txqBlocked;
+            drainTxQueueUntil(n);
+        }
+        if (txq.push(frame, n)) {
+            drainTxQueue();   // start it now if the wire is idle
+            return;
+        }
+        // Still no room (a frame bigger than the whole queue): in place
+    }
     if (n > 0) {
         writeSerialChunked(frame, n);
     }
-    txAccLen = 0;
     // Frame boundary: during a bulk response this is the interleave point
     // where a concurrent ELM327 client's traffic gets onto the wire between
     // our text frames (#263).
@@ -259,7 +280,7 @@ void MuxTransport::serviceFrameBoundary() {
     // Nothing to defer to (or pump from) outside framed mode; also skip when
     // reached from inside a pump (flushTxAcc isn't called there today, but
     // keep the invariant cheap and explicit).
-    if (!framedEnabled || pumping || writingFrame) return;
+    if (!framedEnabled || pumping || frameOnWire()) return;
     if (pongPending) {
         pongPending = false;
         uint8_t pong[FRAME_HEADER_BYTES + 1];
@@ -284,7 +305,7 @@ bool MuxTransport::sendFrame(uint8_t type, const uint8_t* payload, uint16_t len)
     // Refuse while another frame is partially on the wire (a pump from
     // inside writeSerialChunked can land here): a frame injected mid-frame
     // corrupts both. Caller retries at the next frame boundary.
-    if (writingFrame) return false;
+    if (frameOnWire()) return false;
 
     // Atomic check: enough TX buffer space AND flow-control gate open.
     // Refuse rather than block — caller retries on next tick. A frame larger
@@ -315,13 +336,59 @@ bool MuxTransport::sendFramePair(uint8_t type1, const uint8_t* payload1, uint16_
     const size_t n2 = frameEncode(type2, payload2, len2, f2);
     if (n1 == 0 || n2 == 0) return false;
 
-    if (writingFrame) return false;   // see sendFrame()
+    if (frameOnWire()) return false;   // see sendFrame()
     if (static_cast<size_t>(serial->availableForWrite()) < n1 + n2) return false;
     if (flowInPin >= 0 && digitalRead(flowInPin) == HIGH) return false;
 
     serial->write(f1, n1);
     serial->write(f2, n2);
     return true;
+}
+
+void MuxTransport::drainTxQueue() {
+    // Inside writeSerialChunked (a pump from its loop can land here) the
+    // port is mid-frame: leave the queue alone until it's done.
+    if (writingFrame) return;
+    // Nothing queued (or no queue, as on the mega2560): no pin or UART reads
+    if (txq.empty()) return;
+    for (;;) {
+        if (flowInPin >= 0 && digitalRead(flowInPin) == HIGH) return;
+        const int room = serial->availableForWrite();
+        if (room <= 0) return;
+        const uint8_t* p = nullptr;
+        size_t n = txq.front(&p);
+        if (n == 0) return;
+        // Same chunking as writeSerialChunked under flow control: the gate
+        // is re-read every kFlowChunkBytes
+        if (flowInPin >= 0 && n > kFlowChunkBytes) n = kFlowChunkBytes;
+        if (n > static_cast<size_t>(room)) n = static_cast<size_t>(room);
+        const size_t w = serial->write(p, n);
+        if (w == 0) return;
+        txq.consume(w);
+        // One frame per call at most: stopping at its end leaves the port
+        // free for this loop's broadcasters (status, alarms, live values),
+        // which a dump would otherwise starve for its whole length.
+        if (!txq.midFrame()) return;
+    }
+}
+
+void MuxTransport::drainTxQueueUntil(size_t need) {
+    // The old in-place write's wait, kept for a full queue and for flush():
+    // feed the watchdog, parse what arrives, and let a deferred pong or ELM327
+    // reply out between frames (#263).
+    // Reached while a frame is being written in place (something printed from
+    // a pump inside writeSerialChunked), nothing here can move: the drain,
+    // the boundary service and the pump all wait for that frame. Return, and
+    // the caller writes in place as before #635, rather than spin forever
+    // with the watchdog fed (review finding on #702).
+    if (writingFrame) return;
+    while (!txq.empty() && (need == SIZE_MAX || !txq.fits(need))) {
+        drainTxQueue();
+        watchdogReset();
+        if (!txq.midFrame()) serviceFrameBoundary();
+        else pumpInbound();
+        yield();
+    }
 }
 
 void MuxTransport::writeSerialChunked(const uint8_t* data, size_t len) {

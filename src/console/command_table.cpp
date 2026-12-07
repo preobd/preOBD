@@ -82,6 +82,9 @@
 
 // Platform-specific reboot helper (shared by REBOOT and SYSTEM REBOOT/RESET)
 void platformReboot() {
+    // The reply ("Rebooting system...") may still be queued for the nRF
+    // (#635): send it before the reset takes it with it
+    transportsFlushFramed();
     delay(100);
     #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__) || \
         defined(__AVR_ATmega1280__) || defined(__AVR_ATmega2560__)
@@ -949,6 +952,15 @@ int cmd_relay(int argc, const char* const* argv) {
 #endif
 
 #if INCLUDE_TEST_MODE
+
+// TEST OUTPUT's step text must reach the operator before the step's wait, not
+// after it: over BLE a reply is queued and drains from loop() (#635), which
+// doesn't run during the delay. Also feeds the watchdog (#239).
+static void testStepShown() {
+    if (TransportInterface* t = consoleActiveSource()) t->flush();
+    watchdogReset();
+}
+
 int cmd_test(int argc, const char* const* argv) {
     if (argc < 2) {
         msg.control.println(FTXT("ERROR: TEST requires a subcommand"));
@@ -1059,11 +1071,11 @@ int cmd_test(int argc, const char* const* argv) {
         any = true;
         if (rgbLedDriven()) {
             msg.control.print(FTXT("RGB LED")); msg.control.println(FTXT(" -> RED"));
-            rgbLedSolid(RGB_RED, PRIORITY_ALARM);   updateRGBLed(); watchdogReset(); delay(600);
+            rgbLedSolid(RGB_RED, PRIORITY_ALARM);   updateRGBLed(); testStepShown(); delay(600);
             msg.control.print(FTXT("RGB LED")); msg.control.println(FTXT(" -> GREEN"));
-            rgbLedSolid(RGB_GREEN, PRIORITY_ALARM); updateRGBLed(); watchdogReset(); delay(600);
+            rgbLedSolid(RGB_GREEN, PRIORITY_ALARM); updateRGBLed(); testStepShown(); delay(600);
             msg.control.print(FTXT("RGB LED")); msg.control.println(FTXT(" -> BLUE"));
-            rgbLedSolid(RGB_BLUE, PRIORITY_ALARM);  updateRGBLed(); watchdogReset(); delay(600);
+            rgbLedSolid(RGB_BLUE, PRIORITY_ALARM);  updateRGBLed(); testStepShown(); delay(600);
             rgbLedRelease(PRIORITY_ALARM);          updateRGBLed();
         } else {
             // A refused pin claim at boot (§12.5): its pins are never touched
@@ -1076,6 +1088,7 @@ int cmd_test(int argc, const char* const* argv) {
         if (builtinPinHeld(BPK_BUZZER)) {
             any = true;
             msg.control.println(FTXT("Buzzer -> chirp"));
+            testStepShown();
             alarmBuzzerChirp();
         } else {
             msg.control.print(FTXT("Buzzer"));
@@ -1100,7 +1113,7 @@ int cmd_test(int argc, const char* const* argv) {
                 continue;
             }
             msg.control.println(FTXT(" -> ON"));
-            watchdogReset(); delay(700); watchdogReset();
+            testStepShown(); delay(700); watchdogReset();
             rulesActionTestPulse(i, false, true);
             rulesPrintActionId(a.id);
             msg.control.println(FTXT(" -> OFF"));

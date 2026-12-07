@@ -58,6 +58,11 @@ void transportsBegin();
 // pumps its frames here)
 void transportsUpdate();
 
+// Before a reboot: flush() every started framed transport, so text it queued
+// (the framed mux's TX queue, #635) leaves before the reset. Blocking. Other
+// transports are left alone: they write in place, as they always have.
+void transportsFlushFramed();
+
 // LIST TRANSPORTS: the registered, started transports and their state
 void transportListAvailable();
 

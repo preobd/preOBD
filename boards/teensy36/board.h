@@ -38,6 +38,10 @@
 #define MAX_RELAYS              2
 #define CAN_CACHE_SIZE          16
 #define MAX_SCAN_RESULTS        32
+// Framed nRF link: a console reply queues here instead of stalling loop()
+// (#635). A SYSTEM DUMP JSON is ~10 KB with 6 inputs and grows with each;
+// a reply bigger than this waits as before. Omit the line to drop the queue.
+#define MUX_TX_QUEUE_BYTES      32768
 
 // ===== CLI SIZES =====
 #define CLI_CMD_BUFFER_SIZE     128   // one line: 127 chars + NUL, per console source (#624)

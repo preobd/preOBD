@@ -13,7 +13,9 @@
  *     frames per ARCHITECTURE.md §3.3. Inbound type 0x01 (text command)
  *     payloads are buffered for the CLI dispatcher to read(); outbound
  *     write() bytes are accumulated and flushed as type 0x02 (text
- *     response) frames on newline, buffer-full, or 50ms idle stall.
+ *     response) frames on newline, buffer-full, or 50ms idle stall. With a
+ *     TX queue attached (#635) those frames are queued and drained from
+ *     update(), so a long reply doesn't stop loop(); flush() drains it all.
  *     Type 0xFF (ping) frames are echoed immediately so the nRF's
  *     auto-detect succeeds. Other types are discarded in this MVP.
  *
@@ -42,6 +44,7 @@
 #include <Arduino.h>
 
 #include "frame_codec.h"
+#include "frame_tx_queue.h"
 #include "../core/transport_interface.h"
 #include "../core/watchdog.h"
 
@@ -65,6 +68,12 @@ typedef void (*MuxFrameHandler)(const uint8_t* payload, uint16_t len, MuxTranspo
 // ring (63 usable). A frame bigger than that is refused forever, and its
 // sender stalls behind it: the ELM327 channel did, at ~60 B (#528).
 constexpr size_t kMuxMaxSendableFrame = 63;
+
+// TX queue size for framed mode (#635), from board.h; 0 = no queue (the
+// mega2560: replies are written in place, stalling loop() as before).
+#ifndef MUX_TX_QUEUE_BYTES
+#define MUX_TX_QUEUE_BYTES 0
+#endif
 
 constexpr uint8_t kMaxMuxFrameHandlers = 4;
 
@@ -132,6 +141,18 @@ private:
     size_t txAccLen = 0;
     uint32_t txLastByteMs = 0;
     static constexpr uint32_t kTxStallMs = 50;
+
+    // --- Framed-mode TX queue (#635) ---
+    // Encoded 0x02 frames wait here and update() drains them as the UART and
+    // the nRF's RTS allow, so a long reply no longer holds loop() (SYSTEM DUMP
+    // JSON over BLE held every output ~2.2 s). Off (no buffer) on boards that
+    // can't spare the RAM: frames are then written in place, as before. A full
+    // queue blocks the writer until a frame's worth drains -- never worse than
+    // before.
+    FrameTxQueue txq;
+    uint32_t txqBlocked = 0;   // times a writer had to wait for room
+    void drainTxQueue();                 // non-blocking: whatever fits now
+    void drainTxQueueUntil(size_t need); // blocking: until `need` fits, or empty
 
     // --- Framed-mode decoder ---
     // Per-instance state so multiple MuxTransports on different ports can
@@ -208,6 +229,9 @@ private:
     // the middle of another would corrupt both at the nRF's decoder.
     bool writingFrame = false;
     bool pongPending = false;   // PING arrived mid-frame; echo at boundary
+    // A frame is partly on the wire: one being written in place, or the
+    // queue's front frame part-drained. Nothing else may write to the port.
+    bool frameOnWire() const { return writingFrame || txq.midFrame(); }
     void pumpInbound();
     void handleFrame(const Frame& f);
     void flushTxAcc();
@@ -233,6 +257,13 @@ public:
     // session). Surfaced by BUS SERIAL so a truncated bulk import is
     // diagnosable rather than "shouldn't happen" (#449).
     uint32_t framedRxDropped() const { return rxDropped; }
+
+    // Give framed mode a TX queue (#635); main.cpp owns the buffer. Call in
+    // setup() before setFramedEnabled(). No call (or size 0) = no queue.
+    void attachTxQueue(uint8_t* buffer, size_t size) { txq.attach(buffer, size); }
+    bool hasTxQueue() const { return txq.enabled(); }
+    size_t txQueuePeak() const { return txq.peak(); }
+    uint32_t txQueueBlocked() const { return txqBlocked; }
 
     // Send a complete framed packet of arbitrary type. Non-blocking and
     // atomic: returns false immediately if the transport isn't in framed

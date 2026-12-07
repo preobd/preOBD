@@ -91,6 +91,14 @@ SerialTransport usbSerial(&Serial, "USB", 115200);
 // Flow control starts off: initSerialPort() turns it on once Serial1 holds
 // HOST_NRF_CTS_PIN (setSerialFlowPinHook below, §12.5, #646).
 MuxTransport hwSerial1(&HW_SERIAL1, "SERIAL1", 115200);
+#if MUX_TX_QUEUE_BYTES > 0
+#ifndef DMAMEM   // Teensy 4: RAM2; elsewhere ordinary RAM
+#define DMAMEM
+#endif
+// Framed replies queue here and drain from loop() (#635). In RAM2 on Teensy 4:
+// RAM1 is the stack's.
+static DMAMEM uint8_t s_muxTxQueue[MUX_TX_QUEUE_BYTES];
+#endif
 
 // The send hook the framed formats take (outputs/formats/framed_send.h, #616):
 // they include nothing from transports/, so the frame types and the size
@@ -434,6 +442,9 @@ void setup() {
     // Only on a port that started: the status/alarm/live broadcasters call
     // hwSerial1.sendFrame() directly every loop, not through the console, and a
     // write to a never-begun Teensy 4 UART is a hard fault (#558).
+#if MUX_TX_QUEUE_BYTES > 0
+    hwSerial1.attachTxQueue(s_muxTxQueue, sizeof(s_muxTxQueue));
+#endif
     hwSerial1.setFramedEnabled((systemConfig.serial.framed_enabled_mask & (1 << 0)) &&
                                isSerialPortActive(1));
 #endif

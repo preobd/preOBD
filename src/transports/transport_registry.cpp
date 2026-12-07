@@ -56,6 +56,15 @@ void transportsUpdate() {
     }
 }
 
+FLASHMEM void transportsFlushFramed() {
+    for (int i = 0; i < NUM_TRANSPORTS; i++) {
+        TransportInterface* t = s_transports[i];
+        if (t != nullptr && transportPortStarted(i) && (t->getCapabilities() & CAP_FRAMED)) {
+            t->flush();
+        }
+    }
+}
+
 FLASHMEM void transportListAvailable() {
     msg.control.println(F("=== Available Transports ==="));
 
