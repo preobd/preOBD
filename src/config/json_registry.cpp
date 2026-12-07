@@ -27,6 +27,7 @@
 #include "../sensors/sensor_library/sensor_categories.h"
 #include "../sensors/sensor_library/sensor_helpers.h"
 #include "../sensors/can_sensor_library/standard_pids.h"
+#include "../sensors/can_sensor_library/obd_output_pids.h"   // importApplicationForPid (#718)
 #include "../inputs/pressure_reference.h"
 #include "../outputs/table/output_base.h"
 #include "../outputs/table/output_table.h"
@@ -317,6 +318,11 @@ FLASHMEM void writePidsJson(Print& out) {
         obj["scale"]           = pid.scale_factor;
         obj["offset"]          = pid.offset;
         obj["units"]           = (const __FlashStringHelper*)pid.units;
+        // The application SET CAN gives this PID (#718), null for NONE: the
+        // app's import wizard offers an alarm from it before importing
+        const uint8_t app = importApplicationForPid(pid.pid);
+        if (app != APP_NONE) obj["application"] = (const __FlashStringHelper*)getApplicationNameByIndex(app);
+        else                 obj["application"] = nullptr;
         // Multi-sensor PIDs (#535): the value's bit in byte A, and sensors
         // 2+ (SET CAN <pid> SENSOR <n>)
         if (pid.support_bit != NO_SUPPORT_BIT) obj["supportBit"] = pid.support_bit;

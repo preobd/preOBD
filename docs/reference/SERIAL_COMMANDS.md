@@ -82,7 +82,7 @@ LIST SENSORS <category> JSON   # Export sensors in one category as JSON
 OUTPUT LIST JSON               # Export the outputs you added as JSON
 LIST UNITS JSON                # Export units registry as JSON
 LIST CATEGORIES JSON           # Export sensor categories as JSON
-LIST PIDS JSON                 # Export standard OBD-II PID table as JSON
+LIST PIDS JSON                 # Export standard OBD-II PID table as JSON (with the application SET CAN gives each)
 LIST MEASUREMENT_TYPES JSON    # Export measurement type enum as JSON
 LIST CALIBRATION_TYPES JSON    # Export calibration type enum as JSON
 SYSTEM DUMP REGISTRY JSON      # Export all catalogs in one JSON object

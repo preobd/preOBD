@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `RULE LIST`, `RULE <id>` and `INFO <pin> ALARM` show limits, hysteresis, warning edges and the live reading in base units (°C, bar, ...) with the base unit's label, the same units the commands take, so a row can be typed back in as it reads
+- `LIST PIDS JSON` gives each PID the application `SET CAN` would give it (`"application"`, `null` for none), so a client can tell which imported values get a default alarm before importing them
 - Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)
 
 ### Fixed
