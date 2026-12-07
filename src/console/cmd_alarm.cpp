@@ -43,11 +43,11 @@
 #endif
 
 static FLASHMEM void printPolicy() {
-    msg.control.print(F("Silence policy: "));
+    msg.control.print(FTXT("Silence policy: "));
     const uint32_t durMs = alarmSilenceDurationMs();
-    if (durMs == 0) msg.control.print(F("until clear"));
-    else { msg.control.print(durMs / 1000UL); msg.control.print(F(" s")); }
-    msg.control.print(F(", scope "));
+    if (durMs == 0) msg.control.print(FTXT("until clear"));
+    else { msg.control.print(durMs / 1000UL); msg.control.print(FTXT(" s")); }
+    msg.control.print(FTXT(", scope "));
     msg.control.println(alarmSilenceIncludesLed() ? F("ALL (buzzer + LED blink)") : F("BUZZER"));
 }
 
@@ -62,37 +62,37 @@ static uint32_t remainingS(int slot, uint32_t now, uint32_t durMs) {
 static FLASHMEM int alarmStatus() {
     alarmAckHousekeeping();   // report current state even if the alarm output module is off
     const uint8_t sev = rulesSystemSeverity();
-    msg.control.print(F("System severity: "));
+    msg.control.print(FTXT("System severity: "));
     switch (sev) {   // F() per case: a RAM string table costs AVR its last bytes
-        case RULE_SEV_ALARM:   msg.control.println(F("ALARM"));   break;
-        case RULE_SEV_WARNING: msg.control.println(F("WARNING")); break;
-        case RULE_SEV_INFO:    msg.control.println(F("INFO"));    break;
-        default:               msg.control.println(F("NORMAL"));  break;
+        case RULE_SEV_ALARM:   msg.control.println(FTXT("ALARM"));   break;
+        case RULE_SEV_WARNING: msg.control.println(FTXT("WARNING")); break;
+        case RULE_SEV_INFO:    msg.control.println(FTXT("INFO"));    break;
+        default:               msg.control.println(FTXT("NORMAL"));  break;
     }
     const uint8_t unacked = rulesSystemSeverityUnacked();
-    msg.control.print(F("Buzzer: "));
+    msg.control.print(FTXT("Buzzer: "));
     if (unacked == RULE_SEV_ALARM)   msg.control.println(isInConfigMode() ? F("would sound (muted in CONFIG)") : F("sounding"));
-    else if (sev == RULE_SEV_ALARM)  msg.control.println(F("silenced (all sounding alarms acknowledged)"));
-    else                             msg.control.println(F("quiet"));
+    else if (sev == RULE_SEV_ALARM)  msg.control.println(FTXT("silenced (all sounding alarms acknowledged)"));
+    else                             msg.control.println(FTXT("quiet"));
 
     const uint32_t now = millis();
     const uint32_t durMs = alarmSilenceDurationMs();
-    msg.control.print(F("Acknowledged: "));
+    msg.control.print(FTXT("Acknowledged: "));
     msg.control.println(rulesAckCount());
     for (int i = 0; i < MAX_RULES; i++) {
         if (!rulesRuleAcked(i)) continue;
         char label[12];
         formatPinLabel(rules[i].sourceInput, label, sizeof(label));
-        msg.control.print(F("  Rule #"));
+        msg.control.print(FTXT("  Rule #"));
         msg.control.print(rules[i].id);
-        msg.control.print(F(" (pin "));
+        msg.control.print(FTXT(" (pin "));
         msg.control.print(label);
-        msg.control.print(F(") - "));
+        msg.control.print(FTXT(") - "));
         if (durMs == 0) {
-            msg.control.println(F("until clear"));
+            msg.control.println(FTXT("until clear"));
         } else {
             msg.control.print(remainingS(i, now, durMs));
-            msg.control.println(F(" s remaining"));
+            msg.control.println(FTXT(" s remaining"));
         }
     }
     printPolicy();
@@ -103,39 +103,39 @@ static FLASHMEM int alarmSilence() {
     const bool sounding = (rulesSystemSeverity() == RULE_SEV_ALARM);
     const uint8_t newly = alarmAcknowledge();
     if (!sounding) {
-        msg.control.println(F("No alarm sounding - nothing to acknowledge."));
+        msg.control.println(FTXT("No alarm sounding - nothing to acknowledge."));
         return 0;
     }
     const uint32_t durMs = alarmSilenceDurationMs();
     if (newly == 0) {
         // Every sounding rule was already acked; the clock is NOT restarted,
         // so say what is actually left rather than repeating the full window.
-        msg.control.print(F("Already acknowledged"));
+        msg.control.print(FTXT("Already acknowledged"));
         if (durMs == 0) {
-            msg.control.println(F(" (until it clears)."));
+            msg.control.println(FTXT(" (until it clears)."));
         } else {
             uint32_t least = 0xFFFFFFFFUL;
             const uint32_t now = millis();
             for (int i = 0; i < MAX_RULES; i++) {
                 if (rulesRuleAcked(i)) { const uint32_t r = remainingS(i, now, durMs); if (r < least) least = r; }
             }
-            msg.control.print(F("; "));
+            msg.control.print(FTXT("; "));
             msg.control.print(least == 0xFFFFFFFFUL ? 0 : least);
-            msg.control.println(F(" s remaining."));
+            msg.control.println(FTXT(" s remaining."));
         }
         return 0;
     }
-    msg.control.print(F("Acknowledged "));
+    msg.control.print(FTXT("Acknowledged "));
     msg.control.print(newly);
     msg.control.print(newly == 1 ? F(" alarm; silent ") : F(" alarms; silent "));
-    if (durMs == 0) msg.control.println(F("until it clears."));
-    else { msg.control.print(F("for ")); msg.control.print(durMs / 1000UL); msg.control.println(F(" s.")); }
+    if (durMs == 0) msg.control.println(FTXT("until it clears."));
+    else { msg.control.print(FTXT("for ")); msg.control.print(durMs / 1000UL); msg.control.println(FTXT(" s.")); }
     return 0;
 }
 
 static FLASHMEM int alarmDuration(int argc, const char* const* argv) {
     if (argc < 3) {
-        msg.control.println(F("ERROR: usage: ALARM DURATION <5-630 (step 5)|CLEAR>"));
+        msg.control.println(FTXT("ERROR: usage: ALARM DURATION <5-630 (step 5)|CLEAR>"));
         return 1;
     }
     uint16_t secs;
@@ -145,33 +145,33 @@ static FLASHMEM int alarmDuration(int argc, const char* const* argv) {
         char* end = nullptr;
         long v = strtol(argv[2], &end, 10);
         if (end == argv[2] || *end != '\0' || v <= 0 || v > ALARM_SILENCE_DUR_MAX_S) {
-            msg.control.println(F("ERROR: DURATION must be 5..630 seconds (step 5) or CLEAR"));
+            msg.control.println(FTXT("ERROR: DURATION must be 5..630 seconds (step 5) or CLEAR"));
             return 1;
         }
         secs = (uint16_t)v;
     }
     if (!alarmSilenceSetDuration(secs)) {
-        msg.control.println(F("ERROR: DURATION must be a multiple of 5 seconds"));
+        msg.control.println(FTXT("ERROR: DURATION must be a multiple of 5 seconds"));
         return 1;
     }
     printPolicy();
-    msg.control.println(F("SAVE to persist."));
+    msg.control.println(FTXT("SAVE to persist."));
     return 0;
 }
 
 static FLASHMEM int alarmScope(int argc, const char* const* argv) {
     if (argc < 3) {
-        msg.control.println(F("ERROR: usage: ALARM SCOPE <BUZZER|ALL>"));
+        msg.control.println(FTXT("ERROR: usage: ALARM SCOPE <BUZZER|ALL>"));
         return 1;
     }
     if (streq_P(argv[2], PSTR("BUZZER")))   alarmSilenceSetLed(false);
     else if (streq_P(argv[2], PSTR("ALL"))) alarmSilenceSetLed(true);
     else {
-        msg.control.println(F("ERROR: SCOPE must be BUZZER or ALL"));
+        msg.control.println(FTXT("ERROR: SCOPE must be BUZZER or ALL"));
         return 1;
     }
     printPolicy();
-    msg.control.println(F("SAVE to persist."));
+    msg.control.println(FTXT("SAVE to persist."));
     return 0;
 }
 
@@ -182,9 +182,9 @@ FLASHMEM int cmd_alarm(int argc, const char* const* argv) {
     const bool policy = streq_P(argv[1], PSTR("DURATION")) || streq_P(argv[1], PSTR("SCOPE")) ||
                         streq_P(argv[1], PSTR("ENABLE")) || streq_P(argv[1], PSTR("DISABLE"));
     if (policy && isInRunMode()) {
-        msg.control.print(F("ERROR: ALARM "));
+        msg.control.print(FTXT("ERROR: ALARM "));
         msg.control.print(argv[1]);
-        msg.control.println(F(" is config-only; enter CONFIG mode first"));
+        msg.control.println(FTXT(" is config-only; enter CONFIG mode first"));
         return 1;
     }
     if (policy) configGenerationBump();   // past the CONFIG gate (#455)
@@ -200,9 +200,9 @@ FLASHMEM int cmd_alarm(int argc, const char* const* argv) {
         return 0;
     }
 
-    msg.control.print(F("ERROR: unknown ALARM verb: "));
+    msg.control.print(FTXT("ERROR: unknown ALARM verb: "));
     msg.control.println(argv[1]);
-    msg.control.println(F("  Usage: ALARM [STATUS] | SILENCE | DURATION <secs|CLEAR> | SCOPE <BUZZER|ALL> | ENABLE | DISABLE"));
+    msg.control.println(FTXT("  Usage: ALARM [STATUS] | SILENCE | DURATION <secs|CLEAR> | SCOPE <BUZZER|ALL> | ENABLE | DISABLE"));
     return 1;
 }
 

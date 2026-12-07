@@ -76,22 +76,22 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
     // BUS I2C CLOCK <kHz>
     if (streq_P(argv[2], PSTR("CLOCK"))) {
         if (argc < 4) {
-            msg.control.println(F("ERROR: CLOCK requires a speed in kHz"));
-            msg.control.println(F("  Usage: BUS I2C CLOCK <100|400|1000>"));
+            msg.control.println(FTXT("ERROR: CLOCK requires a speed in kHz"));
+            msg.control.println(FTXT("  Usage: BUS I2C CLOCK <100|400|1000>"));
             return 1;
         }
 
         uint16_t clock = atoi(argv[3]);
         if (clock != 100 && clock != 400 && clock != 1000) {
-            msg.control.println(F("ERROR: I2C clock must be 100, 400, or 1000 kHz"));
+            msg.control.println(FTXT("ERROR: I2C clock must be 100, 400, or 1000 kHz"));
             return 1;
         }
 
         systemConfig.buses.i2c_clock = clock;
-        msg.control.print(F("I2C clock set to "));
+        msg.control.print(FTXT("I2C clock set to "));
         msg.control.print(clock);
-        msg.control.println(F("kHz"));
-        msg.control.println(F("Note: Takes effect on next reboot"));
+        msg.control.println(FTXT("kHz"));
+        msg.control.println(FTXT("Note: Takes effect on next reboot"));
         printSaveReminder();
         return 0;
     }
@@ -99,8 +99,8 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
     // BUS I2C NONE - Disable I2C bus
     if (streq_P(argv[2], PSTR("NONE"))) {
         systemConfig.buses.active_i2c = 0xFF;
-        msg.control.println(F("I2C bus set to NONE"));
-        msg.control.println(F("I2C pins will be free on next reboot"));
+        msg.control.println(FTXT("I2C bus set to NONE"));
+        msg.control.println(FTXT("I2C pins will be free on next reboot"));
         printSaveReminder();
         return 0;
     }
@@ -108,11 +108,11 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
     // BUS I2C <0|1|2> - Select bus
     uint8_t bus_id = atoi(argv[2]);
     if (bus_id >= NUM_I2C_BUSES) {
-        msg.control.print(F("ERROR: I2C bus "));
+        msg.control.print(FTXT("ERROR: I2C bus "));
         msg.control.print(bus_id);
-        msg.control.print(F(" not available (0-"));
+        msg.control.print(FTXT(" not available (0-"));
         msg.control.print(NUM_I2C_BUSES - 1);
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
         return 1;
     }
 
@@ -123,14 +123,14 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
 
     systemConfig.buses.active_i2c = bus_id;
     busSelectionAdmitted(0, bus_id);
-    msg.control.print(F("I2C bus set to "));
+    msg.control.print(FTXT("I2C bus set to "));
     msg.control.print(getI2CBusName(bus_id));
-    msg.control.print(F(" (SDA="));
+    msg.control.print(FTXT(" (SDA="));
     msg.control.print(getDefaultI2CSDA(bus_id));
-    msg.control.print(F(", SCL="));
+    msg.control.print(FTXT(", SCL="));
     msg.control.print(getDefaultI2CSCL(bus_id));
-    msg.control.println(F(")"));
-    msg.control.println(F("Note: Takes effect on next reboot"));
+    msg.control.println(FTXT(")"));
+    msg.control.println(FTXT("Note: Takes effect on next reboot"));
     printSaveReminder();
     return 0;
 }
@@ -146,23 +146,23 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
     // BUS SPI CLOCK <Hz>
     if (streq_P(argv[2], PSTR("CLOCK"))) {
         if (argc < 4) {
-            msg.control.println(F("ERROR: CLOCK requires a speed in Hz"));
-            msg.control.println(F("  Usage: BUS SPI CLOCK <Hz>"));
-            msg.control.println(F("  Example: BUS SPI CLOCK 4000000  (4MHz)"));
+            msg.control.println(FTXT("ERROR: CLOCK requires a speed in Hz"));
+            msg.control.println(FTXT("  Usage: BUS SPI CLOCK <Hz>"));
+            msg.control.println(FTXT("  Example: BUS SPI CLOCK 4000000  (4MHz)"));
             return 1;
         }
 
         uint32_t clock = atol(argv[3]);
         if (clock < 100000 || clock > 50000000) {
-            msg.control.println(F("ERROR: SPI clock must be 100000-50000000 Hz"));
+            msg.control.println(FTXT("ERROR: SPI clock must be 100000-50000000 Hz"));
             return 1;
         }
 
         systemConfig.buses.spi_clock = clock;
-        msg.control.print(F("SPI clock set to "));
+        msg.control.print(FTXT("SPI clock set to "));
         msg.control.print(clock / 1000000.0, 1);
-        msg.control.println(F("MHz"));
-        msg.control.println(F("Note: Takes effect on next transaction"));
+        msg.control.println(FTXT("MHz"));
+        msg.control.println(FTXT("Note: Takes effect on next transaction"));
         printSaveReminder();
         return 0;
     }
@@ -170,8 +170,8 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
     // BUS SPI NONE - Disable SPI bus
     if (streq_P(argv[2], PSTR("NONE"))) {
         systemConfig.buses.active_spi = 0xFF;
-        msg.control.println(F("SPI bus set to NONE"));
-        msg.control.println(F("SPI pins will be free on next reboot"));
+        msg.control.println(FTXT("SPI bus set to NONE"));
+        msg.control.println(FTXT("SPI pins will be free on next reboot"));
         printSaveReminder();
         return 0;
     }
@@ -179,11 +179,11 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
     // BUS SPI <0|1|2> - Select bus
     uint8_t bus_id = atoi(argv[2]);
     if (bus_id >= NUM_SPI_BUSES) {
-        msg.control.print(F("ERROR: SPI bus "));
+        msg.control.print(FTXT("ERROR: SPI bus "));
         msg.control.print(bus_id);
-        msg.control.print(F(" not available (0-"));
+        msg.control.print(FTXT(" not available (0-"));
         msg.control.print(NUM_SPI_BUSES - 1);
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
         return 1;
     }
 
@@ -194,20 +194,20 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
 
     systemConfig.buses.active_spi = bus_id;
     busSelectionAdmitted(1, bus_id);
-    msg.control.print(F("SPI bus set to "));
+    msg.control.print(FTXT("SPI bus set to "));
     msg.control.print(getSPIBusName(bus_id));
-    msg.control.print(F(" (MOSI="));
+    msg.control.print(FTXT(" (MOSI="));
     msg.control.print(getDefaultSPIMOSI(bus_id));
-    msg.control.print(F(", MISO="));
+    msg.control.print(FTXT(", MISO="));
     msg.control.print(getDefaultSPIMISO(bus_id));
-    msg.control.print(F(", SCK="));
+    msg.control.print(FTXT(", SCK="));
     msg.control.print(getDefaultSPISCK(bus_id));
 #if DEFAULT_SPI0_SS != 0xFF
-    msg.control.print(F(", SS="));            // AVR: SPI holds SS too (#663)
+    msg.control.print(FTXT(", SS="));            // AVR: SPI holds SS too (#663)
     msg.control.print(DEFAULT_SPI0_SS);
 #endif
-    msg.control.println(F(")"));
-    msg.control.println(F("Note: Takes effect on next reboot"));
+    msg.control.println(FTXT(")"));
+    msg.control.println(FTXT("Note: Takes effect on next reboot"));
     printSaveReminder();
     return 0;
 }
@@ -222,10 +222,10 @@ static uint8_t parseCanBusToken(const char* t) {
 // What the bus manager did with a bus, after a change
 static FLASHMEM void printCanApply(uint8_t bus, CanAttach r) {
     msg.control.print(getCANBusName(bus));
-    if (r == CAN_ATTACH_WAITING)      msg.control.println(F(": did not start; BUS CAN shows it waiting"));
-    else if (r == CAN_ATTACH_NO_PINS) msg.control.println(F(": its pins are taken; see BUS CAN"));
-    else if (canBusUp(bus))           msg.control.println(F(": running"));
-    else                              msg.control.println(F(": starts when CAN input or an output attaches"));
+    if (r == CAN_ATTACH_WAITING)      msg.control.println(FTXT(": did not start; BUS CAN shows it waiting"));
+    else if (r == CAN_ATTACH_NO_PINS) msg.control.println(FTXT(": its pins are taken; see BUS CAN"));
+    else if (canBusUp(bus))           msg.control.println(FTXT(": running"));
+    else                              msg.control.println(FTXT(": starts when CAN input or an output attaches"));
 }
 
 // The enabled CAN-sending outputs on this bus (OBD, the layouts): a bit per output id
@@ -241,20 +241,20 @@ static FLASHMEM void printSenderNames(uint8_t bus) {
     bool first = true;
     for (uint8_t id = 0; id < MAX_OUTPUTS; id++) {
         if (!(m & (1u << id))) continue;
-        if (!first) msg.control.print(F(" and"));
+        if (!first) msg.control.print(FTXT(" and"));
         first = false;
-        msg.control.print(F(" "));
+        msg.control.print(FTXT(" "));
 #if INCLUDE_CAN_LAYOUTS
         if (outputFormatOf(id) != FMT_OBD) {
-            msg.control.print(F("output "));
+            msg.control.print(FTXT("output "));
             msg.control.print(id);
-            msg.control.print(F(" ("));
+            msg.control.print(FTXT(" ("));
             msg.control.print(outputFormatName(outputFormatOf(id)));
-            msg.control.print(F(")"));
+            msg.control.print(FTXT(")"));
             continue;
         }
 #endif
-        msg.control.print(F("the OBD output"));
+        msg.control.print(FTXT("the OBD output"));
     }
 }
 
@@ -277,17 +277,17 @@ static FLASHMEM int busCanPoll(int argc, const char* const* argv) {
     char* end = nullptr;
     const long ms = argc == 4 ? strtol(argv[3], &end, 10) : 0;
     if (argc != 4 || end == argv[3] || *end != '\0' || !canPollMsValid(ms)) {
-        msg.control.print(F("ERROR: POLL takes "));
+        msg.control.print(FTXT("ERROR: POLL takes "));
         msg.control.print(CAN_POLL_MS_MIN);
         msg.control.print('-');
         msg.control.print(CAN_POLL_MS_MAX);
-        msg.control.println(F(" (ms)"));
+        msg.control.println(FTXT(" (ms)"));
         return 1;
     }
     systemConfig.buses.canPollMs = (uint16_t)ms;
-    msg.control.print(F("CAN input asks the ECU at most every "));
+    msg.control.print(FTXT("CAN input asks the ECU at most every "));
     msg.control.print(ms);
-    msg.control.println(F(" ms"));
+    msg.control.println(FTXT(" ms"));
     printSaveReminder();
     return 0;
 }
@@ -299,7 +299,7 @@ static FLASHMEM int busCanPoll(int argc, const char* const* argv) {
 static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*/) {
 #if NUM_CAN_BUSES == 0 || !INCLUDE_CAN
     (void)argc; (void)argv;
-    msg.control.println(F("ERROR: No CAN buses available on this platform"));
+    msg.control.println(FTXT("ERROR: No CAN buses available on this platform"));
     return 1;
 #else
     if (argc == 2 || (argc == 3 && streq_P(argv[2], PSTR("STATUS")))) {
@@ -309,13 +309,13 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     if (streq_P(argv[2], PSTR("POLL"))) return busCanPoll(argc, argv);   // before the bus token: no bus here
     const uint8_t bus = parseCanBusToken(argv[2]);
     if (bus == 0xFF || argc < 4) {
-        msg.control.println(F("ERROR: Usage: BUS CAN <CAN1|CAN2|CAN3> ENABLE|LISTEN|DISABLE|BAUDRATE <bps>|INPUT ENABLE|DISABLE"));
+        msg.control.println(FTXT("ERROR: Usage: BUS CAN <CAN1|CAN2|CAN3> ENABLE|LISTEN|DISABLE|BAUDRATE <bps>|INPUT ENABLE|DISABLE"));
         return 1;
     }
     if (bus >= NUM_CAN_BUSES) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(argv[2]);
-        msg.control.println(F(" not available on this platform"));
+        msg.control.println(FTXT(" not available on this platform"));
         return 1;
     }
     CanBusSettings& cs = systemConfig.buses.can[bus];
@@ -324,10 +324,10 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     if (streq_P(verb, PSTR("ENABLE")) || streq_P(verb, PSTR("LISTEN"))) {
         const uint8_t mode = streq_P(verb, PSTR("LISTEN")) ? CAN_BUS_LISTEN : CAN_BUS_NORMAL;
         if (mode == CAN_BUS_LISTEN && canSenderUsesBus(bus)) {
-            msg.control.print(F("ERROR:"));
+            msg.control.print(FTXT("ERROR:"));
             printSenderNames(bus);
-            msg.control.println(F(" sends on this bus, and LISTEN never transmits"));
-            msg.control.println(F("  OUTPUT <id> DISABLE first, or keep the bus at ENABLE"));
+            msg.control.println(FTXT(" sends on this bus, and LISTEN never transmits"));
+            msg.control.println(FTXT("  OUTPUT <id> DISABLE first, or keep the bus at ENABLE"));
             return 1;
         }
         // Pin ownership last, so a refusal leaves systemConfig untouched (#390, #563)
@@ -346,12 +346,12 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     if (streq_P(verb, PSTR("DISABLE"))) {
         if (systemConfig.buses.canInputBus == bus || canSenderUsesBus(bus)) {
             const bool in = systemConfig.buses.canInputBus == bus;
-            msg.control.print(F("ERROR: in use by"));
-            if (in) msg.control.print(F(" CAN input"));
-            if (in && canSenderUsesBus(bus)) msg.control.print(F(" and"));
+            msg.control.print(FTXT("ERROR: in use by"));
+            if (in) msg.control.print(FTXT(" CAN input"));
+            if (in && canSenderUsesBus(bus)) msg.control.print(FTXT(" and"));
             printSenderNames(bus);
             msg.control.println();
-            msg.control.println(F("  BUS CAN <bus> INPUT DISABLE / OUTPUT <id> DISABLE first"));
+            msg.control.println(FTXT("  BUS CAN <bus> INPUT DISABLE / OUTPUT <id> DISABLE first"));
             return 1;
         }
         cs.mode = CAN_BUS_OFF;
@@ -359,9 +359,9 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
         msg.control.print(getCANBusName(bus));
 #if INCLUDE_CAN && !PROFILE_HAS_NATIVE_CAN
         // An MCP2515 keeps its CS and the SPI bus: they are wiring (#658)
-        msg.control.println(F(" off"));
+        msg.control.println(FTXT(" off"));
 #else
-        msg.control.println(F(" off (its pins are free after a reboot)"));
+        msg.control.println(FTXT(" off (its pins are free after a reboot)"));
 #endif
         printSaveReminder();
         return 0;
@@ -370,7 +370,7 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     if (streq_P(verb, PSTR("BAUDRATE"))) {
         const uint8_t idx = argc >= 5 ? canBaudIndexOf((uint32_t)atol(argv[4])) : 0xFF;
         if (idx == 0xFF) {
-            msg.control.println(F("ERROR: CAN baudrate must be 125000, 250000, 500000, or 1000000"));
+            msg.control.println(FTXT("ERROR: CAN baudrate must be 125000, 250000, 500000, or 1000000"));
             return 1;
         }
 #if INCLUDE_CAN_LAYOUTS
@@ -381,22 +381,22 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
             if (!(senders & (1u << id))) continue;
             const uint32_t need = outputFormatCanBaud(outputFormatOf(id));
             if (need == 0 || need == canBaudFromIndex(idx)) continue;
-            msg.control.print(F("ERROR: output "));
+            msg.control.print(FTXT("ERROR: output "));
             msg.control.print(id);
-            msg.control.print(F(" ("));
+            msg.control.print(FTXT(" ("));
             msg.control.print(outputFormatName(outputFormatOf(id)));
-            msg.control.print(F(") needs "));
+            msg.control.print(FTXT(") needs "));
             msg.control.print(need / 1000);
-            msg.control.print(F(" kbit/s on this bus: OUTPUT "));
+            msg.control.print(FTXT(" kbit/s on this bus: OUTPUT "));
             msg.control.print(id);
-            msg.control.println(F(" DISABLE first"));
+            msg.control.println(FTXT(" DISABLE first"));
             return 1;
         }
 #endif
         cs.baudIndex = idx;
         if (cs.mode == CAN_BUS_OFF) {
             msg.control.print(getCANBusName(bus));
-            msg.control.println(F(" is off; the rate applies once it is enabled"));
+            msg.control.println(FTXT(" is off; the rate applies once it is enabled"));
         } else {
             printCanApply(bus, canBusApply(bus));
         }
@@ -407,36 +407,36 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     if (streq_P(verb, PSTR("INPUT")) && argc >= 5) {
         if (streq_P(argv[4], PSTR("ENABLE"))) {
             if (cs.mode == CAN_BUS_OFF) {
-                msg.control.print(F("ERROR: "));
+                msg.control.print(FTXT("ERROR: "));
                 msg.control.print(getCANBusName(bus));
-                msg.control.print(F(" is off: BUS CAN "));
+                msg.control.print(FTXT(" is off: BUS CAN "));
                 msg.control.print(getCANBusName(bus));
-                msg.control.println(F(" ENABLE (or LISTEN) first"));
+                msg.control.println(FTXT(" ENABLE (or LISTEN) first"));
                 return 1;
             }
             // One job per CAN bus (#632): refused before anything changes, so
             // CAN input stays where it was
             const uint8_t obd = firstSender(outputCanSendersOnBus(bus));
             if (obd != OUT_ID_NONE) {
-                msg.control.print(F("ERROR: output "));
+                msg.control.print(FTXT("ERROR: output "));
                 msg.control.print(obd);
 #if INCLUDE_CAN_LAYOUTS
-                msg.control.print(F(" ("));
+                msg.control.print(FTXT(" ("));
                 msg.control.print(outputFormatName(outputFormatOf(obd)));
-                msg.control.print(F(") uses "));
+                msg.control.print(FTXT(") uses "));
 #else
-                msg.control.print(F(" (OBD) uses "));
+                msg.control.print(FTXT(" (OBD) uses "));
 #endif
                 msg.control.print(getCANBusName(bus));
-                msg.control.print(F(" (one job per bus): OUTPUT "));
+                msg.control.print(FTXT(" (one job per bus): OUTPUT "));
                 msg.control.print(obd);
-                msg.control.println(F(" DISABLE first"));
+                msg.control.println(FTXT(" DISABLE first"));
                 return 1;
             }
             const uint8_t was = systemConfig.buses.canInputBus;
             systemConfig.buses.canInputBus = bus;   // one bus; moving it detaches the old one
             initCANInput();
-            msg.control.print(F("CAN input on "));
+            msg.control.print(FTXT("CAN input on "));
             printCanApply(bus, canBusUp(bus) ? CAN_ATTACH_OK : (CanAttach)(canBusState(bus) == CAN_STATE_NO_PINS
                                                                   ? CAN_ATTACH_NO_PINS : CAN_ATTACH_WAITING));
             if (was != 0xFF && was != bus) startWaitingSenders(was);   // senders held on the bus input left
@@ -445,20 +445,20 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
         }
         if (streq_P(argv[4], PSTR("DISABLE"))) {
             if (systemConfig.buses.canInputBus != bus) {
-                msg.control.print(F("ERROR: CAN input is not on "));
+                msg.control.print(FTXT("ERROR: CAN input is not on "));
                 msg.control.println(getCANBusName(bus));
                 return 1;
             }
             systemConfig.buses.canInputBus = 0xFF;
             shutdownCANInput();
-            msg.control.println(F("CAN input off"));
+            msg.control.println(FTXT("CAN input off"));
             startWaitingSenders(bus);   // a sender CAN input held (#632) starts
             printSaveReminder();
             return 0;
         }
     }
 
-    msg.control.println(F("ERROR: Usage: BUS CAN <CAN1|CAN2|CAN3> ENABLE|LISTEN|DISABLE|BAUDRATE <bps>|INPUT ENABLE|DISABLE"));
+    msg.control.println(FTXT("ERROR: Usage: BUS CAN <CAN1|CAN2|CAN3> ENABLE|LISTEN|DISABLE|BAUDRATE <bps>|INPUT ENABLE|DISABLE"));
     return 1;
 #endif
 }
@@ -468,13 +468,13 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
 static FLASHMEM bool refuseUnderOutput(uint8_t port) {
     const uint8_t id = outputOnStream((uint8_t)(OT_SERIAL1 + port - 1), true, outputRecords);
     if (id == OUT_ID_NONE) return false;
-    msg.control.print(F("ERROR: output "));
+    msg.control.print(FTXT("ERROR: output "));
     msg.control.print(id);
-    msg.control.print(F(" ("));
+    msg.control.print(FTXT(" ("));
     printOutputLabel(id);
-    msg.control.print(F(") uses Serial"));
+    msg.control.print(FTXT(") uses Serial"));
     msg.control.print(port);
-    msg.control.println(F("; OUTPUT <id> DISABLE or TRANSPORT first"));
+    msg.control.println(FTXT("; OUTPUT <id> DISABLE or TRANSPORT first"));
     return true;
 }
 
@@ -488,32 +488,32 @@ static FLASHMEM bool refuseUnderCommands(uint8_t port) {
     // sending frames: still a live link, so still refused
     if (port == 1 && isSerialPortActive(1) && hwSerial1.isFramedEnabled() &&
         !serialPortCarriesCommands(1)) {
-        msg.control.println(F("ERROR: Serial1 is framed until a reboot: SAVE and SYSTEM REBOOT first"));
+        msg.control.println(FTXT("ERROR: Serial1 is framed until a reboot: SAVE and SYSTEM REBOOT first"));
         return true;
     }
 #endif
     if (!serialPortCarriesCommands(port)) return false;
-    msg.control.print(F("ERROR: Serial"));
+    msg.control.print(FTXT("ERROR: Serial"));
     msg.control.print(port);
 #if INCLUDE_FRAMED_TRANSPORT
     if (systemConfig.serial.framed_enabled_mask & (1u << (port - 1))) {
-        msg.control.print(F(" is framed: BUS SERIAL "));
+        msg.control.print(FTXT(" is framed: BUS SERIAL "));
         msg.control.print(port);
-        msg.control.println(F(" FRAMED DISABLE first"));
+        msg.control.println(FTXT(" FRAMED DISABLE first"));
         return true;
     }
 #endif
     // One string for both console cases (CONSOLE STATUS shows which): the
     // mega2560's near PROGMEM is nearly full (#523)
-    msg.control.print(F(" is a console: move it with CONSOLE TRANSPORT"));
-    msg.control.println(F(" first"));
+    msg.control.print(FTXT(" is a console: move it with CONSOLE TRANSPORT"));
+    msg.control.println(FTXT(" first"));
     return true;
 }
 
 // BUS SERIAL subcommand handler
 static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenIndex*/) {
 #if NUM_SERIAL_PORTS == 0
-    msg.control.println(F("ERROR: No serial ports available on this platform"));
+    msg.control.println(FTXT("ERROR: No serial ports available on this platform"));
     return 1;
 #else
     // BUS SERIAL (no arguments) - display all serial port status
@@ -529,11 +529,11 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
     if (port_id >= 1 && port_id <= 8) {
         // Validate port exists on this platform
         if (port_id > NUM_SERIAL_PORTS) {
-            msg.control.print(F("ERROR: Serial"));
+            msg.control.print(FTXT("ERROR: Serial"));
             msg.control.print(port_id);
-            msg.control.print(F(" not available (1-"));
+            msg.control.print(FTXT(" not available (1-"));
             msg.control.print(NUM_SERIAL_PORTS);
-            msg.control.println(F(")"));
+            msg.control.println(FTXT(")"));
             return 1;
         }
 
@@ -546,12 +546,12 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
             // import means the payload had holes -- the import is what to
             // fix, not the parser.
             if (port_id == 1 && hwSerial1.isFramedEnabled()) {
-                msg.control.print(F("  Framed RX dropped: "));
+                msg.control.print(FTXT("  Framed RX dropped: "));
                 msg.control.print(hwSerial1.framedRxDropped());
                 // Cumulative since boot -- there is no reset short of one,
                 // so say so rather than let a stale count from an earlier
                 // bad transfer read as a fresh one.
-                msg.control.println(F(" B (since boot)"));
+                msg.control.println(FTXT(" B (since boot)"));
             }
 #endif
             return 0;
@@ -566,27 +566,27 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
                 uint32_t baudrate = atol(argv[4]);
                 baud_idx = getBaudRateIndex(baudrate);
                 if (getBaudRateFromIndex(baud_idx) != baudrate) {
-                    msg.control.print(F("WARNING: Baud rate "));
+                    msg.control.print(FTXT("WARNING: Baud rate "));
                     msg.control.print(baudrate);
-                    msg.control.print(F(" not supported, using "));
+                    msg.control.print(FTXT(" not supported, using "));
                     msg.control.println(getBaudRateFromIndex(baud_idx));
                 }
             }
 
             if (enableSerialPort(port_id, baud_idx)) {
-                msg.control.print(F("Serial"));
+                msg.control.print(FTXT("Serial"));
                 msg.control.print(port_id);
-                msg.control.print(F(" enabled @ "));
+                msg.control.print(FTXT(" enabled @ "));
                 msg.control.print(getBaudRateString(baud_idx));
-                msg.control.print(F(" baud (RX="));
+                msg.control.print(FTXT(" baud (RX="));
                 msg.control.print(getDefaultSerialRX(port_id));
-                msg.control.print(F(", TX="));
+                msg.control.print(FTXT(", TX="));
                 msg.control.print(getDefaultSerialTX(port_id));
-                msg.control.println(F(")"));
+                msg.control.println(FTXT(")"));
                 syncOutputsToConfig();   // an output waiting for this port starts now (#612)
                 printSaveReminder();
             } else {
-                msg.control.print(F("ERROR: Failed to enable Serial"));
+                msg.control.print(FTXT("ERROR: Failed to enable Serial"));
                 msg.control.println(port_id);
             }
             return 0;
@@ -597,9 +597,9 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
             if (refuseUnderOutput(port_id)) return 1;
             if (refuseUnderCommands(port_id)) return 1;
             if (disableSerialPort(port_id)) {
-                msg.control.print(F("Serial"));
+                msg.control.print(FTXT("Serial"));
                 msg.control.print(port_id);
-                msg.control.println(F(" disabled"));
+                msg.control.println(FTXT(" disabled"));
                 printSaveReminder();
             }
             return 0;
@@ -608,9 +608,9 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
         // BUS SERIAL <port> BAUDRATE <rate>
         if (streq_P(argv[3], PSTR("BAUDRATE"))) {
             if (argc < 5) {
-                msg.control.println(F("ERROR: BAUDRATE requires a speed"));
-                msg.control.println(F("  Usage: BUS SERIAL <port> BAUDRATE <rate>"));
-                msg.control.println(F("  Valid: 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600"));
+                msg.control.println(FTXT("ERROR: BAUDRATE requires a speed"));
+                msg.control.println(FTXT("  Usage: BUS SERIAL <port> BAUDRATE <rate>"));
+                msg.control.println(FTXT("  Valid: 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600"));
                 return 1;
             }
 
@@ -618,18 +618,18 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
             uint8_t baud_idx = getBaudRateIndex(baudrate);
 
             if (getBaudRateFromIndex(baud_idx) != baudrate) {
-                msg.control.print(F("WARNING: Baud rate "));
+                msg.control.print(FTXT("WARNING: Baud rate "));
                 msg.control.print(baudrate);
-                msg.control.print(F(" not supported, using "));
+                msg.control.print(FTXT(" not supported, using "));
                 msg.control.println(getBaudRateFromIndex(baud_idx));
             }
 
             systemConfig.serial.baudrate_index[port_id - 1] = baud_idx;
-            msg.control.print(F("Serial"));
+            msg.control.print(FTXT("Serial"));
             msg.control.print(port_id);
-            msg.control.print(F(" baudrate set to "));
+            msg.control.print(FTXT(" baudrate set to "));
             msg.control.println(getBaudRateString(baud_idx));
-            msg.control.println(F("Note: Takes effect on next reboot"));
+            msg.control.println(FTXT("Note: Takes effect on next reboot"));
             printSaveReminder();
             return 0;
         }
@@ -637,15 +637,15 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
         // BUS SERIAL <port> FRAMED ENABLE|DISABLE
         if (streq_P(argv[3], PSTR("FRAMED"))) {
 #if !INCLUDE_FRAMED_TRANSPORT
-            msg.control.println(F("ERROR: framed mode not supported on this build"));
+            msg.control.println(FTXT("ERROR: framed mode not supported on this build"));
             return 1;
 #else
             if (argc < 5) {
-                msg.control.println(F("ERROR: FRAMED requires ENABLE or DISABLE"));
-                msg.control.println(F("  Usage: BUS SERIAL <port> FRAMED ENABLE|DISABLE"));
-                msg.control.println(F("  Enables the binary framing protocol for the nRF52840"));
-                msg.control.println(F("  coprocessor link. Leave disabled for HM-10 / stock"));
-                msg.control.println(F("  Bluefruit / any non-preOBD-firmware BLE module."));
+                msg.control.println(FTXT("ERROR: FRAMED requires ENABLE or DISABLE"));
+                msg.control.println(FTXT("  Usage: BUS SERIAL <port> FRAMED ENABLE|DISABLE"));
+                msg.control.println(FTXT("  Enables the binary framing protocol for the nRF52840"));
+                msg.control.println(FTXT("  coprocessor link. Leave disabled for HM-10 / stock"));
+                msg.control.println(FTXT("  Bluefruit / any non-preOBD-firmware BLE module."));
                 return 1;
             }
             const uint8_t port_bit = (1 << (port_id - 1));
@@ -656,59 +656,59 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
                 // ... nor the log, as LOG TRANSPORT refuses the other way round
                 const uint8_t tid = (uint8_t)(TRANSPORT_SERIAL1 + port_id - 1);
                 if (planeTransportId(PLANE_DEBUG, false) == tid || planeTransportId(PLANE_DEBUG, true) == tid) {
-                    msg.control.print(F("ERROR: the log uses Serial"));
+                    msg.control.print(FTXT("ERROR: the log uses Serial"));
                     msg.control.print(port_id);
-                    msg.control.println(F("; LOG TRANSPORT first"));
+                    msg.control.println(FTXT("; LOG TRANSPORT first"));
                     return 1;
                 }
                 systemConfig.serial.framed_enabled_mask |= port_bit;
-                msg.control.print(F("Serial"));
+                msg.control.print(FTXT("Serial"));
                 msg.control.print(port_id);
-                msg.control.println(F(" framed mode ENABLED"));
-                msg.control.println(F("Note: Takes effect on next reboot"));
+                msg.control.println(FTXT(" framed mode ENABLED"));
+                msg.control.println(FTXT("Note: Takes effect on next reboot"));
                 printSaveReminder();
                 return 0;
             }
             if (streq_P(argv[4], PSTR("DISABLE"))) {
                 systemConfig.serial.framed_enabled_mask &= ~port_bit;
-                msg.control.print(F("Serial"));
+                msg.control.print(FTXT("Serial"));
                 msg.control.print(port_id);
-                msg.control.println(F(" framed mode DISABLED"));
-                msg.control.println(F("Note: Takes effect on next reboot"));
+                msg.control.println(FTXT(" framed mode DISABLED"));
+                msg.control.println(FTXT("Note: Takes effect on next reboot"));
                 // BLE outputs ride the framed link on Serial1: allowed (ELM327
                 // over BLE is on by default), but say what stops (#612 2c)
                 if (port_id == 1) {
                     for (uint8_t id = 0; id < MAX_OUTPUTS; id++) {
                         const OutputRecord& r = outputRecords[id];
                         if (r.format == FMT_NONE || !r.enabled || r.transport != OT_BLE) continue;
-                        msg.control.print(F("NOTE: output "));
+                        msg.control.print(FTXT("NOTE: output "));
                         msg.control.print(id);
-                        msg.control.print(F(" ("));
+                        msg.control.print(FTXT(" ("));
                         printOutputLabel(id);
-                        msg.control.println(F(") stops running then: BLE needs the framed link"));
+                        msg.control.println(FTXT(") stops running then: BLE needs the framed link"));
                     }
                 }
                 printSaveReminder();
                 return 0;
             }
-            msg.control.println(F("ERROR: expected ENABLE or DISABLE"));
+            msg.control.println(FTXT("ERROR: expected ENABLE or DISABLE"));
             return 1;
 #endif // INCLUDE_FRAMED_TRANSPORT
         }
 
         // Unknown subcommand for port
-        msg.control.print(F("ERROR: Unknown command '"));
+        msg.control.print(FTXT("ERROR: Unknown command '"));
         msg.control.print(argv[3]);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Valid: ENABLE, DISABLE, BAUDRATE"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Valid: ENABLE, DISABLE, BAUDRATE"));
         return 1;
     }
 
     // Not a port number - unknown subcommand
-    msg.control.print(F("ERROR: Unknown serial command '"));
+    msg.control.print(FTXT("ERROR: Unknown serial command '"));
     msg.control.print(argv[2]);
-    msg.control.println(F("'"));
-    msg.control.println(F("  Usage: BUS SERIAL [1-8] [ENABLE|DISABLE|BAUDRATE <rate>]"));
+    msg.control.println(FTXT("'"));
+    msg.control.println(FTXT("  Usage: BUS SERIAL [1-8] [ENABLE|DISABLE|BAUDRATE <rate>]"));
     return 1;
 #endif
 }
@@ -764,8 +764,8 @@ static const uint8_t NUM_BUS_SUBCOMMANDS = sizeof(BUS_SUBCOMMANDS) / sizeof(Subc
 
 FLASHMEM void printHelpBus() {
     msg.control.println();
-    msg.control.println(F("=== BUS Commands ==="));
-    msg.control.println(F("Configure I2C, SPI, CAN buses and Serial ports"));
+    msg.control.println(FTXT("=== BUS Commands ==="));
+    msg.control.println(FTXT("Configure I2C, SPI, CAN buses and Serial ports"));
     msg.control.println();
     printSubcommandTable(BUS_SUBCOMMANDS, NUM_BUS_SUBCOMMANDS);
     msg.control.println();
@@ -840,7 +840,7 @@ FLASHMEM int cmd_bus(int argc, const char* const* argv) {
         emitBusCanJson();
         return 0;
 #else
-        msg.control.println(F("ERROR: JSON export not supported on this platform"));
+        msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
         return 1;
 #endif
     }

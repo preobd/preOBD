@@ -118,7 +118,7 @@ FLASHMEM static bool feedByte(uint8_t id, char c) {
     if (jsonImportActive() && jsonImportSource() == id) {
         jsonImportFeed(c);
         if (jsonImportActive()) return false;
-        msg.control.print(F("\r\n"));               // the import's result, then a prompt
+        msg.control.print(FTXT("\r\n"));               // the import's result, then a prompt
         msg.control.print(PROMPT);
         return true;
     }
@@ -162,9 +162,9 @@ FLASHMEM static void checkImport() {
     if (!consoleIsSource(id)) {
         jsonImportCancel();
         consoleSetActive(nullptr);
-        msg.control.print(F("ERROR: JSON import cancelled: "));
+        msg.control.print(FTXT("ERROR: JSON import cancelled: "));
         msg.control.print(transportName(id));
-        msg.control.println(F(" is no longer a console link"));
+        msg.control.println(FTXT(" is no longer a console link"));
         msg.control.print(PROMPT);
         return;
     }
@@ -172,7 +172,7 @@ FLASHMEM static void checkImport() {
         jsonImportCancel();
         s_activeId = id;
         consoleSetActive(transportGet(id));
-        msg.control.println(F("ERROR: JSON import timed out (no data received)"));
+        msg.control.println(FTXT("ERROR: JSON import timed out (no data received)"));
         msg.control.print(PROMPT);
     }
 }
@@ -209,10 +209,10 @@ FLASHMEM void consoleInputInit() {
         lineReaderInit(s_slots[i].reader, s_slots[i].buf, sizeof(s_slots[i].buf));
     }
     msg.control.println();
-    msg.control.println(F("========================================"));
-    msg.control.println(F("  preOBD Serial Configuration"));
-    msg.control.println(F("  Type 'HELP' for commands"));
-    msg.control.println(F("========================================"));
+    msg.control.println(FTXT("========================================"));
+    msg.control.println(FTXT("  preOBD Serial Configuration"));
+    msg.control.println(FTXT("  Type 'HELP' for commands"));
+    msg.control.println(FTXT("========================================"));
     msg.control.println();
     msg.control.print(PROMPT);
 }

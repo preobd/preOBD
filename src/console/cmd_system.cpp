@@ -76,8 +76,8 @@ static int system_status(int argc, const char* const* argv, int /*tokenIndex*/) 
 static int system_pins(int argc, const char* const* argv, int /*tokenIndex*/) {
     (void)argv;
     if (argc != 2) {
-        msg.control.println(F("ERROR: SYSTEM PINS takes no arguments"));
-        msg.control.println(F("  Use 'INFO <pin>' for per-pin detail"));
+        msg.control.println(FTXT("ERROR: SYSTEM PINS takes no arguments"));
+        msg.control.println(FTXT("  Use 'INFO <pin>' for per-pin detail"));
         return 1;
     }
     printPinStatus();
@@ -90,7 +90,7 @@ static int system_pins(int argc, const char* const* argv, int /*tokenIndex*/) {
 static FLASHMEM int system_sd(int argc, const char* const* argv, int /*tokenIndex*/) {
     const bool json = argc == 3 && streq_P(argv[2], PSTR("JSON"));
     if (argc != 2 && !json) {
-        msg.control.println(F("ERROR: Usage: SYSTEM SD [JSON]"));
+        msg.control.println(FTXT("ERROR: Usage: SYSTEM SD [JSON]"));
         return 1;
     }
     // A build without SD logging answers too ("none"), so a client polling
@@ -109,33 +109,33 @@ static FLASHMEM int system_sd(int argc, const char* const* argv, int /*tokenInde
         msg.control.println();
         return 0;
 #else
-        msg.control.println(F("ERROR: JSON export not supported on this platform"));
+        msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
         return 1;
 #endif
     }
     // One line, from the same snapshot as the JSON so the two cannot disagree.
     const SdStatusState state = sdStatusState(s);
-    msg.control.print(F("SD: "));
+    msg.control.print(FTXT("SD: "));
     msg.control.print(sdStatusStateName(state));
     if (state == SD_STATE_NONE) {
-        msg.control.println(F(" (no SD logging in this build)"));
+        msg.control.println(FTXT(" (no SD logging in this build)"));
         return 0;
     }
     if (s.fileName) {
-        msg.control.print(F(", "));
+        msg.control.print(FTXT(", "));
         msg.control.print(s.fileName);
     }
-    msg.control.print(F(", "));
+    msg.control.print(FTXT(", "));
     msg.control.print((unsigned long)s.rows);
-    msg.control.print(F(" rows, "));
+    msg.control.print(FTXT(" rows, "));
     msg.control.print(s.errors);
-    msg.control.print(F(" errors"));
+    msg.control.print(FTXT(" errors"));
     if (s.capacityKnown && state != SD_STATE_NOCARD && state != SD_STATE_REMOVED) {
-        msg.control.print(F(", "));
+        msg.control.print(FTXT(", "));
         msg.control.print((unsigned long)(s.freeBytes / 1000000ULL));
-        msg.control.print(F(" of "));
+        msg.control.print(FTXT(" of "));
         msg.control.print((unsigned long)(s.totalBytes / 1000000ULL));
-        msg.control.print(F(" MB free"));
+        msg.control.print(FTXT(" MB free"));
     }
     msg.control.println();
     return 0;
@@ -150,7 +150,7 @@ static int system_dump(int argc, const char* const* argv, int /*tokenIndex*/) {
         dumpRegistryToJson(msg.control);
         msg.control.println();
 #else
-        msg.control.println(F("ERROR: JSON export not supported on this platform"));
+        msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
 #endif
         return 0;
     }
@@ -162,16 +162,16 @@ static int system_dump(int argc, const char* const* argv, int /*tokenIndex*/) {
         dumpConfigToJSON(msg.control);
         msg.control.println();
 #else
-        msg.control.println(F("ERROR: JSON export not supported on this platform"));
+        msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
 #endif
         return 0;
     }
 
     // Regular SYSTEM DUMP (human-readable)
     msg.control.println();
-    msg.control.println(F("========================================"));
-    msg.control.println(F("  Full Configuration Dump"));
-    msg.control.println(F("========================================"));
+    msg.control.println(FTXT("========================================"));
+    msg.control.println(FTXT("  Full Configuration Dump"));
+    msg.control.println(FTXT("========================================"));
     msg.control.println();
 
     // Show inputs
@@ -203,36 +203,36 @@ static int system_dump(int argc, const char* const* argv, int /*tokenIndex*/) {
 // SYSTEM SEA_LEVEL subcommand handler
 static int system_sea_level(int argc, const char* const* argv, int /*tokenIndex*/) {
     if (argc < 3) {
-        msg.control.println(F("ERROR: SEA_LEVEL requires a pressure in hPa"));
+        msg.control.println(FTXT("ERROR: SEA_LEVEL requires a pressure in hPa"));
         return 1;
     }
     char* end;
     const float hPa = (float)strtod(argv[2], &end);   // strtod: avr-libc has no strtof
     if (end == argv[2] || *end != '\0' || !seaLevelPressureValid(hPa)) {
-        msg.control.print(F("ERROR: '"));
+        msg.control.print(FTXT("ERROR: '"));
         msg.control.print(argv[2]);
-        msg.control.print(F("' is not a sea-level pressure; use "));
+        msg.control.print(FTXT("' is not a sea-level pressure; use "));
         msg.control.print((int)SEA_LEVEL_PRESSURE_MIN_HPA);
-        msg.control.print(F("-"));
+        msg.control.print(FTXT("-"));
         msg.control.print((int)SEA_LEVEL_PRESSURE_MAX_HPA);
-        msg.control.println(F(" hPa"));
+        msg.control.println(FTXT(" hPa"));
         return 1;
     }
     systemConfig.seaLevelPressure = hPa;
-    msg.control.print(F("Sea level pressure set to "));
+    msg.control.print(FTXT("Sea level pressure set to "));
     msg.control.print(systemConfig.seaLevelPressure);
-    msg.control.println(F(" hPa"));
+    msg.control.println(FTXT(" hPa"));
     return 0;
 }
 
 // SYSTEM UNITS subcommand handler
 static int system_units(int argc, const char* const* argv, int /*tokenIndex*/) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: UNITS requires type and unit"));
-        msg.control.println(F("  Usage: SYSTEM UNITS TEMP <C|F>"));
-        msg.control.println(F("  Usage: SYSTEM UNITS PRESSURE <BAR|PSI|KPA|INHG>"));
-        msg.control.println(F("  Usage: SYSTEM UNITS ELEVATION <M|FT>"));
-        msg.control.println(F("  Usage: SYSTEM UNITS SPEED <KPH|MPH>"));
+        msg.control.println(FTXT("ERROR: UNITS requires type and unit"));
+        msg.control.println(FTXT("  Usage: SYSTEM UNITS TEMP <C|F>"));
+        msg.control.println(FTXT("  Usage: SYSTEM UNITS PRESSURE <BAR|PSI|KPA|INHG>"));
+        msg.control.println(FTXT("  Usage: SYSTEM UNITS ELEVATION <M|FT>"));
+        msg.control.println(FTXT("  Usage: SYSTEM UNITS SPEED <KPH|MPH>"));
         return 1;
     }
 
@@ -244,9 +244,9 @@ static int system_units(int argc, const char* const* argv, int /*tokenIndex*/) {
     const UnitsInfo* info = (index == UNITS_NOT_FOUND) ? nullptr : getUnitsByIndex(index);
 
     if (!info) {
-        msg.control.print(F("ERROR: Unknown unit '"));
+        msg.control.print(FTXT("ERROR: Unknown unit '"));
         msg.control.print(unitStr);
-        msg.control.println(F("'"));
+        msg.control.println(FTXT("'"));
         return 1;
     }
 
@@ -254,58 +254,58 @@ static int system_units(int argc, const char* const* argv, int /*tokenIndex*/) {
 
     if (streq_P(unitType, PSTR("TEMP"))) {
         if (measurementType != MEASURE_TEMPERATURE) {
-            msg.control.print(F("ERROR: '"));
+            msg.control.print(FTXT("ERROR: '"));
             msg.control.print(unitStr);
-            msg.control.println(F("' is not a temperature unit"));
-            msg.control.println(F("  Valid: C, F, CELSIUS, FAHRENHEIT"));
+            msg.control.println(FTXT("' is not a temperature unit"));
+            msg.control.println(FTXT("  Valid: C, F, CELSIUS, FAHRENHEIT"));
             return 1;
         }
         systemConfig.defaultTempUnits = index;
-        msg.control.print(F("Default temperature units set to "));
+        msg.control.print(FTXT("Default temperature units set to "));
         msg.control.println((__FlashStringHelper*)getUnitStringByIndex(index));
     } else if (streq_P(unitType, PSTR("PRESSURE"))) {
         if (measurementType != MEASURE_PRESSURE) {
-            msg.control.print(F("ERROR: '"));
+            msg.control.print(FTXT("ERROR: '"));
             msg.control.print(unitStr);
-            msg.control.println(F("' is not a pressure unit"));
-            msg.control.println(F("  Valid: BAR, PSI, KPA, INHG"));
+            msg.control.println(FTXT("' is not a pressure unit"));
+            msg.control.println(FTXT("  Valid: BAR, PSI, KPA, INHG"));
             return 1;
         }
         systemConfig.defaultPressUnits = index;
-        msg.control.print(F("Default pressure units set to "));
+        msg.control.print(FTXT("Default pressure units set to "));
         msg.control.println((__FlashStringHelper*)getUnitStringByIndex(index));
     } else if (streq_P(unitType, PSTR("ELEVATION"))) {
         if (measurementType != MEASURE_ELEVATION) {
-            msg.control.print(F("ERROR: '"));
+            msg.control.print(FTXT("ERROR: '"));
             msg.control.print(unitStr);
-            msg.control.println(F("' is not an elevation unit"));
-            msg.control.println(F("  Valid: M, FT, METERS, FEET"));
+            msg.control.println(FTXT("' is not an elevation unit"));
+            msg.control.println(FTXT("  Valid: M, FT, METERS, FEET"));
             return 1;
         }
         systemConfig.defaultElevUnits = index;
-        msg.control.print(F("Default elevation units set to "));
+        msg.control.print(FTXT("Default elevation units set to "));
         msg.control.println((__FlashStringHelper*)getUnitStringByIndex(index));
     } else if (streq_P(unitType, PSTR("SPEED"))) {
         if (measurementType != MEASURE_SPEED) {
-            msg.control.print(F("ERROR: '"));
+            msg.control.print(FTXT("ERROR: '"));
             msg.control.print(unitStr);
-            msg.control.println(F("' is not a speed unit"));
-            msg.control.println(F("  Valid: KPH, MPH"));
+            msg.control.println(FTXT("' is not a speed unit"));
+            msg.control.println(FTXT("  Valid: KPH, MPH"));
             return 1;
         }
         systemConfig.defaultSpeedUnits = index;
-        msg.control.print(F("Default speed units set to "));
+        msg.control.print(FTXT("Default speed units set to "));
         msg.control.println((__FlashStringHelper*)getUnitStringByIndex(index));
     } else {
-        msg.control.print(F("ERROR: Unknown unit type '"));
+        msg.control.print(FTXT("ERROR: Unknown unit type '"));
         msg.control.print(unitType);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Valid types: TEMP, PRESSURE, ELEVATION, SPEED"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Valid types: TEMP, PRESSURE, ELEVATION, SPEED"));
         return 1;
     }
     // Read when an input's units are picked for it (preferredUnitsFor):
     // SET <pin> APPLICATION, SET CAN. Configured inputs are not rewritten.
-    msg.control.println(F("  Used when an input's application is set; to change one now: SET <pin> UNITS"));
+    msg.control.println(FTXT("  Used when an input's application is set; to change one now: SET <pin> UNITS"));
     return 0;
 }
 
@@ -313,12 +313,12 @@ static int system_units(int argc, const char* const* argv, int /*tokenIndex*/) {
 static int system_reboot(int argc, const char* const* argv, int /*tokenIndex*/) {
 #if PLATFORM_HAS_BOOTLOADER_REBOOT
     if (argc == 3 && streq_P(argv[2], PSTR("BOOTLOADER"))) {
-        msg.control.println(F("Rebooting into the USB DFU bootloader..."));
+        msg.control.println(FTXT("Rebooting into the USB DFU bootloader..."));
         platformRebootToBootloader();
         return 0;
     }
 #endif
-    msg.control.println(F("Rebooting system..."));
+    msg.control.println(FTXT("Rebooting system..."));
     platformReboot();
     return 0;
 }
@@ -349,37 +349,37 @@ static int system_reset(int argc, const char* const* argv, int /*tokenIndex*/) {
         if (eepromCommitFailed()) {
             // The previous configuration is still in flash; rebooting would
             // bring it back, so stay up and say so.
-            msg.control.println(F("ERROR: reset NOT saved; the stored configuration is unchanged"));
-            msg.control.println(F("  Not rebooting. Retry, or SYSTEM REBOOT to return to the stored configuration"));
+            msg.control.println(FTXT("ERROR: reset NOT saved; the stored configuration is unchanged"));
+            msg.control.println(FTXT("  Not rebooting. Retry, or SYSTEM REBOOT to return to the stored configuration"));
             return 1;
         }
-        msg.control.println(F("Configuration reset complete"));
+        msg.control.println(FTXT("Configuration reset complete"));
         msg.control.println(full ? F("Serial port settings kept (BUS SERIAL shows them)")
                                  : F("Serial ports, buses and display kept"));
-        msg.control.println(F("Rebooting..."));
+        msg.control.println(FTXT("Rebooting..."));
         platformReboot();
         return 0;
     }
 
     const bool askedConfig = (argc >= 3 && streq_P(argv[2], PSTR("CONFIG")));
     msg.control.println();
-    msg.control.println(F("========================================"));
+    msg.control.println(FTXT("========================================"));
     if (askedConfig) {
-        msg.control.println(F("  WARNING: Erase Configuration"));
-        msg.control.println(F("  This will erase inputs, rules, actions"));
-        msg.control.println(F("  and settings, keep serial ports, buses"));
-        msg.control.println(F("  and display, and reboot the device"));
-        msg.control.println(F("  Type: SYSTEM RESET CONFIG CONFIRM"));
+        msg.control.println(FTXT("  WARNING: Erase Configuration"));
+        msg.control.println(FTXT("  This will erase inputs, rules, actions"));
+        msg.control.println(FTXT("  and settings, keep serial ports, buses"));
+        msg.control.println(FTXT("  and display, and reboot the device"));
+        msg.control.println(FTXT("  Type: SYSTEM RESET CONFIG CONFIRM"));
     } else {
-        msg.control.println(F("  WARNING: Factory Reset"));
-        msg.control.println(F("  This will erase ALL configuration"));
-        msg.control.println(F("  except serial port settings,"));
-        msg.control.println(F("  and reboot the device"));
-        msg.control.println(F("  Type: SYSTEM RESET CONFIRM"));
-        msg.control.println(F("  To keep buses and display instead:"));
-        msg.control.println(F("    SYSTEM RESET CONFIG CONFIRM"));
+        msg.control.println(FTXT("  WARNING: Factory Reset"));
+        msg.control.println(FTXT("  This will erase ALL configuration"));
+        msg.control.println(FTXT("  except serial port settings,"));
+        msg.control.println(FTXT("  and reboot the device"));
+        msg.control.println(FTXT("  Type: SYSTEM RESET CONFIRM"));
+        msg.control.println(FTXT("  To keep buses and display instead:"));
+        msg.control.println(FTXT("    SYSTEM RESET CONFIG CONFIRM"));
     }
-    msg.control.println(F("========================================"));
+    msg.control.println(FTXT("========================================"));
     msg.control.println();
     return 0;
 }
@@ -396,16 +396,16 @@ static int system_reset(int argc, const char* const* argv, int /*tokenIndex*/) {
 static void diagSectionIntegrity() {
 #if INCLUDE_SELFTEST
     int failures = runDiagIntegrity();   // prints per-entry failures inline
-    msg.control.print(F("[integrity]   dispatch tables ...... "));
+    msg.control.print(FTXT("[integrity]   dispatch tables ...... "));
     if (failures == 0) {
-        msg.control.println(F("OK"));
+        msg.control.println(FTXT("OK"));
     } else {
-        msg.control.print(F("FAIL ("));
+        msg.control.print(FTXT("FAIL ("));
         msg.control.print(failures);
-        msg.control.println(F(" issue(s))"));
+        msg.control.println(FTXT(" issue(s))"));
     }
 #else
-    msg.control.println(F("[integrity]   (disabled in this build)"));
+    msg.control.println(FTXT("[integrity]   (disabled in this build)"));
 #endif
 }
 
@@ -437,30 +437,30 @@ static void diagSectionHw() {
     // step this block adds on Teensy 4 is a DTCM allocation granule, not the
     // strings -- mega2560's byte-accurate RAM figure is unchanged).
     any = true;
-    msg.control.print(F("[hardware]    RGB LED .............. "));
+    msg.control.print(FTXT("[hardware]    RGB LED .............. "));
     {
         RGBColor c; RGBEffect e; RGBPriority p;
         if (!rgbLedGetActive(&c, &e, &p)) {
-            msg.control.println(F("off"));
+            msg.control.println(FTXT("off"));
         } else {
             switch (e) {
-                case EFFECT_SOLID: msg.control.print(F("solid")); break;
-                case EFFECT_BLINK: msg.control.print(F("blink")); break;
-                case EFFECT_PULSE: msg.control.print(F("pulse")); break;
-                default:           msg.control.print(F("?")); break;
+                case EFFECT_SOLID: msg.control.print(FTXT("solid")); break;
+                case EFFECT_BLINK: msg.control.print(FTXT("blink")); break;
+                case EFFECT_PULSE: msg.control.print(FTXT("pulse")); break;
+                default:           msg.control.print(FTXT("?")); break;
             }
-            msg.control.print(F(" rgb("));
+            msg.control.print(FTXT(" rgb("));
             msg.control.print((int)c.r); msg.control.print(',');
             msg.control.print((int)c.g); msg.control.print(',');
             msg.control.print((int)c.b);
-            msg.control.print(F(") @ "));
+            msg.control.print(FTXT(") @ "));
             switch (p) {
-                case PRIORITY_IDLE:     msg.control.println(F("IDLE")); break;
-                case PRIORITY_MODE:     msg.control.println(F("MODE")); break;
-                case PRIORITY_ACTIVITY: msg.control.println(F("ACTIVITY")); break;
-                case PRIORITY_WARNING:  msg.control.println(F("WARNING")); break;
-                case PRIORITY_ALARM:    msg.control.println(F("ALARM")); break;
-                default:                msg.control.println(F("?")); break;
+                case PRIORITY_IDLE:     msg.control.println(FTXT("IDLE")); break;
+                case PRIORITY_MODE:     msg.control.println(FTXT("MODE")); break;
+                case PRIORITY_ACTIVITY: msg.control.println(FTXT("ACTIVITY")); break;
+                case PRIORITY_WARNING:  msg.control.println(FTXT("WARNING")); break;
+                case PRIORITY_ALARM:    msg.control.println(FTXT("ALARM")); break;
+                default:                msg.control.println(FTXT("?")); break;
             }
         }
     }
@@ -473,37 +473,37 @@ static void diagSectionHw() {
     // waits for the next boot.
     extern uint8_t lcdDrivenAddress();
     const uint8_t lcdAddr = lcdDrivenAddress();
-    msg.control.print(F("[hardware]    LCD (I2C 0x"));
+    msg.control.print(FTXT("[hardware]    LCD (I2C 0x"));
     msg.control.print(lcdAddr, HEX);
-    msg.control.print(F(") ....... "));
+    msg.control.print(FTXT(") ....... "));
     switch (i2cProbe(lcdAddr)) {
-        case 1:  msg.control.println(F("OK")); break;
-        case 0:  msg.control.println(F("FAIL (no ACK)")); break;
-        default: msg.control.println(F("off (no I2C bus)")); break;
+        case 1:  msg.control.println(FTXT("OK")); break;
+        case 0:  msg.control.println(FTXT("FAIL (no ACK)")); break;
+        default: msg.control.println(FTXT("off (no I2C bus)")); break;
     }
     }
 #endif
 
 #if INCLUDE_OLED
     any = true;
-    msg.control.print(F("[hardware]    OLED (I2C 0x3C) ...... "));
+    msg.control.print(FTXT("[hardware]    OLED (I2C 0x3C) ...... "));
     switch (i2cProbe(0x3C)) {
-        case 1:  msg.control.println(F("OK")); break;
-        case 0:  msg.control.println(F("FAIL (no ACK)")); break;
-        default: msg.control.println(F("off (no I2C bus)")); break;
+        case 1:  msg.control.println(FTXT("OK")); break;
+        case 0:  msg.control.println(FTXT("FAIL (no ACK)")); break;
+        default: msg.control.println(FTXT("off (no I2C bus)")); break;
     }
 #endif
 
 #if INCLUDE_BME280
     any = true;
-    msg.control.print(F("[hardware]    BME280 (I2C) ......... "));
+    msg.control.print(FTXT("[hardware]    BME280 (I2C) ......... "));
     {
         int r = i2cProbe(0x76);
         if (r == 0) r = i2cProbe(0x77);   // common alternate address
         switch (r) {
-            case 1:  msg.control.println(F("OK")); break;
-            case 0:  msg.control.println(F("FAIL (no ACK @0x76/0x77)")); break;
-            default: msg.control.println(F("off (no I2C bus)")); break;
+            case 1:  msg.control.println(FTXT("OK")); break;
+            case 0:  msg.control.println(FTXT("FAIL (no ACK @0x76/0x77)")); break;
+            default: msg.control.println(FTXT("off (no I2C bus)")); break;
         }
     }
 #endif
@@ -513,13 +513,13 @@ static void diagSectionHw() {
     // isSDInitialized() is a boot-time latch, so it kept reporting OK for a card
     // that had since been pulled (#331). Probe the slot where the platform's SD
     // library can; where it cannot, the boot-time answer is all there is.
-    msg.control.print(F("[hardware]    SD card .............. "));
+    msg.control.print(FTXT("[hardware]    SD card .............. "));
     if (!isSDInitialized()) {
-        msg.control.println(F("FAIL (not mounted)"));
+        msg.control.println(FTXT("FAIL (not mounted)"));
     } else if (!sdMediaPresent()) {
-        msg.control.println(F("FAIL (removed since boot)"));
+        msg.control.println(FTXT("FAIL (removed since boot)"));
     } else {
-        msg.control.println(F("OK"));
+        msg.control.println(FTXT("OK"));
     }
 #endif
 
@@ -527,36 +527,36 @@ static void diagSectionHw() {
     // A mounted card says nothing about whether rows are actually landing: a
     // full card, or one pulled mid-drive, fails every write while the output
     // still reports "enabled" in OUTPUT LIST.
-    msg.control.print(F("[hardware]    SD logging ........... "));
+    msg.control.print(FTXT("[hardware]    SD logging ........... "));
     if (sdLogCardRemoved()) {
         // Detected by the pre-write probe, so no write was ever attempted and
         // the error count is legitimately zero — say why, rather than printing
         // "FAULTED after 0 write error(s)" and looking like a lost reason.
-        msg.control.print(F("FAULTED (card removed after "));
+        msg.control.print(FTXT("FAULTED (card removed after "));
         msg.control.print((unsigned long)sdLogRowsWritten());
-        msg.control.println(F(" rows)"));
+        msg.control.println(FTXT(" rows)"));
     } else if (sdLogIsFaulted()) {
-        msg.control.print(F("FAULTED after "));
+        msg.control.print(FTXT("FAULTED after "));
         msg.control.print(sdLogWriteErrors());
-        msg.control.println(F(" write error(s)"));
+        msg.control.println(FTXT(" write error(s)"));
     } else if (sdLogIsActive()) {
-        msg.control.print(F("OK ("));
+        msg.control.print(FTXT("OK ("));
         msg.control.print(sdLogFileName());
-        msg.control.print(F(", "));
+        msg.control.print(FTXT(", "));
         const OutputRecord* sd = outputRecord(outputFind(FMT_CSV, OTK_SD));
         msg.control.print(sdLogFormatName(sd ? sd->option : 0));
-        msg.control.print(F(", "));
+        msg.control.print(FTXT(", "));
         msg.control.print((unsigned long)sdLogRowsWritten());
-        msg.control.print(F(" rows, "));
+        msg.control.print(FTXT(" rows, "));
         msg.control.print(sdLogWriteErrors());
-        msg.control.println(F(" errors)"));
+        msg.control.println(FTXT(" errors)"));
     } else {
-        msg.control.println(F("off (no CSV-on-SD output enabled, or no file open)"));
+        msg.control.println(FTXT("off (no CSV-on-SD output enabled, or no file open)"));
     }
 #endif
 
     if (!any) {
-        msg.control.println(F("[hardware]    (no probeable peripherals in this build)"));
+        msg.control.println(FTXT("[hardware]    (no probeable peripherals in this build)"));
     }
 }
 
@@ -869,22 +869,22 @@ static FLASHMEM void diagPrintDetail(const Input* in, const InputProbe* p) {
         case DV_RAIL_HIGH:
         case DV_RAIL_LOW:
             msg.control.print(p->pctFS, 0);
-            msg.control.print(F("% FS"));
+            msg.control.print(FTXT("% FS"));
             break;
         case DV_NEAR_LIMIT:
             msg.control.print(p->cooked, 1);
             msg.control.print(' ');
             msg.control.print(diagUnitLabel(in->measurementType));
-            msg.control.print(F(" - genuine extreme or wiring/bias error"));
+            msg.control.print(FTXT(" - genuine extreme or wiring/bias error"));
             break;
         case DV_OPEN_CIRCUIT:
-            msg.control.print(F("thermocouple"));
+            msg.control.print(FTXT("thermocouple"));
             break;
         case DV_NO_SIGNAL:
-            msg.control.print(F("no signal"));
+            msg.control.print(FTXT("no signal"));
             break;
         case DV_NO_READING:
-            msg.control.print(F("no reading"));
+            msg.control.print(FTXT("no reading"));
             break;
         default:  // IN RANGE
             msg.control.print(p->cooked, 1);
@@ -896,46 +896,46 @@ static FLASHMEM void diagPrintDetail(const Input* in, const InputProbe* p) {
 
 // Verbose: the full evidence chain, then the verdict.
 static FLASHMEM void diagPrintVerbose(const Input* in, const InputProbe* p) {
-    msg.control.print(F("[inputs]      "));
+    msg.control.print(FTXT("[inputs]      "));
     msg.control.print(in->abbrName);
-    msg.control.print(F("   pin "));
+    msg.control.print(FTXT("   pin "));
     msg.control.print(in->pin);
-    msg.control.print(F("   "));
+    msg.control.print(FTXT("   "));
     msg.control.println(diagClassLabel(p->cls));
 
     if (p->cls == DC_RESISTIVE || p->cls == DC_VOLTAGE) {
-        msg.control.print(F("                raw      "));
+        msg.control.print(FTXT("                raw      "));
         msg.control.print(p->rawAdc);
-        msg.control.print(F(" / "));
+        msg.control.print(FTXT(" / "));
         msg.control.print((int)ADC_MAX_VALUE);
-        msg.control.print(F("   ("));
+        msg.control.print(FTXT("   ("));
         msg.control.print(p->pctFS, 1);
-        msg.control.print(F("% FS)"));
-        if (p->nearRailHi)      msg.control.print(F("   near rail HI"));
-        else if (p->nearRailLo) msg.control.print(F("   near rail LO"));
-        else if (p->nearLimit)  msg.control.print(F("   near limit"));
+        msg.control.print(FTXT("% FS)"));
+        if (p->nearRailHi)      msg.control.print(FTXT("   near rail HI"));
+        else if (p->nearRailLo) msg.control.print(FTXT("   near rail LO"));
+        else if (p->nearLimit)  msg.control.print(FTXT("   near limit"));
         msg.control.println();
     }
     if (p->cls == DC_RESISTIVE && p->hasR) {
-        msg.control.print(F("                sense    "));
-        if (isinf(p->resistance)) msg.control.print(F("open (rail)"));
-        else { msg.control.print(p->resistance, 0); msg.control.print(F(" ohm")); }
+        msg.control.print(FTXT("                sense    "));
+        if (isinf(p->resistance)) msg.control.print(FTXT("open (rail)"));
+        else { msg.control.print(p->resistance, 0); msg.control.print(FTXT(" ohm")); }
         if (p->hasTable) {
-            msg.control.print(F("   table "));
+            msg.control.print(FTXT("   table "));
             msg.control.print(p->rLo, 0);
-            msg.control.print(F("-"));
+            msg.control.print(FTXT("-"));
             msg.control.print(p->rHi, 0);
-            msg.control.print(F(" ohm"));
-            if (p->saturated) msg.control.print(F("   OUT OF RANGE"));
+            msg.control.print(FTXT(" ohm"));
+            if (p->saturated) msg.control.print(FTXT("   OUT OF RANGE"));
         }
         msg.control.println();
     }
     if (p->cls == DC_VOLTAGE && p->hasV) {
-        msg.control.print(F("                sense    "));
+        msg.control.print(FTXT("                sense    "));
         msg.control.print(p->voltage, 2);
-        msg.control.println(F(" V"));
+        msg.control.println(FTXT(" V"));
     }
-    msg.control.print(F("                display  "));
+    msg.control.print(FTXT("                display  "));
     if (!isfinite(p->cooked)) {
         msg.control.print(isnan(p->cooked) ? F("NaN") : F("INF"));
     } else {
@@ -943,10 +943,10 @@ static FLASHMEM void diagPrintVerbose(const Input* in, const InputProbe* p) {
         msg.control.print(' ');
         msg.control.print(diagUnitLabel(in->measurementType));
     }
-    if (p->verdict == DV_OUT_OF_RANGE) msg.control.print(F("   (clamped - suspect)"));
+    if (p->verdict == DV_OUT_OF_RANGE) msg.control.print(FTXT("   (clamped - suspect)"));
     msg.control.println();
 
-    msg.control.print(F("              -> "));
+    msg.control.print(FTXT("              -> "));
     msg.control.println(diagVerdictLabel(p->verdict));
 }
 
@@ -966,18 +966,18 @@ static FLASHMEM void diagSectionInputs(bool verbose) {
         }
 
         // Compact: verdict-forward one-liner.
-        msg.control.print(F("[inputs]      "));
+        msg.control.print(FTXT("[inputs]      "));
         msg.control.print(in->abbrName);
-        msg.control.print(F("   pin "));
+        msg.control.print(FTXT("   pin "));
         msg.control.print(in->pin);
-        msg.control.print(F("   "));
+        msg.control.print(FTXT("   "));
         msg.control.print(diagVerdictLabel(p.verdict));
-        msg.control.print(F("   ("));
+        msg.control.print(FTXT("   ("));
         diagPrintDetail(in, &p);
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
     }
     if (!any) {
-        msg.control.println(F("[inputs]      (no inputs configured)"));
+        msg.control.println(FTXT("[inputs]      (no inputs configured)"));
     }
 }
 
@@ -1003,11 +1003,11 @@ static const int JITTER_FLOATING_COUNTS = (int)(ADC_MAX_VALUE * 0.03f);   // AVR
 #endif
 
 static FLASHMEM void diagPrintAnalogLabel(uint8_t analogIndex, uint8_t pin) {
-    msg.control.print(F("[pins]        A"));
+    msg.control.print(FTXT("[pins]        A"));
     msg.control.print(analogIndex);
-    msg.control.print(F("   pin "));
+    msg.control.print(FTXT("   pin "));
     msg.control.print(pin);
-    msg.control.print(F("   "));
+    msg.control.print(FTXT("   "));
 }
 
 // Three-way pin classification shared by the text sweep and its JSON twin
@@ -1052,7 +1052,7 @@ static FLASHMEM PinDiscovery diagSamplePin(uint8_t pin, int& last, int& jitter) 
 }
 
 static FLASHMEM void diagSectionPins() {
-    msg.control.println(F("=== ANALOG PIN SWEEP ==="));
+    msg.control.println(FTXT("=== ANALOG PIN SWEEP ==="));
     for (uint8_t i = 0; i < analogPinCount(); i++) {
         uint8_t pin = analogPinForIndex(i);
 
@@ -1064,11 +1064,11 @@ static FLASHMEM void diagSectionPins() {
             diagProbe(owner, &p);
             diagPrintAnalogLabel(i, pin);
             msg.control.print(diagVerdictLabel(p.verdict));
-            msg.control.print(F("   -> "));
+            msg.control.print(FTXT("   -> "));
             msg.control.print(owner->abbrName);
-            msg.control.print(F(" ("));
+            msg.control.print(FTXT(" ("));
             diagPrintDetail(owner, &p);
-            msg.control.println(F(")"));
+            msg.control.println(FTXT(")"));
             continue;
         }
 
@@ -1081,7 +1081,7 @@ static FLASHMEM void diagSectionPins() {
         PinUsageType usage = getPinUsage(pin);
         if (usage != PIN_UNUSED) {
             diagPrintAnalogLabel(i, pin);
-            msg.control.print(F("in use - "));
+            msg.control.print(FTXT("in use - "));
             msg.control.println(getPinUsageTypeName(usage));
             continue;
         }
@@ -1102,20 +1102,20 @@ static FLASHMEM void diagSectionPins() {
 
         diagPrintAnalogLabel(i, pin);
         msg.control.print(verdict);
-        msg.control.print(F("   ("));
+        msg.control.print(FTXT("   ("));
         msg.control.print(last);
         msg.control.print('/');
         msg.control.print((int)ADC_MAX_VALUE);
-        msg.control.print(F("  "));
+        msg.control.print(FTXT("  "));
         msg.control.print(pctFS, 1);
-        msg.control.print(F("% FS  "));
+        msg.control.print(FTXT("% FS  "));
         msg.control.print(voltage, 2);
-        msg.control.print(F(" V"));
+        msg.control.print(FTXT(" V"));
         if (d == PD_FLOATING) {
-            msg.control.print(F("  jitter "));
+            msg.control.print(FTXT("  jitter "));
             msg.control.print(jitter);
         }
-        msg.control.print(F(")"));
+        msg.control.print(FTXT(")"));
 
         // This pin is PIN_UNUSED by construction (branch 2 above already
         // returned otherwise), so no bus currently holds it — but it may
@@ -1124,9 +1124,9 @@ static FLASHMEM void diagSectionPins() {
         // started). Say what the pin IS, not why it reads this way: #304.
         const __FlashStringHelper* role = busPinRole(pin);
         if (role) {
-            msg.control.print(F("  ["));
+            msg.control.print(FTXT("  ["));
             msg.control.print(role);
-            msg.control.print(F(" - bus not active]"));
+            msg.control.print(FTXT(" - bus not active]"));
         }
         msg.control.println();
     }
@@ -1197,23 +1197,23 @@ static FLASHMEM void diagSectionPinsJson(Print& out) {
 static FLASHMEM int diagWatchdogStall(int argc, const char* const* argv) {
     const bool scoped = argc == 7 && streq_P(argv[5], PSTR("SCOPE"));
     if (argc < 5 || !streq_P(argv[3], PSTR("STALL")) || (argc != 5 && !scoped)) {
-        msg.control.println(F("ERROR: Usage: SYSTEM DIAG WATCHDOG STALL <ms> [SCOPE <ms>]"));
+        msg.control.println(FTXT("ERROR: Usage: SYSTEM DIAG WATCHDOG STALL <ms> [SCOPE <ms>]"));
         return 1;
     }
     const uint32_t ms = strtoul(argv[4], nullptr, 10);
     const uint32_t scopeMs = scoped ? strtoul(argv[6], nullptr, 10) : 0;
     if (ms == 0 || ms > 120000UL || (scoped && (scopeMs == 0 || scopeMs > 65535UL))) {
-        msg.control.println(F("ERROR: STALL takes 1..120000 ms, SCOPE 1..65535 ms"));
+        msg.control.println(FTXT("ERROR: STALL takes 1..120000 ms, SCOPE 1..65535 ms"));
         return 1;
     }
-    msg.control.print(F("Stalling "));
+    msg.control.print(FTXT("Stalling "));
     msg.control.print((unsigned long)ms);
     if (scoped) {
-        msg.control.print(F(" ms inside a "));
+        msg.control.print(FTXT(" ms inside a "));
         msg.control.print((unsigned long)scopeMs);
-        msg.control.println(F(" ms scope, not feeding"));
+        msg.control.println(FTXT(" ms scope, not feeding"));
     } else {
-        msg.control.println(F(" ms, not feeding"));
+        msg.control.println(FTXT(" ms, not feeding"));
     }
     // Get the line out before a reset can eat it, on whichever transport asked.
     if (TransportInterface* t = consoleActiveSource()) t->flush();
@@ -1225,9 +1225,9 @@ static FLASHMEM int diagWatchdogStall(int argc, const char* const* argv) {
         const uint32_t start = millis();
         while (millis() - start < ms) { }
     }
-    msg.control.print(F("Stall survived ("));
+    msg.control.print(FTXT("Stall survived ("));
     msg.control.print((unsigned long)ms);
-    msg.control.println(F(" ms)"));
+    msg.control.println(FTXT(" ms)"));
     return 0;
 }
 #endif
@@ -1245,10 +1245,10 @@ static FLASHMEM int system_diag(int argc, const char* const* argv, int /*tokenIn
                 if (streq_P(argv[3], PSTR("VERBOSE")) || streq_P(argv[3], PSTR("FULL"))) {
                     verbose = true;
                 } else {
-                    msg.control.print(F("ERROR: Unknown DIAG INPUTS option '"));
+                    msg.control.print(FTXT("ERROR: Unknown DIAG INPUTS option '"));
                     msg.control.print(argv[3]);
-                    msg.control.println(F("'"));
-                    msg.control.println(F("  Valid: VERBOSE (or FULL), or bare INPUTS for compact"));
+                    msg.control.println(FTXT("'"));
+                    msg.control.println(FTXT("  Valid: VERBOSE (or FULL), or bare INPUTS for compact"));
                     return 1;
                 }
             }
@@ -1261,10 +1261,10 @@ static FLASHMEM int system_diag(int argc, const char* const* argv, int /*tokenIn
                     // Reject unknown options and trailing junk alike (mirrors
                     // the DIAG INPUTS option validation). The offending token
                     // is argv[3] unless it was a valid JSON with junk after.
-                    msg.control.print(F("ERROR: Unknown DIAG PINS option '"));
+                    msg.control.print(FTXT("ERROR: Unknown DIAG PINS option '"));
                     msg.control.print(argv[streq_P(argv[3], PSTR("JSON")) ? 4 : 3]);
-                    msg.control.println(F("'"));
-                    msg.control.println(F("  Valid: JSON, or bare PINS for the text sweep"));
+                    msg.control.println(FTXT("'"));
+                    msg.control.println(FTXT("  Valid: JSON, or bare PINS for the text sweep"));
                     return 1;
                 }
 #if SUPPORTS_JSON_EXPORT
@@ -1273,7 +1273,7 @@ static FLASHMEM int system_diag(int argc, const char* const* argv, int /*tokenIn
                 msg.control.println();
                 return 0;
 #else
-                msg.control.println(F("ERROR: JSON export not supported on this platform"));
+                msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
                 return 1;
 #endif
             }
@@ -1283,13 +1283,13 @@ static FLASHMEM int system_diag(int argc, const char* const* argv, int /*tokenIn
 #if INCLUDE_WATCHDOG_STALL
         if (streq_P(argv[2], PSTR("WATCHDOG"))) return diagWatchdogStall(argc, argv);
 #endif
-        msg.control.print(F("ERROR: Unknown DIAG scope '"));
+        msg.control.print(FTXT("ERROR: Unknown DIAG scope '"));
         msg.control.print(argv[2]);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Valid: INTEGRITY, HW, INPUTS, PINS (or bare DIAG for all)"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Valid: INTEGRITY, HW, INPUTS, PINS (or bare DIAG for all)"));
         return 1;
     }
-    msg.control.println(F("=== SYSTEM DIAG ==="));
+    msg.control.println(FTXT("=== SYSTEM DIAG ==="));
     diagSectionIntegrity();
     diagSectionHw();
     diagSectionInputs(false);
@@ -1367,8 +1367,8 @@ static const uint8_t NUM_SYSTEM_SUBCOMMANDS = sizeof(SYSTEM_SUBCOMMANDS) / sizeo
 
 void printHelpSystem() {
     msg.control.println();
-    msg.control.println(F("=== SYSTEM Commands ==="));
-    msg.control.println(F("Global configuration affecting all subsystems"));
+    msg.control.println(FTXT("=== SYSTEM Commands ==="));
+    msg.control.println(FTXT("Global configuration affecting all subsystems"));
     msg.control.println();
     printSubcommandTable(SYSTEM_SUBCOMMANDS, NUM_SYSTEM_SUBCOMMANDS);
     msg.control.println();

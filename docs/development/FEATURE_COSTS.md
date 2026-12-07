@@ -197,8 +197,17 @@ Negative = saved by commenting the line out of `boards/feather_f405/board.h`.
   0x0000–0xFFFF, so a table or `F()` string above it reads garbage.
   `scripts/avr_progmem_guard.py` fails the build past the line, and
   `boards/avr_pstr_merge.h` lets the linker fold duplicate `F()` strings
-  (−9.3 KB, #523). The build prints `PROGMEM: ends at 0x…`: watch that headroom
-  as well as flash %.
+  (−9.3 KB, #523). Printed console text uses `FTXT("…")` instead of `F()`
+  (`src/core/far_string.h`, #696): on AVR it links the string above all code,
+  past 64 KB, and reads it with far reads, which took the block from 34 B to
+  34,862 B free (35.5 KB of text moved, +2.8 KB flash). The build prints
+  `PROGMEM: ends at 0x…` and fails inside a 2 KB margin, and prints `FARSTR:`
+  for the moved text, which PlatformIO's Flash line leaves out.
+- **Teensy 4: `F()` strings are RAM1.** Its `F()` is a bare cast and the linker
+  script copies `.rodata` into DTCM, the stack's memory. `FTXT()` puts console
+  text in flash there (#696): RAM1 variables −39 KB, stack teensy40 82,624 →
+  122,560 B and teensy41 44,128 → 85,088 B. Other boards: `FTXT()` is `F()`,
+  images unchanged.
 - **`MAX_INPUTS` is the cleanest scaling knob** (~110 B/input), confirming the
   earlier estimate.
 - **Not every disabled feature is a RAM ceiling.** `REALDASH` costs +36 B — it's

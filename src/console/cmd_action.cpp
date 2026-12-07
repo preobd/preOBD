@@ -51,66 +51,66 @@ static FLASHMEM const char* actionTypeName(uint8_t t) {
 
 static FLASHMEM void printActionRow(int i) {
     const Action& a = actions[i];
-    msg.control.print(F("  #"));
+    msg.control.print(FTXT("  #"));
     msg.control.print(a.id);
     if (a.name[0] != '\0') {
-        msg.control.print(F(" \""));
+        msg.control.print(FTXT(" \""));
         msg.control.print(a.name);
         msg.control.print('"');
     }
-    msg.control.print(F("  "));
+    msg.control.print(FTXT("  "));
     msg.control.print(actionTypeName(a.type));
-    msg.control.print(F(" pin"));
+    msg.control.print(FTXT(" pin"));
     msg.control.print(a.target);
-    if (a.behavior & ACT_BEHAVIOR_INVERT) msg.control.print(F(" INV"));
-    msg.control.print(F("  src="));
+    if (a.behavior & ACT_BEHAVIOR_INVERT) msg.control.print(FTXT(" INV"));
+    msg.control.print(FTXT("  src="));
     const uint8_t members = rulesActionRuleCount(i);
     if (members == 0) {
-        msg.control.print(F("manual"));
+        msg.control.print(FTXT("manual"));
     } else {
         // Every member, comma-separated ("rule#2,#5" reads as the OR it is) — the
         // operator must be able to see at a glance everything that can fire this
         // actuator, not just the first one (#343).
-        msg.control.print(F("rule#"));
+        msg.control.print(FTXT("rule#"));
         for (uint8_t m = 0; m < members; m++) {
-            if (m > 0) { msg.control.print(F(",#")); }
+            if (m > 0) { msg.control.print(FTXT(",#")); }
             msg.control.print(rulesActionRuleAt(i, m));
         }
-        if (members > 1) msg.control.print(F(" (any)"));
+        if (members > 1) msg.control.print(FTXT(" (any)"));
         ActionOverride ovr = rulesActionOverride(i);
         if (ovr != ACT_OVR_AUTO) {
-            msg.control.print(F(" (OVERRIDE "));
+            msg.control.print(FTXT(" (OVERRIDE "));
             msg.control.print(ovr == ACT_OVR_FORCE_ON ? F("ON") : F("OFF"));
             // Never let a force held against a dead sensor look ordinary (#329).
-            if (rulesActionSourceFaulted(i)) msg.control.print(F(" - source faulted"));
+            if (rulesActionSourceFaulted(i)) msg.control.print(FTXT(" - source faulted"));
             msg.control.print(')');
         }
     }
     if (a.type == ACT_RELAY) {
-        msg.control.print(F("  failsafe="));
+        msg.control.print(FTXT("  failsafe="));
         msg.control.print(a.failsafe == ACT_FAILSAFE_ON ? F("ON") : F("OFF"));
     }
-    msg.control.print(F("  -> "));
+    msg.control.print(FTXT("  -> "));
     msg.control.print(rulesActionState(i) ? F("ON") : F("OFF"));
     // ON only because the failsafe holds it, for a dead sensor or one with no
     // trusted reading yet (#669). Without this a fan reads ON for no visible
     // reason through a warmup of up to a minute. Same test as the action
     // frame's failsafe bit (#672).
     if (rulesActionFailsafeHeld(i))
-        msg.control.print(F("  FAILSAFE"));
+        msg.control.print(FTXT("  FAILSAFE"));
     rulesPrintNotDriven(i);
     msg.control.println();
 }
 
 static FLASHMEM void printAllActions() {
     uint8_t n = rulesActionCount();
-    msg.control.print(F("Actions ("));
+    msg.control.print(FTXT("Actions ("));
     msg.control.print(n);
     msg.control.print('/');
     msg.control.print(MAX_ACTIONS);
-    msg.control.println(F("):"));
+    msg.control.println(FTXT("):"));
     if (n == 0) {
-        msg.control.println(F("  (none configured)"));
+        msg.control.println(FTXT("  (none configured)"));
         return;
     }
     for (int i = 0; i < MAX_ACTIONS; i++) {
@@ -121,11 +121,11 @@ static FLASHMEM void printAllActions() {
 static FLASHMEM int actionAdd(int argc, const char* const* argv) {
     // ACTION ADD RELAY <target> [FAILSAFE ON|OFF] [INVERT]
     if (argc < 4) {
-        msg.control.println(F("ERROR: usage: ACTION ADD RELAY <target> [FAILSAFE ON|OFF] [INVERT]"));
+        msg.control.println(FTXT("ERROR: usage: ACTION ADD RELAY <target> [FAILSAFE ON|OFF] [INVERT]"));
         return 1;
     }
     if (!streq_P(argv[2], PSTR("RELAY"))) {
-        msg.control.println(F("ERROR: v1 supports RELAY only (BEEPER/LED/DISPLAY reserved)"));
+        msg.control.println(FTXT("ERROR: v1 supports RELAY only (BEEPER/LED/DISPLAY reserved)"));
         return 1;
     }
 
@@ -133,7 +133,7 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
     uint8_t target = parsePin(argv[3], &validPin);
     // A relay needs a real GPIO: parsePin() also accepts virtual pins (I2C, CAN)
     if (!validPin || !boardHasPin(target)) {
-        msg.control.println(F("ERROR: invalid target pin"));
+        msg.control.println(FTXT("ERROR: invalid target pin"));
         return 1;
     }
 
@@ -151,11 +151,11 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
             i++;
             if (streq_P(argv[i], PSTR("ON")))       failsafe = ACT_FAILSAFE_ON;
             else if (streq_P(argv[i], PSTR("OFF")))  failsafe = ACT_FAILSAFE_OFF;
-            else { msg.control.println(F("ERROR: FAILSAFE requires ON or OFF")); return 1; }
+            else { msg.control.println(FTXT("ERROR: FAILSAFE requires ON or OFF")); return 1; }
         } else if (streq_P(argv[i], PSTR("INVERT"))) {
             behavior |= ACT_BEHAVIOR_INVERT;
         } else {
-            msg.control.print(F("ERROR: unexpected token: "));
+            msg.control.print(FTXT("ERROR: unexpected token: "));
             msg.control.println(argv[i]);
             return 1;
         }
@@ -164,9 +164,9 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
     int slot = rulesActionFreeSlot();
     uint8_t id = rulesActionAllocId();
     if (slot < 0 || id == RULES_ID_NONE) {
-        msg.control.print(F("ERROR: action table full ("));
+        msg.control.print(FTXT("ERROR: action table full ("));
         msg.control.print(MAX_ACTIONS);
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
         return 1;
     }
 
@@ -182,7 +182,7 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
     // The "added" line goes first: it is the reply's first "Action #", which
     // the app reads as the new id; the sync may report other slots.
     rulesPrintActionId(id);
-    msg.control.println(F(" added (manual). Link with ACTION <id> RULE <ruleId>. SAVE to persist."));
+    msg.control.println(FTXT(" added (manual). Link with ACTION <id> RULE <ruleId>. SAVE to persist."));
     rulesSyncActionPins(isInConfigMode());   // claim, then configure the pin (§12.5)
     return 0;
 }
@@ -191,14 +191,14 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
 // resulting OR set rather than just the record they touched.
 static FLASHMEM void printMembership(int slot) {
     const uint8_t n = rulesActionRuleCount(slot);
-    msg.control.print(F("  now driven by "));
+    msg.control.print(FTXT("  now driven by "));
     if (n == 0) {
-        msg.control.println(F("nothing (manual)"));
+        msg.control.println(FTXT("nothing (manual)"));
         return;
     }
     for (uint8_t m = 0; m < n; m++) {
-        if (m > 0) msg.control.print(F(" OR "));
-        msg.control.print(F("rule#"));
+        if (m > 0) msg.control.print(FTXT(" OR "));
+        msg.control.print(FTXT("rule#"));
         msg.control.print(rulesActionRuleAt(slot, m));
     }
     msg.control.println();
@@ -207,7 +207,7 @@ static FLASHMEM void printMembership(int slot) {
 static FLASHMEM int actionLink(uint8_t id, const char* ruleArg) {
     int slot = rulesActionSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
@@ -218,15 +218,15 @@ static FLASHMEM int actionLink(uint8_t id, const char* ruleArg) {
     // until explicitly released (#329).
     if (streq_P(ruleArg, PSTR("NONE"))) {
         const bool wasDriven = rulesActionClearRules(id);
-        msg.control.print(F("Action #"));
+        msg.control.print(FTXT("Action #"));
         msg.control.print(id);
-        msg.control.println(F(" unlinked from every rule (manual). SAVE to persist."));
-        if (wasDriven) msg.control.println(F("  (released; the action is now OFF until you drive it)"));
+        msg.control.println(FTXT(" unlinked from every rule (manual). SAVE to persist."));
+        if (wasDriven) msg.control.println(FTXT("  (released; the action is now OFF until you drive it)"));
         return 0;
     }
     uint8_t ruleId = (uint8_t)atoi(ruleArg);
     if (rulesRuleSlot(ruleId) < 0) {
-        msg.control.print(F("ERROR: no rule #"));
+        msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(ruleId);
         return 1;
     }
@@ -239,16 +239,16 @@ static FLASHMEM int actionLink(uint8_t id, const char* ruleArg) {
     const bool hadOthers = rulesActionRuleCount(slot) > 1;
     bool wasDriven = false;
     rulesActionSetRule(id, ruleId, &wasDriven);
-    msg.control.print(F("Action #"));
+    msg.control.print(FTXT("Action #"));
     msg.control.print(id);
-    msg.control.print(F(" linked to rule #"));
+    msg.control.print(FTXT(" linked to rule #"));
     msg.control.print(ruleId);
-    msg.control.println(F(". SAVE to persist."));
-    if (hadOthers) msg.control.println(F("  (other member rules dropped; use RULE ADD to keep them)"));
+    msg.control.println(FTXT(". SAVE to persist."));
+    if (hadOthers) msg.control.println(FTXT("  (other member rules dropped; use RULE ADD to keep them)"));
     // Gate on the RELEASE, not on the override alone: the latch is released too,
     // so an action being held ON by hand drops OFF here — exactly the silent
     // de-energizing #329 added reporting for.
-    if (wasDriven) msg.control.println(F("  (previous manual/override state released; the action is now OFF)"));
+    if (wasDriven) msg.control.println(FTXT("  (previous manual/override state released; the action is now OFF)"));
     return 0;
 }
 
@@ -256,62 +256,62 @@ static FLASHMEM int actionLink(uint8_t id, const char* ruleArg) {
 static FLASHMEM int actionLinkEdit(uint8_t id, bool add, const char* ruleArg) {
     int slot = rulesActionSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
     uint8_t ruleId = (uint8_t)atoi(ruleArg);
     if (rulesRuleSlot(ruleId) < 0) {
-        msg.control.print(F("ERROR: no rule #"));
+        msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(ruleId);
         return 1;
     }
     bool wasDriven = false;
     if (add) {
         if (rulesActionHasRule(slot, ruleId)) {
-            msg.control.print(F("Action #"));
+            msg.control.print(FTXT("Action #"));
             msg.control.print(id);
-            msg.control.print(F(" already follows rule #"));
+            msg.control.print(FTXT(" already follows rule #"));
             msg.control.println(ruleId);
             return 0;
         }
         if (!rulesActionAddRule(id, ruleId, &wasDriven)) {
-            msg.control.print(F("ERROR: rule-link table full ("));
+            msg.control.print(FTXT("ERROR: rule-link table full ("));
             msg.control.print(MAX_ACTION_LINKS);
-            msg.control.println(F("); remove a membership first"));
+            msg.control.println(FTXT("); remove a membership first"));
             return 1;
         }
-        msg.control.print(F("Action #"));
+        msg.control.print(FTXT("Action #"));
         msg.control.print(id);
-        msg.control.print(F(" also follows rule #"));
+        msg.control.print(FTXT(" also follows rule #"));
         msg.control.print(ruleId);
-        msg.control.println(F(". SAVE to persist."));
+        msg.control.println(FTXT(". SAVE to persist."));
     } else {
         if (!rulesActionRemoveRule(id, ruleId, &wasDriven)) {
-            msg.control.print(F("ERROR: action #"));
+            msg.control.print(FTXT("ERROR: action #"));
             msg.control.print(id);
-            msg.control.print(F(" does not follow rule #"));
+            msg.control.print(FTXT(" does not follow rule #"));
             msg.control.println(ruleId);
             return 1;
         }
-        msg.control.print(F("Action #"));
+        msg.control.print(FTXT("Action #"));
         msg.control.print(id);
-        msg.control.print(F(" no longer follows rule #"));
+        msg.control.print(FTXT(" no longer follows rule #"));
         msg.control.print(ruleId);
-        msg.control.println(F(". SAVE to persist."));
+        msg.control.println(FTXT(". SAVE to persist."));
     }
     printMembership(slot);
     // Every membership change releases the drive (#294/#329) — but only SAY so
     // when something was actually released, or the common (already-AUTO, no latch)
     // case reports a state change that never happened.
-    if (wasDriven) msg.control.println(F("  (action released to AUTO and starts OFF)"));
+    if (wasDriven) msg.control.println(FTXT("  (action released to AUTO and starts OFF)"));
     return 0;
 }
 
 static FLASHMEM int actionManual(uint8_t id, bool on) {
     int slot = rulesActionSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
@@ -323,22 +323,22 @@ static FLASHMEM int actionManual(uint8_t id, bool on) {
     const bool ruleDriven = (members > 0);
     if (!rulesActionCommand(id, on)) {
         // §12.5: its pin is held by something else (SYSTEM PINS says what)
-        msg.control.println(F("ERROR: not driven"));
+        msg.control.println(FTXT("ERROR: not driven"));
         return 1;
     }
-    msg.control.print(F("Action #"));
+    msg.control.print(FTXT("Action #"));
     msg.control.print(id);
     if (ruleDriven) {
-        msg.control.print(F(" OVERRIDE "));
+        msg.control.print(FTXT(" OVERRIDE "));
         msg.control.print(on ? F("ON") : F("OFF"));
         msg.control.print(members > 1 ? F(" (rules held; release with ACTION <id> AUTO)")
                                       : F(" (rule held; release with ACTION <id> AUTO)"));
         msg.control.println();
         if (rulesActionSourceFaulted(slot)) {
-            msg.control.println(F("  NOTE: source is faulted - the failsafe is being overridden"));
+            msg.control.println(FTXT("  NOTE: source is faulted - the failsafe is being overridden"));
         }
     } else {
-        msg.control.print(F(" manual "));
+        msg.control.print(FTXT(" manual "));
         msg.control.println(on ? F("ON") : F("OFF"));
     }
     return 0;
@@ -347,22 +347,22 @@ static FLASHMEM int actionManual(uint8_t id, bool on) {
 static FLASHMEM int actionAuto(uint8_t id) {
     int slot = rulesActionSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
     const bool wasOverridden = (rulesActionOverride(slot) != ACT_OVR_AUTO);
     rulesActionSetOverride(id, ACT_OVR_AUTO);
-    msg.control.print(F("Action #"));
+    msg.control.print(FTXT("Action #"));
     msg.control.print(id);
     if (!wasOverridden) {
-        msg.control.println(F(" was not overridden (already AUTO)"));
+        msg.control.println(FTXT(" was not overridden (already AUTO)"));
     } else if (rulesActionRuleCount(slot) == 0) {
         // Defensive: nothing sets an override on an unlinked action today (the
         // router sends those to the manual latch), and a link change releases it.
-        msg.control.println(F(" override released (action is manual)"));
+        msg.control.println(FTXT(" override released (action is manual)"));
     } else {
-        msg.control.println(F(" override released"));
+        msg.control.println(FTXT(" override released"));
         printMembership(slot);
     }
     return 0;
@@ -379,26 +379,26 @@ static FLASHMEM int actionAuto(uint8_t id) {
 static FLASHMEM int actionSetName(uint8_t id, const char* name) {
     const bool clearing = (name == nullptr || name[0] == '\0');
     if (!rulesActionSetName(id, name)) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
-    msg.control.print(F("Action #"));
+    msg.control.print(FTXT("Action #"));
     msg.control.print(id);
     if (clearing) {
-        msg.control.println(F(" label cleared. SAVE to persist."));
+        msg.control.println(FTXT(" label cleared. SAVE to persist."));
         return 0;
     }
-    msg.control.print(F(" named \""));
+    msg.control.print(FTXT(" named \""));
     msg.control.print(name);
-    msg.control.println(F("\". SAVE to persist."));
+    msg.control.println(FTXT("\". SAVE to persist."));
     return 0;
 }
 
 static FLASHMEM int actionDel(uint8_t id) {
     int slot = rulesActionSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no action #"));
+        msg.control.print(FTXT("ERROR: no action #"));
         msg.control.println(id);
         return 1;
     }
@@ -409,19 +409,19 @@ static FLASHMEM int actionDel(uint8_t id) {
     bool held = false;
     rulesActionDelete(id, &held);
     rulesPrintActionId(id);
-    msg.control.println(F(" deleted. SAVE to persist."));
+    msg.control.println(FTXT(" deleted. SAVE to persist."));
     if (relay && held) {
-        msg.control.print(F("  pin "));
+        msg.control.print(FTXT("  pin "));
         msg.control.print(target);
-        msg.control.println(F(" off, released"));
+        msg.control.println(FTXT(" off, released"));
     }
     return 0;
 }
 
 FLASHMEM int cmd_action(int argc, const char* const* argv) {
     if (argc < 2) {
-        msg.control.println(F("ERROR: ACTION requires a subcommand"));
-        msg.control.println(F("  Usage: ACTION LIST | ADD RELAY <target> ... | <id> RULE <ruleId|NONE|ADD <r>|REMOVE <r>> | <id> NAME [text] | <id> ON|OFF|AUTO | DEL <id>"));
+        msg.control.println(FTXT("ERROR: ACTION requires a subcommand"));
+        msg.control.println(FTXT("  Usage: ACTION LIST | ADD RELAY <target> ... | <id> RULE <ruleId|NONE|ADD <r>|REMOVE <r>> | <id> NAME [text] | <id> ON|OFF|AUTO | DEL <id>"));
         return 1;
     }
 
@@ -432,23 +432,23 @@ FLASHMEM int cmd_action(int argc, const char* const* argv) {
 
     const bool structural = streq_P(argv[1], PSTR("ADD")) || streq_P(argv[1], PSTR("DEL"));
     if (structural && isInRunMode()) {
-        msg.control.print(F("ERROR: ACTION "));
+        msg.control.print(FTXT("ERROR: ACTION "));
         msg.control.print(argv[1]);
-        msg.control.println(F(" is config-only; enter CONFIG mode first"));
+        msg.control.println(FTXT(" is config-only; enter CONFIG mode first"));
         return 1;
     }
     if (structural) configGenerationBump();   // past the CONFIG gate (#455)
 
     if (streq_P(argv[1], PSTR("ADD"))) return actionAdd(argc, argv);
     if (streq_P(argv[1], PSTR("DEL"))) {
-        if (argc < 3) { msg.control.println(F("ERROR: DEL requires an action id")); return 1; }
+        if (argc < 3) { msg.control.println(FTXT("ERROR: DEL requires an action id")); return 1; }
         return actionDel((uint8_t)atoi(argv[2]));
     }
 
     // ACTION <id> <verb> ...
     int slot = rulesActionSlot((uint8_t)atoi(argv[1]));
     if (slot < 0) {
-        msg.control.print(F("ERROR: unknown action id or subcommand: "));
+        msg.control.print(FTXT("ERROR: unknown action id or subcommand: "));
         msg.control.println(argv[1]);
         return 1;
     }
@@ -461,24 +461,24 @@ FLASHMEM int cmd_action(int argc, const char* const* argv) {
 
     if (streq_P(argv[2], PSTR("RULE"))) {       // link/unlink — config-only
         if (isInRunMode()) {
-            msg.control.println(F("ERROR: ACTION <id> RULE is config-only; enter CONFIG mode first"));
+            msg.control.println(FTXT("ERROR: ACTION <id> RULE is config-only; enter CONFIG mode first"));
             return 1;
         }
         configGenerationBump();
         if (argc < 4) {
-            msg.control.println(F("ERROR: usage: ACTION <id> RULE <ruleId|NONE|ADD <ruleId>|REMOVE <ruleId>>"));
+            msg.control.println(FTXT("ERROR: usage: ACTION <id> RULE <ruleId|NONE|ADD <ruleId>|REMOVE <ruleId>>"));
             return 1;
         }
         // ADD/REMOVE edit one membership; a bare id REPLACES the whole set.
         if (streq_P(argv[3], PSTR("ADD")) || streq_P(argv[3], PSTR("REMOVE"))) {
-            if (argc < 5) { msg.control.println(F("ERROR: usage: ACTION <id> RULE ADD|REMOVE <ruleId>")); return 1; }
+            if (argc < 5) { msg.control.println(FTXT("ERROR: usage: ACTION <id> RULE ADD|REMOVE <ruleId>")); return 1; }
             return actionLinkEdit(id, streq_P(argv[3], PSTR("ADD")), argv[4]);
         }
         return actionLink(id, argv[3]);
     }
     if (streq_P(argv[2], PSTR("NAME"))) {       // operator label — config-only
         if (isInRunMode()) {
-            msg.control.println(F("ERROR: ACTION <id> NAME is config-only; enter CONFIG mode first"));
+            msg.control.println(FTXT("ERROR: ACTION <id> NAME is config-only; enter CONFIG mode first"));
             return 1;
         }
         configGenerationBump();
@@ -490,7 +490,7 @@ FLASHMEM int cmd_action(int argc, const char* const* argv) {
     if (streq_P(argv[2], PSTR("OFF")))  return actionManual(id, false);  // RUN-allowed
     if (streq_P(argv[2], PSTR("AUTO"))) return actionAuto(id);           // RUN-allowed
 
-    msg.control.print(F("ERROR: unknown ACTION verb: "));
+    msg.control.print(FTXT("ERROR: unknown ACTION verb: "));
     msg.control.println(argv[2]);
     return 1;
 }

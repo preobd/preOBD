@@ -92,6 +92,19 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
+# Console text on FTXT() (#696): a printed F() string in src/console/ costs
+# the mega2560's low 64 KB and Teensy 4's RAM1.
+echo "🔍 Checking console strings..."
+python3 tools/check_far_strings.py --self-test >/dev/null && python3 tools/check_far_strings.py --quiet
+
+if [ $? -ne 0 ]; then
+    echo ""
+    echo "❌ Console string check failed! Print console text with FTXT(\"...\"), not F()."
+    exit 1
+fi
+
+echo "✓ Console string check passed"
+
 # Docs drift guard: every command, sensor and application name in README.md
 # and docs/ must exist in the firmware. Runs on every commit because a CLI or
 # registry change can break the docs without touching them.

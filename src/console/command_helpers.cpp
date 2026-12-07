@@ -66,7 +66,7 @@ bool canBusPinsConflict(uint8_t bus_id) {
     if (bus_id >= NUM_CAN_BUSES) return false;   // caller reports the bad bus id
 #if INCLUDE_CAN && !PROFILE_HAS_NATIVE_CAN
     if (!spiCanControllerHeld()) {
-        msg.control.println(F("ERROR: the MCP2515 isn't usable this boot (its CS or the SPI bus): see BUS CAN"));
+        msg.control.println(FTXT("ERROR: the MCP2515 isn't usable this boot (its CS or the SPI bus): see BUS CAN"));
         return true;
     }
 #endif
@@ -86,7 +86,7 @@ bool canBusPinsFree(uint8_t bus_id) {
 #endif
 
 void printSaveReminder() {
-    msg.control.println(F("  (use SAVE to persist)"));
+    msg.control.println(FTXT("  (use SAVE to persist)"));
 }
 
 void printSubcommandTable(const Subcommand* table, uint8_t n) {
@@ -104,11 +104,11 @@ void printSubcommandTable(const Subcommand* table, uint8_t n) {
 
 static void printInputFieldPrefix(const char* pinArg,
                                   const __FlashStringHelper* field) {
-    msg.control.print(F("Input "));
+    msg.control.print(FTXT("Input "));
     msg.control.print(pinArg);
     msg.control.print(' ');
     msg.control.print(field);
-    msg.control.print(F(" set to "));
+    msg.control.print(FTXT(" set to "));
 }
 
 void printInputFieldSet(const char* pinArg, const __FlashStringHelper* field,
@@ -134,7 +134,7 @@ void printInputFieldSet(const char* pinArg, const __FlashStringHelper* field,
 
 void printInputFlag(const char* pinArg, const __FlashStringHelper* facet,
                     bool enabled) {
-    msg.control.print(F("Input "));
+    msg.control.print(FTXT("Input "));
     msg.control.print(pinArg);
     msg.control.print(' ');
     msg.control.print(facet);
@@ -146,11 +146,11 @@ int validateDispatchEntry(const __FlashStringHelper* group, uint8_t index,
                           const char* token, const void* handler,
                           bool tokenInProgmem) {
     auto fail = [&](const __FlashStringHelper* reason) {
-        msg.control.print(F("  FAIL "));
+        msg.control.print(FTXT("  FAIL "));
         msg.control.print(group);
         msg.control.print('[');
         msg.control.print(index);
-        msg.control.print(F("]: "));
+        msg.control.print(FTXT("]: "));
         msg.control.println(reason);
         return 1;
     };
@@ -309,7 +309,7 @@ FilePathComponents parseFilePath(const char* pathStr) {
 
         // Validate destination length
         if (destLen == 0 || destLen >= sizeof(result.destination)) {
-            msg.control.println(F("ERROR: Invalid destination prefix"));
+            msg.control.println(FTXT("ERROR: Invalid destination prefix"));
             return result;
         }
 
@@ -324,7 +324,7 @@ FilePathComponents parseFilePath(const char* pathStr) {
 
         // Validate filename not empty
         if (result.filename[0] == '\0') {
-            msg.control.println(F("ERROR: Filename required after ':' separator"));
+            msg.control.println(FTXT("ERROR: Filename required after ':' separator"));
             return result;
         }
     } else {
@@ -336,7 +336,7 @@ FilePathComponents parseFilePath(const char* pathStr) {
 
     // Validate filename
     if (strlen(result.filename) == 0) {
-        msg.control.println(F("ERROR: Empty filename"));
+        msg.control.println(FTXT("ERROR: Empty filename"));
         return result;
     }
 
@@ -441,34 +441,34 @@ static const uint8_t NUM_HELP_CATEGORIES = sizeof(HELP_CATEGORIES) / sizeof(Help
 
 // Helper function to print system configuration details
 void printSystemConfig() {
-    msg.control.println(F("=== System Configuration ==="));
+    msg.control.println(FTXT("=== System Configuration ==="));
     extern uint8_t numActiveInputs;
-    msg.control.print(F("Active Inputs: "));
+    msg.control.print(FTXT("Active Inputs: "));
     msg.control.println(numActiveInputs);
-    msg.control.print(F("System Voltage: "));
+    msg.control.print(FTXT("System Voltage: "));
     msg.control.print(SYSTEM_VOLTAGE);
-    msg.control.println(F("V"));
-    msg.control.print(F("ADC Reference: "));
+    msg.control.println(FTXT("V"));
+    msg.control.print(FTXT("ADC Reference: "));
     msg.control.print(AREF_VOLTAGE);
-    msg.control.println(F("V"));
-    msg.control.print(F("ADC Resolution: "));
+    msg.control.println(FTXT("V"));
+    msg.control.print(FTXT("ADC Resolution: "));
     msg.control.print(ADC_RESOLUTION);
-    msg.control.println(F(" bits"));
-    msg.control.print(F("ADC Max Value: "));
+    msg.control.println(FTXT(" bits"));
+    msg.control.print(FTXT("ADC Max Value: "));
     msg.control.println(ADC_MAX_VALUE);
-    msg.control.print(F("Sea Level Pressure: "));
+    msg.control.print(FTXT("Sea Level Pressure: "));
     msg.control.print(systemConfig.seaLevelPressure);
-    msg.control.println(F(" hPa"));
+    msg.control.println(FTXT(" hPa"));
 
     // Log levels (LOG LEVEL CONSOLE|DEBUG)
     msg.control.println();
-    msg.control.println(F("=== Log Filter Configuration ==="));
+    msg.control.println(FTXT("=== Log Filter Configuration ==="));
     const char* levelNames[] = {"NONE", "ERROR", "WARN", "INFO", "DEBUG"};
-    msg.control.print(F("Console Level: "));
+    msg.control.print(FTXT("Console Level: "));
     msg.control.println(systemConfig.logFilter.console_level <= 4 ? levelNames[systemConfig.logFilter.console_level] : "UNKNOWN");
-    msg.control.print(F("Debug Level: "));
+    msg.control.print(FTXT("Debug Level: "));
     msg.control.println(systemConfig.logFilter.debug_level <= 4 ? levelNames[systemConfig.logFilter.debug_level] : "UNKNOWN");
-    msg.control.print(F("Enabled Tags: 0x"));
+    msg.control.print(FTXT("Enabled Tags: 0x"));
     msg.control.println(systemConfig.logFilter.enabledTags, HEX);
 }
 
@@ -479,16 +479,16 @@ extern const __FlashStringHelper* oledPanelState();
 void printDisplayPanel() {
     if (systemConfig.displayType == DISPLAY_OLED) {
         // The OLED's address is fixed (the FeatherWing can't change it).
-        msg.control.println(F("OLED I2C Address: 0x3C"));
-        msg.control.print(F("OLED Panel: "));
+        msg.control.println(FTXT("OLED I2C Address: 0x3C"));
+        msg.control.print(FTXT("OLED Panel: "));
 #if INCLUDE_OLED
         msg.control.println(oledPanelState());
 #else
-        msg.control.println(F("not supported by this firmware"));
+        msg.control.println(FTXT("not supported by this firmware"));
 #endif
     } else if (systemConfig.displayType == DISPLAY_LCD) {
-        msg.control.print(F("LCD I2C Address: 0x"));
-        if (systemConfig.lcdI2CAddress < 0x10) msg.control.print(F("0"));
+        msg.control.print(FTXT("LCD I2C Address: 0x"));
+        if (systemConfig.lcdI2CAddress < 0x10) msg.control.print(FTXT("0"));
         msg.control.println(systemConfig.lcdI2CAddress, HEX);
     }
 }
@@ -505,31 +505,31 @@ bool displayI2CPinsConflict() {
 }
 
 void printDisplayConfig() {
-    msg.control.println(F("=== Display Configuration ==="));
+    msg.control.println(FTXT("=== Display Configuration ==="));
 
     // Display enabled status
-    msg.control.print(F("Status: "));
+    msg.control.print(FTXT("Status: "));
     msg.control.println(systemConfig.displayEnabled ? F("Enabled") : F("Disabled"));
 
     // Display type
-    msg.control.print(F("Type: "));
+    msg.control.print(FTXT("Type: "));
     switch (systemConfig.displayType) {
-        case DISPLAY_NONE: msg.control.println(F("None")); break;
-        case DISPLAY_LCD: msg.control.println(F("LCD")); break;
-        case DISPLAY_OLED: msg.control.println(F("OLED")); break;
-        default: msg.control.println(F("Unknown")); break;
+        case DISPLAY_NONE: msg.control.println(FTXT("None")); break;
+        case DISPLAY_LCD: msg.control.println(FTXT("LCD")); break;
+        case DISPLAY_OLED: msg.control.println(FTXT("OLED")); break;
+        default: msg.control.println(FTXT("Unknown")); break;
     }
 
     printDisplayPanel();
 
     // Default units
-    msg.control.print(F("Default Units - Temp: "));
+    msg.control.print(FTXT("Default Units - Temp: "));
     msg.control.print((__FlashStringHelper*)getUnitStringByIndex(systemConfig.defaultTempUnits));
-    msg.control.print(F(", Press: "));
+    msg.control.print(FTXT(", Press: "));
     msg.control.print((__FlashStringHelper*)getUnitStringByIndex(systemConfig.defaultPressUnits));
-    msg.control.print(F(", Elev: "));
+    msg.control.print(FTXT(", Elev: "));
     msg.control.print((__FlashStringHelper*)getUnitStringByIndex(systemConfig.defaultElevUnits));
-    msg.control.print(F(", Speed: "));
+    msg.control.print(FTXT(", Speed: "));
     msg.control.println((__FlashStringHelper*)getUnitStringByIndex(systemConfig.defaultSpeedUnits));
 }
 
@@ -537,13 +537,13 @@ void printDisplayConfig() {
 
 void printHelpList() {
     msg.control.println();
-    msg.control.println(F("=== LIST Commands ==="));
-    msg.control.println(F("Discovery commands to explore available options"));
+    msg.control.println(FTXT("=== LIST Commands ==="));
+    msg.control.println(FTXT("Discovery commands to explore available options"));
     msg.control.println();
-    msg.control.println(F("  LIST INPUTS         - Show all configured inputs"));
-    msg.control.println(F("  LIST APPLICATIONS   - Show available Type presets"));
-    msg.control.println(F("  LIST SENSORS        - Show available Sensor Types"));
-    msg.control.println(F("  LIST TRANSPORTS     - Show available transports"));
+    msg.control.println(FTXT("  LIST INPUTS         - Show all configured inputs"));
+    msg.control.println(FTXT("  LIST APPLICATIONS   - Show available Type presets"));
+    msg.control.println(FTXT("  LIST SENSORS        - Show available Sensor Types"));
+    msg.control.println(FTXT("  LIST TRANSPORTS     - Show available transports"));
     msg.control.println();
 }
 
@@ -551,48 +551,48 @@ void printHelpList() {
 
 void printHelpControl() {
     msg.control.println();
-    msg.control.println(F("=== CONTROL Commands ==="));
-    msg.control.println(F("Inspect, clear, and query input status"));
+    msg.control.println(FTXT("=== CONTROL Commands ==="));
+    msg.control.println(FTXT("Inspect, clear, and query input status"));
     msg.control.println();
-    msg.control.println(F("  SET <pin> INPUT ENABLE   - Enable input reading"));
-    msg.control.println(F("  SET <pin> INPUT DISABLE  - Disable input reading"));
-    msg.control.println(F("  CLEAR <pin>              - Reset input to unconfigured"));
-    msg.control.println(F("  CLEAR <pin> CALIBRATION  - Clear custom calibration only"));
-    msg.control.println(F("  CLEAR <pin> [CALIBRATION] SAVE - Clear, then SAVE (whole config)"));
-    msg.control.println(F("  INFO <pin>               - Show detailed pin info"));
-    msg.control.println(F("  INFO <pin> ALARM         - Show alarm status and configuration"));
-    msg.control.println(F("  INFO <pin> CALIBRATION   - Show calibration details"));
-    msg.control.println(F("  INFO <pin> ROUTE         - Show which outputs it is routed to"));
+    msg.control.println(FTXT("  SET <pin> INPUT ENABLE   - Enable input reading"));
+    msg.control.println(FTXT("  SET <pin> INPUT DISABLE  - Disable input reading"));
+    msg.control.println(FTXT("  CLEAR <pin>              - Reset input to unconfigured"));
+    msg.control.println(FTXT("  CLEAR <pin> CALIBRATION  - Clear custom calibration only"));
+    msg.control.println(FTXT("  CLEAR <pin> [CALIBRATION] SAVE - Clear, then SAVE (whole config)"));
+    msg.control.println(FTXT("  INFO <pin>               - Show detailed pin info"));
+    msg.control.println(FTXT("  INFO <pin> ALARM         - Show alarm status and configuration"));
+    msg.control.println(FTXT("  INFO <pin> CALIBRATION   - Show calibration details"));
+    msg.control.println(FTXT("  INFO <pin> ROUTE         - Show which outputs it is routed to"));
 #if INCLUDE_RULES_ENGINE
     msg.control.println();
-    msg.control.println(F("  ALARM STATUS             - Severity, acknowledged alarms, silence policy"));
-    msg.control.println(F("  ALARM SILENCE            - Acknowledge sounding alarm(s) (= user button)"));
-    msg.control.println(F("  ALARM DURATION <s|CLEAR> - Re-arm after 5..630 s, or hold until it clears"));
-    msg.control.println(F("  ALARM SCOPE <BUZZER|ALL> - ALL: acknowledged alarm also stops LED blink"));
-    msg.control.println(F("  ALARM ENABLE|DISABLE     - The alarm output (buzzer, LED) on or off"));
+    msg.control.println(FTXT("  ALARM STATUS             - Severity, acknowledged alarms, silence policy"));
+    msg.control.println(FTXT("  ALARM SILENCE            - Acknowledge sounding alarm(s) (= user button)"));
+    msg.control.println(FTXT("  ALARM DURATION <s|CLEAR> - Re-arm after 5..630 s, or hold until it clears"));
+    msg.control.println(FTXT("  ALARM SCOPE <BUZZER|ALL> - ALL: acknowledged alarm also stops LED blink"));
+    msg.control.println(FTXT("  ALARM ENABLE|DISABLE     - The alarm output (buzzer, LED) on or off"));
 #endif
     msg.control.println();
 }
 
 void printHelpOutput() {
     msg.control.println();
-    msg.control.println(F("=== OUTPUT Commands ==="));
-    msg.control.println(F("An output is a format on a transport; inputs are routed to it"));
+    msg.control.println(FTXT("=== OUTPUT Commands ==="));
+    msg.control.println(FTXT("An output is a format on a transport; inputs are routed to it"));
     msg.control.println();
-    msg.control.println(F("  OUTPUT LIST [JSON]            - The outputs, their ids and built-ins"));
-    msg.control.println(F("  OUTPUT <id>                   - One output, with the inputs routed to it"));
-    msg.control.println(F("  OUTPUT ADD <format> <transport> [INTERVAL <ms>]"));
-    msg.control.println(F("                                  formats: CSV, REALDASH, OBD, ELM327"));
-    msg.control.println(F("  OUTPUT <id> ENABLE|DISABLE"));
+    msg.control.println(FTXT("  OUTPUT LIST [JSON]            - The outputs, their ids and built-ins"));
+    msg.control.println(FTXT("  OUTPUT <id>                   - One output, with the inputs routed to it"));
+    msg.control.println(FTXT("  OUTPUT ADD <format> <transport> [INTERVAL <ms>]"));
+    msg.control.println(FTXT("                                  formats: CSV, REALDASH, OBD, ELM327"));
+    msg.control.println(FTXT("  OUTPUT <id> ENABLE|DISABLE"));
 #if INCLUDE_SD_LOGGING
-    msg.control.println(F("  OUTPUT <id> INTERVAL <ms>     - RealDash 50+, CSV 100+ (SD 1+), max 60000"));
-    msg.control.println(F("  OUTPUT <id> CSV LONG|WIDE     - The CSV output on SD"));
+    msg.control.println(FTXT("  OUTPUT <id> INTERVAL <ms>     - RealDash 50+, CSV 100+ (SD 1+), max 60000"));
+    msg.control.println(FTXT("  OUTPUT <id> CSV LONG|WIDE     - The CSV output on SD"));
 #else
-    msg.control.println(F("  OUTPUT <id> INTERVAL <ms>     - RealDash 50+, CSV 100+, max 60000"));
+    msg.control.println(FTXT("  OUTPUT <id> INTERVAL <ms>     - RealDash 50+, CSV 100+, max 60000"));
 #endif
-    msg.control.println(F("  OUTPUT DEL <id>               - Remove it, and every route to it"));
-    msg.control.println(F("  SET <pin> ROUTE <id|ALL> ENABLE|DISABLE - Which outputs an input goes to"));
-    msg.control.println(F("  INFO <pin> ROUTE              - An input's routes"));
+    msg.control.println(FTXT("  OUTPUT DEL <id>               - Remove it, and every route to it"));
+    msg.control.println(FTXT("  SET <pin> ROUTE <id|ALL> ENABLE|DISABLE - Which outputs an input goes to"));
+    msg.control.println(FTXT("  INFO <pin> ROUTE              - An input's routes"));
     msg.control.println();
 }
 
@@ -609,57 +609,57 @@ void printHelpRelay() {
 #if INCLUDE_TEST_MODE
 void printHelpTest() {
     msg.control.println();
-    msg.control.println(F("=== TEST Commands ==="));
-    msg.control.println(F("Simulate sensor inputs with predefined test scenarios"));
+    msg.control.println(FTXT("=== TEST Commands ==="));
+    msg.control.println(FTXT("Simulate sensor inputs with predefined test scenarios"));
     msg.control.println();
-    msg.control.println(F("  TEST LIST  - Show available test scenarios"));
-    msg.control.println(F("  TEST <0-4>  - Start a specific test scenario"));
-    msg.control.println(F("  TEST STOP  - Stop current test scenario"));
-    msg.control.println(F("  TEST STATUS  - Show current test status"));
+    msg.control.println(FTXT("  TEST LIST  - Show available test scenarios"));
+    msg.control.println(FTXT("  TEST <0-4>  - Start a specific test scenario"));
+    msg.control.println(FTXT("  TEST STOP  - Stop current test scenario"));
+    msg.control.println(FTXT("  TEST STATUS  - Show current test status"));
     msg.control.println();
-    msg.control.println(F("Note: Test mode replaces real sensor readings with simulated values"));
-    msg.control.println(F("      All outputs (LCD, CAN, logging) continue to function normally"));
+    msg.control.println(FTXT("Note: Test mode replaces real sensor readings with simulated values"));
+    msg.control.println(FTXT("      All outputs (LCD, CAN, logging) continue to function normally"));
     msg.control.println();
 }
 #endif
 
 void printHelpDisplay() {
     msg.control.println();
-    msg.control.println(F("=== DISPLAY Commands ==="));
-    msg.control.println(F("Configure display hardware"));
+    msg.control.println(FTXT("=== DISPLAY Commands ==="));
+    msg.control.println(FTXT("Configure display hardware"));
     msg.control.println();
-    msg.control.println(F("  DISPLAY STATUS           - Show display hardware status"));
-    msg.control.println(F("  DISPLAY ENABLE           - Enable display"));
-    msg.control.println(F("  DISPLAY DISABLE          - Disable display"));
+    msg.control.println(FTXT("  DISPLAY STATUS           - Show display hardware status"));
+    msg.control.println(FTXT("  DISPLAY ENABLE           - Enable display"));
+    msg.control.println(FTXT("  DISPLAY DISABLE          - Disable display"));
 #if INCLUDE_OLED
-    msg.control.println(F("  DISPLAY TYPE <LCD|OLED|NONE>"));
+    msg.control.println(FTXT("  DISPLAY TYPE <LCD|OLED|NONE>"));
 #else
-    msg.control.println(F("  DISPLAY TYPE <LCD|NONE>"));
+    msg.control.println(FTXT("  DISPLAY TYPE <LCD|NONE>"));
 #endif
-    msg.control.println(F("  DISPLAY ADDRESS <hex>    - LCD I2C address, 0x20-0x27 or 0x38-0x3F (at next boot)"));
+    msg.control.println(FTXT("  DISPLAY ADDRESS <hex>    - LCD I2C address, 0x20-0x27 or 0x38-0x3F (at next boot)"));
     msg.control.println();
-    msg.control.println(F("Note: Unit preferences moved to SYSTEM UNITS"));
+    msg.control.println(FTXT("Note: Unit preferences moved to SYSTEM UNITS"));
     msg.control.println();
 }
 
 void printHelpConsole() {
     msg.control.println();
-    msg.control.println(F("=== CONSOLE and LOG transports ==="));
-    msg.control.println(F("Where commands are read and replies go, and where the log goes"));
+    msg.control.println(FTXT("=== CONSOLE and LOG transports ==="));
+    msg.control.println(FTXT("Where commands are read and replies go, and where the log goes"));
     msg.control.println();
-    msg.control.println(F("  CONSOLE STATUS                          - Show the console's and the log's transports"));
-    msg.control.println(F("  CONSOLE TRANSPORT <transport> [SECONDARY] - Set the console's (primary) transport"));
-    msg.control.println(F("  LOG TRANSPORT <transport> [SECONDARY]     - Set the log's transport"));
-    msg.control.println(F("  ... NONE SECONDARY                        - Clear the secondary"));
+    msg.control.println(FTXT("  CONSOLE STATUS                          - Show the console's and the log's transports"));
+    msg.control.println(FTXT("  CONSOLE TRANSPORT <transport> [SECONDARY] - Set the console's (primary) transport"));
+    msg.control.println(FTXT("  LOG TRANSPORT <transport> [SECONDARY]     - Set the log's transport"));
+    msg.control.println(FTXT("  ... NONE SECONDARY                        - Clear the secondary"));
     msg.control.println();
-    msg.control.println(F("  Transports: USB, SERIAL1-8, ESP32_BT (LIST TRANSPORTS shows what is up)"));
-    msg.control.println(F("  The console reads commands from both of its transports and answers on the"));
-    msg.control.println(F("  one a command came from. A stream that a RealDash or ELM327 output uses"));
-    msg.control.println(F("  can't carry the console or the log."));
+    msg.control.println(FTXT("  Transports: USB, SERIAL1-8, ESP32_BT (LIST TRANSPORTS shows what is up)"));
+    msg.control.println(FTXT("  The console reads commands from both of its transports and answers on the"));
+    msg.control.println(FTXT("  one a command came from. A stream that a RealDash or ELM327 output uses"));
+    msg.control.println(FTXT("  can't carry the console or the log."));
     msg.control.println();
-    msg.control.println(F("  Example: an HM-10 on Serial7 with USB kept"));
-    msg.control.println(F("    CONSOLE TRANSPORT SERIAL7"));
-    msg.control.println(F("    CONSOLE TRANSPORT USB SECONDARY"));
+    msg.control.println(FTXT("  Example: an HM-10 on Serial7 with USB kept"));
+    msg.control.println(FTXT("    CONSOLE TRANSPORT SERIAL7"));
+    msg.control.println(FTXT("    CONSOLE TRANSPORT USB SECONDARY"));
     msg.control.println();
 }
 
@@ -667,91 +667,91 @@ void printHelpConsole() {
 
 void printHelpConfig() {
     msg.control.println();
-    msg.control.println(F("=== CONFIG Commands ==="));
-    msg.control.println(F("Persistence, modes, and system control"));
+    msg.control.println(FTXT("=== CONFIG Commands ==="));
+    msg.control.println(FTXT("Persistence, modes, and system control"));
     msg.control.println();
-    msg.control.println(F("EEPROM Persistence:"));
-    msg.control.println(F("  SAVE                    - Save config to EEPROM"));
-    msg.control.println(F("  SAVE EEPROM             - Save config to EEPROM (explicit)"));
-    msg.control.println(F("  LOAD                    - Load config from EEPROM"));
-    msg.control.println(F("  LOAD EEPROM             - Load config from EEPROM (explicit)"));
+    msg.control.println(FTXT("EEPROM Persistence:"));
+    msg.control.println(FTXT("  SAVE                    - Save config to EEPROM"));
+    msg.control.println(FTXT("  SAVE EEPROM             - Save config to EEPROM (explicit)"));
+    msg.control.println(FTXT("  LOAD                    - Load config from EEPROM"));
+    msg.control.println(FTXT("  LOAD EEPROM             - Load config from EEPROM (explicit)"));
     msg.control.println();
-    msg.control.println(F("File Storage (SD Card, USB, etc.):"));
-    msg.control.println(F("  SAVE [dest:]file        - Save config to file"));
-    msg.control.println(F("    Examples:"));
-    msg.control.println(F("      SAVE config.json                # Default to SD"));
-    msg.control.println(F("      SAVE SD:mycar.json              # Explicit SD"));
-    msg.control.println(F("      SAVE USB:backup.json            # USB (if available)"));
+    msg.control.println(FTXT("File Storage (SD Card, USB, etc.):"));
+    msg.control.println(FTXT("  SAVE [dest:]file        - Save config to file"));
+    msg.control.println(FTXT("    Examples:"));
+    msg.control.println(FTXT("      SAVE config.json                # Default to SD"));
+    msg.control.println(FTXT("      SAVE SD:mycar.json              # Explicit SD"));
+    msg.control.println(FTXT("      SAVE USB:backup.json            # USB (if available)"));
     msg.control.println();
-    msg.control.println(F("  LOAD [dest:]file        - Load config from file"));
-    msg.control.println(F("    Examples:"));
-    msg.control.println(F("      LOAD racing.json                # Load from SD"));
-    msg.control.println(F("      LOAD SD:backup.json             # Explicit SD"));
-    msg.control.println(F("      LOAD USB:restore.json           # USB (if available)"));
+    msg.control.println(FTXT("  LOAD [dest:]file        - Load config from file"));
+    msg.control.println(FTXT("    Examples:"));
+    msg.control.println(FTXT("      LOAD racing.json                # Load from SD"));
+    msg.control.println(FTXT("      LOAD SD:backup.json             # Explicit SD"));
+    msg.control.println(FTXT("      LOAD USB:restore.json           # USB (if available)"));
     msg.control.println();
-    msg.control.println(F("Modes:"));
-    msg.control.println(F("  CONFIG                  - Enter configuration mode"));
-    msg.control.println(F("  RUN                     - Enter run mode"));
-    msg.control.println(F("  SYSTEM REBOOT           - Restart the device"));
-    msg.control.println(F("  SYSTEM RESET CONFIRM    - Factory reset (erase config + reboot)"));
+    msg.control.println(FTXT("Modes:"));
+    msg.control.println(FTXT("  CONFIG                  - Enter configuration mode"));
+    msg.control.println(FTXT("  RUN                     - Enter run mode"));
+    msg.control.println(FTXT("  SYSTEM REBOOT           - Restart the device"));
+    msg.control.println(FTXT("  SYSTEM RESET CONFIRM    - Factory reset (erase config + reboot)"));
     msg.control.println();
-    msg.control.println(F("Information:"));
-    msg.control.println(F("  VERSION                 - Firmware and EEPROM version"));
+    msg.control.println(FTXT("Information:"));
+    msg.control.println(FTXT("  VERSION                 - Firmware and EEPROM version"));
     msg.control.println();
 }
 
 void printHelpExamples() {
     msg.control.println();
-    msg.control.println(F("=== Usage Examples ==="));
-    msg.control.println(F("Common configuration workflows and patterns"));
+    msg.control.println(FTXT("=== Usage Examples ==="));
+    msg.control.println(FTXT("Common configuration workflows and patterns"));
     msg.control.println();
-    msg.control.println(F("Basic sensor configuration:"));
-    msg.control.println(F("  SET 6 CHT MAX6675  (combined syntax)"));
-    msg.control.println(F("  SET A2 APPLICATION COOLANT_TEMP"));
-    msg.control.println(F("  SET A2 SENSOR VDO_120C_STEINHART"));
+    msg.control.println(FTXT("Basic sensor configuration:"));
+    msg.control.println(FTXT("  SET 6 CHT MAX6675  (combined syntax)"));
+    msg.control.println(FTXT("  SET A2 APPLICATION COOLANT_TEMP"));
+    msg.control.println(FTXT("  SET A2 SENSOR VDO_120C_STEINHART"));
     msg.control.println();
-    msg.control.println(F("I2C sensor configuration:"));
-    msg.control.println(F("  SET I2C AMBIENT_TEMP BME280_TEMP  (new I2C sensor)"));
-    msg.control.println(F("  SET I2C:0 ALARM 10 50  (modify existing I2C sensor)"));
-    msg.control.println(F("  INFO I2C:1  (query I2C sensor)"));
+    msg.control.println(FTXT("I2C sensor configuration:"));
+    msg.control.println(FTXT("  SET I2C AMBIENT_TEMP BME280_TEMP  (new I2C sensor)"));
+    msg.control.println(FTXT("  SET I2C:0 ALARM 10 50  (modify existing I2C sensor)"));
+    msg.control.println(FTXT("  INFO I2C:1  (query I2C sensor)"));
     msg.control.println();
-    msg.control.println(F("CAN sensor import (OBD-II, custom):"));
-    msg.control.println(F("  SET CAN 0x0C  (import Engine RPM from CAN bus)"));
-    msg.control.println(F("  SET CAN 0x0D  (import Vehicle Speed)"));
-    msg.control.println(F("  SET CAN 0x05 0x7E9  (from a second ECU; SCAN PIDS lists them)"));
-    msg.control.println(F("  SET CAN 0x78 SENSOR 3  (EGT bank 1 sensor 3)"));
-    msg.control.println(F("  SET CAN:0 ALARM 500 6000  (modify CAN sensor)"));
+    msg.control.println(FTXT("CAN sensor import (OBD-II, custom):"));
+    msg.control.println(FTXT("  SET CAN 0x0C  (import Engine RPM from CAN bus)"));
+    msg.control.println(FTXT("  SET CAN 0x0D  (import Vehicle Speed)"));
+    msg.control.println(FTXT("  SET CAN 0x05 0x7E9  (from a second ECU; SCAN PIDS lists them)"));
+    msg.control.println(FTXT("  SET CAN 0x78 SENSOR 3  (EGT bank 1 sensor 3)"));
+    msg.control.println(FTXT("  SET CAN:0 ALARM 500 6000  (modify CAN sensor)"));
     msg.control.println();
-    msg.control.println(F("Advanced sensor setup:"));
-    msg.control.println(F("  SET 2 CAL SPEED 100 2008 3.73 2000 300  (Hall sensor speed)"));
-    msg.control.println(F("  SET 3 ENGINE_RPM W_PHASE_RPM  (alternator RPM)"));
-    msg.control.println(F("  SET A1 CAL PRESSURE_LINEAR 0.5 4.5 0 7  (custom pressure)"));
-    msg.control.println(F("  SET A0 CAL BIAS 4700  (change bias resistor)"));
+    msg.control.println(FTXT("Advanced sensor setup:"));
+    msg.control.println(FTXT("  SET 2 CAL SPEED 100 2008 3.73 2000 300  (Hall sensor speed)"));
+    msg.control.println(FTXT("  SET 3 ENGINE_RPM W_PHASE_RPM  (alternator RPM)"));
+    msg.control.println(FTXT("  SET A1 CAL PRESSURE_LINEAR 0.5 4.5 0 7  (custom pressure)"));
+    msg.control.println(FTXT("  SET A0 CAL BIAS 4700  (change bias resistor)"));
     msg.control.println();
-    msg.control.println(F("Alarm configuration:"));
-    msg.control.println(F("  SET A2 ALARM 50 120  (set alarm thresholds)"));
-    msg.control.println(F("  SET A2 ALARM MIN 1  (one-sided: alarm below 1)"));
-    msg.control.println(F("  INFO A2 ALARM  (show alarm status)"));
+    msg.control.println(FTXT("Alarm configuration:"));
+    msg.control.println(FTXT("  SET A2 ALARM 50 120  (set alarm thresholds)"));
+    msg.control.println(FTXT("  SET A2 ALARM MIN 1  (one-sided: alarm below 1)"));
+    msg.control.println(FTXT("  INFO A2 ALARM  (show alarm status)"));
     msg.control.println();
-    msg.control.println(F("Output and control:"));
-    msg.control.println(F("  SET A2 INPUT ENABLE"));
-    msg.control.println(F("  OUTPUT LIST  (each output's id)"));
-    msg.control.println(F("  OUTPUT ADD CSV USB INTERVAL 1000"));
-    msg.control.println(F("  OUTPUT 1 DISABLE"));
-    msg.control.println(F("  SAVE"));
+    msg.control.println(FTXT("Output and control:"));
+    msg.control.println(FTXT("  SET A2 INPUT ENABLE"));
+    msg.control.println(FTXT("  OUTPUT LIST  (each output's id)"));
+    msg.control.println(FTXT("  OUTPUT ADD CSV USB INTERVAL 1000"));
+    msg.control.println(FTXT("  OUTPUT 1 DISABLE"));
+    msg.control.println(FTXT("  SAVE"));
     msg.control.println();
 }
 
 void printHelpOverview() {
     msg.control.println();
-    msg.control.println(F("=== preOBD Command Reference ==="));
+    msg.control.println(FTXT("=== preOBD Command Reference ==="));
     msg.control.println();
-    msg.control.println(F("Available help categories (use HELP <category>):"));
+    msg.control.println(FTXT("Available help categories (use HELP <category>):"));
     msg.control.println();
 
     // Iterate through categories and print formatted list
     for (uint8_t i = 0; i < NUM_HELP_CATEGORIES; i++) {
-        msg.control.print(F("  "));
+        msg.control.print(FTXT("  "));
 
         #ifdef __AVR__
             // AVR: Read from PROGMEM
@@ -764,7 +764,7 @@ void printHelpOverview() {
             for (uint8_t j = nameLen; j < 14; j++) {
                 msg.control.write(' ');
             }
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)desc);
         #else
             // ESP32/Teensy/other: Read from PROGMEM
@@ -774,113 +774,113 @@ void printHelpOverview() {
             for (uint8_t j = nameLen; j < 14; j++) {
                 msg.control.write(' ');
             }
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)HELP_CATEGORIES[i].description);
         #endif
     }
 
     msg.control.println();
-    msg.control.println(F("Quick commands:"));
-    msg.control.println(F("  HELP QUICK      - Compact command list"));
-    msg.control.println(F("  ?               - Alias for HELP"));
-    msg.control.println(F("  VERSION         - Firmware version"));
-    msg.control.println(F("  SYSTEM DUMP     - Show full configuration"));
+    msg.control.println(FTXT("Quick commands:"));
+    msg.control.println(FTXT("  HELP QUICK      - Compact command list"));
+    msg.control.println(FTXT("  ?               - Alias for HELP"));
+    msg.control.println(FTXT("  VERSION         - Firmware version"));
+    msg.control.println(FTXT("  SYSTEM DUMP     - Show full configuration"));
     msg.control.println();
-    msg.control.println(F("Examples:"));
-    msg.control.println(F("  HELP SET        - Show all SET commands (including CAL profiles)"));
-    msg.control.println(F("  HELP CONTROL    - Show input enable/disable/clear commands"));
+    msg.control.println(FTXT("Examples:"));
+    msg.control.println(FTXT("  HELP SET        - Show all SET commands (including CAL profiles)"));
+    msg.control.println(FTXT("  HELP CONTROL    - Show input enable/disable/clear commands"));
     msg.control.println();
 }
 
 void printHelpQuick() {
     msg.control.println();
-    msg.control.println(F("=== Quick Command Reference ==="));
+    msg.control.println(FTXT("=== Quick Command Reference ==="));
     msg.control.println();
-    msg.control.println(F("Notation: <required> <option1|option2> [optional]"));
+    msg.control.println(FTXT("Notation: <required> <option1|option2> [optional]"));
     msg.control.println();
-    msg.control.println(F("Discovery:"));
-    msg.control.println(F("  LIST INPUTS|APPLICATIONS|SENSORS|TRANSPORTS"));
+    msg.control.println(FTXT("Discovery:"));
+    msg.control.println(FTXT("  LIST INPUTS|APPLICATIONS|SENSORS|TRANSPORTS"));
     msg.control.println();
-    msg.control.println(F("Input Control:"));
-    msg.control.println(F("  SET <pin> INPUT ENABLE|DISABLE"));
-    msg.control.println(F("  CLEAR <pin> [SAVE]"));
-    msg.control.println(F("  CLEAR <pin> CALIBRATION [SAVE]"));
-    msg.control.println(F("  INFO [<pin>] [ALARM|ROUTE|CALIBRATION]"));
+    msg.control.println(FTXT("Input Control:"));
+    msg.control.println(FTXT("  SET <pin> INPUT ENABLE|DISABLE"));
+    msg.control.println(FTXT("  CLEAR <pin> [SAVE]"));
+    msg.control.println(FTXT("  CLEAR <pin> CALIBRATION [SAVE]"));
+    msg.control.println(FTXT("  INFO [<pin>] [ALARM|ROUTE|CALIBRATION]"));
     msg.control.println();
-    msg.control.println(F("Input Configuration:"));
-    msg.control.println(F("  SET <pin> <app> <sensor>"));
-    msg.control.println(F("  SET <pin> APPLICATION <app>"));
-    msg.control.println(F("  SET <pin> SENSOR <sensor>"));
-    msg.control.println(F("  SET <pin> NAME <full_label>"));
-    msg.control.println(F("  SET <pin> ABBR <abbreviation>"));
-    msg.control.println(F("  SET <pin> UNITS <units>"));
-    msg.control.println(F("  SET <pin> ALARM <min> <max>"));
-    msg.control.println(F("  SET <pin> ALARM MIN|MAX <v>"));
-    msg.control.println(F("  SET <pin> ALARM WARN <lo> [<hi>]"));
-    msg.control.println(F("  SET <pin> ALARM DISABLE"));
-    msg.control.println(F("  SET <pin> CAL PRESET"));
-    msg.control.println(F("  SET <pin> CAL <STEINHART|BETA|RPM|SPEED|PRESSURE_LINEAR|PRESSURE_POLY|VOLTAGE_DIVIDER|BIAS> ..."));
+    msg.control.println(FTXT("Input Configuration:"));
+    msg.control.println(FTXT("  SET <pin> <app> <sensor>"));
+    msg.control.println(FTXT("  SET <pin> APPLICATION <app>"));
+    msg.control.println(FTXT("  SET <pin> SENSOR <sensor>"));
+    msg.control.println(FTXT("  SET <pin> NAME <full_label>"));
+    msg.control.println(FTXT("  SET <pin> ABBR <abbreviation>"));
+    msg.control.println(FTXT("  SET <pin> UNITS <units>"));
+    msg.control.println(FTXT("  SET <pin> ALARM <min> <max>"));
+    msg.control.println(FTXT("  SET <pin> ALARM MIN|MAX <v>"));
+    msg.control.println(FTXT("  SET <pin> ALARM WARN <lo> [<hi>]"));
+    msg.control.println(FTXT("  SET <pin> ALARM DISABLE"));
+    msg.control.println(FTXT("  SET <pin> CAL PRESET"));
+    msg.control.println(FTXT("  SET <pin> CAL <STEINHART|BETA|RPM|SPEED|PRESSURE_LINEAR|PRESSURE_POLY|VOLTAGE_DIVIDER|BIAS> ..."));
     msg.control.println();
-    msg.control.println(F("Outputs:"));
-    msg.control.println(F("  OUTPUT LIST | <id>"));
-    msg.control.println(F("  OUTPUT ADD <format> <transport> | DEL <id>"));
-    msg.control.println(F("  OUTPUT <id> ENABLE|DISABLE | INTERVAL <ms>"));
-    msg.control.println(F("  SET <pin> ROUTE <id|ALL> ENABLE|DISABLE"));
+    msg.control.println(FTXT("Outputs:"));
+    msg.control.println(FTXT("  OUTPUT LIST | <id>"));
+    msg.control.println(FTXT("  OUTPUT ADD <format> <transport> | DEL <id>"));
+    msg.control.println(FTXT("  OUTPUT <id> ENABLE|DISABLE | INTERVAL <ms>"));
+    msg.control.println(FTXT("  SET <pin> ROUTE <id|ALL> ENABLE|DISABLE"));
     msg.control.println();
-    msg.control.println(F("Bus Configuration:"));
-    msg.control.println(F("  BUS I2C|SPI|CAN"));
-    msg.control.println(F("  BUS <type> <0-2> ENABLE|DISABLE"));
-    msg.control.println(F("  BUS I2C <0-2> CLOCK <100|400|1000>"));
-    msg.control.println(F("  BUS SPI <0-2> CLOCK <Hz>"));
-    msg.control.println(F("  BUS CAN <0-2> BAUDRATE <125000|250000|500000|1000000>"));
+    msg.control.println(FTXT("Bus Configuration:"));
+    msg.control.println(FTXT("  BUS I2C|SPI|CAN"));
+    msg.control.println(FTXT("  BUS <type> <0-2> ENABLE|DISABLE"));
+    msg.control.println(FTXT("  BUS I2C <0-2> CLOCK <100|400|1000>"));
+    msg.control.println(FTXT("  BUS SPI <0-2> CLOCK <Hz>"));
+    msg.control.println(FTXT("  BUS CAN <0-2> BAUDRATE <125000|250000|500000|1000000>"));
 #if INCLUDE_RULES_ENGINE
     msg.control.println();
-    msg.control.println(F("Rules & Actions (relays):"));
-    msg.control.println(F("  RULE LIST|<id>"));
-    msg.control.println(F("  RULE ADD <pin> ABOVE|BELOW <limit> [HYST <w>]"));
-    msg.control.println(F("  ACTION LIST|<id>"));
-    msg.control.println(F("  ACTION ADD RELAY <pin> [FAILSAFE ON|OFF] [INVERT]"));
-    msg.control.println(F("  ACTION <id> RULE <ruleId>"));
-    msg.control.println(F("  ACTION <id> ON|OFF|AUTO"));
-    msg.control.println(F("  ALARM STATUS|SILENCE"));
+    msg.control.println(FTXT("Rules & Actions (relays):"));
+    msg.control.println(FTXT("  RULE LIST|<id>"));
+    msg.control.println(FTXT("  RULE ADD <pin> ABOVE|BELOW <limit> [HYST <w>]"));
+    msg.control.println(FTXT("  ACTION LIST|<id>"));
+    msg.control.println(FTXT("  ACTION ADD RELAY <pin> [FAILSAFE ON|OFF] [INVERT]"));
+    msg.control.println(FTXT("  ACTION <id> RULE <ruleId>"));
+    msg.control.println(FTXT("  ACTION <id> ON|OFF|AUTO"));
+    msg.control.println(FTXT("  ALARM STATUS|SILENCE"));
 #endif
 #if INCLUDE_TEST_MODE
     msg.control.println();
-    msg.control.println(F("Test Mode:"));
-    msg.control.println(F("  TEST LIST|STATUS|STOP"));
-    msg.control.println(F("  TEST <0-4>"));
+    msg.control.println(FTXT("Test Mode:"));
+    msg.control.println(FTXT("  TEST LIST|STATUS|STOP"));
+    msg.control.println(FTXT("  TEST <0-4>"));
 #endif
     msg.control.println();
-    msg.control.println(F("Display:"));
-    msg.control.println(F("  DISPLAY STATUS"));
-    msg.control.println(F("  DISPLAY ENABLE|DISABLE"));
+    msg.control.println(FTXT("Display:"));
+    msg.control.println(FTXT("  DISPLAY STATUS"));
+    msg.control.println(FTXT("  DISPLAY ENABLE|DISABLE"));
 #if INCLUDE_OLED
-    msg.control.println(F("  DISPLAY TYPE <LCD|OLED|NONE>"));
+    msg.control.println(FTXT("  DISPLAY TYPE <LCD|OLED|NONE>"));
 #else
-    msg.control.println(F("  DISPLAY TYPE <LCD|NONE>"));
+    msg.control.println(FTXT("  DISPLAY TYPE <LCD|NONE>"));
 #endif
-    msg.control.println(F("  DISPLAY ADDRESS <hex>"));
+    msg.control.println(FTXT("  DISPLAY ADDRESS <hex>"));
     msg.control.println();
-    msg.control.println(F("Console and log:"));
-    msg.control.println(F("  CONSOLE STATUS"));
-    msg.control.println(F("  CONSOLE TRANSPORT <transport> [SECONDARY]"));
-    msg.control.println(F("  LOG TRANSPORT <transport> [SECONDARY]"));
+    msg.control.println(FTXT("Console and log:"));
+    msg.control.println(FTXT("  CONSOLE STATUS"));
+    msg.control.println(FTXT("  CONSOLE TRANSPORT <transport> [SECONDARY]"));
+    msg.control.println(FTXT("  LOG TRANSPORT <transport> [SECONDARY]"));
     msg.control.println();
-    msg.control.println(F("System:"));
-    msg.control.println(F("  SYSTEM STATUS"));
-    msg.control.println(F("  SYSTEM DUMP [JSON]"));
-    msg.control.println(F("  SYSTEM UNITS <TEMP|PRESSURE|ELEVATION|SPEED> <unit>"));
-    msg.control.println(F("  SYSTEM SEA_LEVEL <hPa>"));
-    msg.control.println(F("  SYSTEM REBOOT"));
-    msg.control.println(F("  SYSTEM RESET CONFIRM"));
+    msg.control.println(FTXT("System:"));
+    msg.control.println(FTXT("  SYSTEM STATUS"));
+    msg.control.println(FTXT("  SYSTEM DUMP [JSON]"));
+    msg.control.println(FTXT("  SYSTEM UNITS <TEMP|PRESSURE|ELEVATION|SPEED> <unit>"));
+    msg.control.println(FTXT("  SYSTEM SEA_LEVEL <hPa>"));
+    msg.control.println(FTXT("  SYSTEM REBOOT"));
+    msg.control.println(FTXT("  SYSTEM RESET CONFIRM"));
     msg.control.println();
-    msg.control.println(F("Configuration:"));
-    msg.control.println(F("  CONFIG|RUN"));
-    msg.control.println(F("  SAVE [EEPROM|[dest:]file]"));
-    msg.control.println(F("  LOAD [EEPROM|[dest:]file]"));
-    msg.control.println(F("  VERSION"));
+    msg.control.println(FTXT("Configuration:"));
+    msg.control.println(FTXT("  CONFIG|RUN"));
+    msg.control.println(FTXT("  SAVE [EEPROM|[dest:]file]"));
+    msg.control.println(FTXT("  LOAD [EEPROM|[dest:]file]"));
+    msg.control.println(FTXT("  VERSION"));
     msg.control.println();
-    msg.control.println(F("For detailed help: HELP <category>"));
+    msg.control.println(FTXT("For detailed help: HELP <category>"));
     msg.control.println();
 }
 
@@ -917,7 +917,7 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
         }
         uint8_t next = highest + 1;
         if (next > PIN_I2C_MAX) {
-            msg.control.println(F("ERROR: Too many I2C sensors configured (max 13)"));
+            msg.control.println(FTXT("ERROR: Too many I2C sensors configured (max 13)"));
             if (isValid) *isValid = false;
             return 0;
         }
@@ -934,9 +934,9 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
         // a prior mismatch let this branch accept index 13 (pin 0xFD) even
         // though the allocator could never hand that pin out (#368).
         if (i2cIndex < 0 || i2cIndex > (PIN_I2C_MAX - PIN_I2C_BASE)) {
-            msg.control.print(F("ERROR: I2C index "));
+            msg.control.print(FTXT("ERROR: I2C index "));
             msg.control.print(i2cIndex);
-            msg.control.println(F(" out of range (valid: 0-12)"));
+            msg.control.println(FTXT(" out of range (valid: 0-12)"));
             if (isValid) *isValid = false;
             return 0;
         }
@@ -964,7 +964,7 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
         }
         uint8_t next = highest + 1;
         if (next >= 0xE0) {
-            msg.control.println(F("ERROR: Too many CAN sensors configured (max 32)"));
+            msg.control.println(FTXT("ERROR: Too many CAN sensors configured (max 32)"));
             if (isValid) *isValid = false;
             return 0;
         }
@@ -978,9 +978,9 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
 
         // Validate CAN index range (0-31 for 32 total CAN sensors)
         if (canIndex < 0 || canIndex > 31) {
-            msg.control.print(F("ERROR: CAN index "));
+            msg.control.print(FTXT("ERROR: CAN index "));
             msg.control.print(canIndex);
-            msg.control.println(F(" out of range (valid: 0-31)"));
+            msg.control.println(FTXT(" out of range (valid: 0-31)"));
             if (isValid) *isValid = false;
             return 0;
         }
@@ -998,11 +998,11 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
         int analogNum = atoi(pinStr + 1);
         if (analogNum < 0 || analogNum >= (int)analogPinCount()) {
             if (isValid) *isValid = false;
-            msg.control.print(F("ERROR: Pin A"));
+            msg.control.print(FTXT("ERROR: Pin A"));
             msg.control.print(analogNum);
-            msg.control.print(F(" not available (this board supports A0-A"));
+            msg.control.print(FTXT(" not available (this board supports A0-A"));
             msg.control.print(analogPinCount() - 1);
-            msg.control.println(F(")"));
+            msg.control.println(FTXT(")"));
             return 0;
         }
         return analogPinForIndex((uint8_t)analogNum);
@@ -1013,9 +1013,9 @@ uint8_t parsePin(const char* pinStr, bool* isValid) {
     const int num = atoi(pinStr);
     if (num < 0 || num > 0xFF || !boardHasPin((uint8_t)num)) {
         if (isValid) *isValid = false;
-        msg.control.print(F("ERROR: Pin "));
+        msg.control.print(FTXT("ERROR: Pin "));
         msg.control.print(num);
-        msg.control.println(F(" does not exist on this board"));
+        msg.control.println(FTXT(" does not exist on this board"));
         return 0;
     }
     const uint8_t pin = (uint8_t)num;
@@ -1063,13 +1063,13 @@ void printHelpCategory(const char* category) {
     if (!found) {
         // Unknown category - show error and list valid categories
         msg.control.println();
-        msg.control.print(F("ERROR: Unknown help category '"));
+        msg.control.print(FTXT("ERROR: Unknown help category '"));
         msg.control.print(category);
-        msg.control.println(F("'"));
+        msg.control.println(FTXT("'"));
         msg.control.println();
-        msg.control.println(F("Available categories:"));
+        msg.control.println(FTXT("Available categories:"));
         for (uint8_t i = 0; i < NUM_HELP_CATEGORIES; i++) {
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             #ifdef __AVR__
                 char nameBuf[16];
                 strcpy_P(nameBuf, (char*)pgm_read_ptr(&HELP_CATEGORIES[i].name));
@@ -1078,7 +1078,7 @@ void printHelpCategory(const char* category) {
                 msg.control.println(HELP_CATEGORIES[i].name);
             #endif
         }
-        msg.control.println(F("  QUICK"));
+        msg.control.println(FTXT("  QUICK"));
         msg.control.println();
     }
 }

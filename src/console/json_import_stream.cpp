@@ -47,7 +47,7 @@ FLASHMEM bool jsonImportBegin(uint8_t source, size_t target) {
     if (s_import.active) return false;
     s_import.buf = (char*)malloc(JSON_IMPORT_MAX_BYTES);
     if (s_import.buf == nullptr) {
-        msg.control.println(F("ERROR: Not enough heap for JSON import buffer"));
+        msg.control.println(FTXT("ERROR: Not enough heap for JSON import buffer"));
         return false;
     }
     s_import.active = true;
@@ -59,11 +59,11 @@ FLASHMEM bool jsonImportBegin(uint8_t source, size_t target) {
     s_import.overflowed = false;
     s_import.lastByteMs = millis();
     if (s_import.counted) {
-        msg.control.print(F("Ready for "));
+        msg.control.print(FTXT("Ready for "));
         msg.control.print(target);
-        msg.control.println(F(" bytes"));
+        msg.control.println(FTXT(" bytes"));
     } else {
-        msg.control.println(F("Paste JSON, then type 'END JSON' on its own line:"));
+        msg.control.println(FTXT("Paste JSON, then type 'END JSON' on its own line:"));
     }
     return true;
 }
@@ -80,10 +80,10 @@ FLASHMEM bool jsonImportIdleExpired() {
 // Both modes end here: apply, report, free
 FLASHMEM static void finish() {
     if (loadConfigFromJSON(s_import.buf)) {
-        msg.control.println(F("Applied"));
+        msg.control.println(FTXT("Applied"));
         printSaveReminder();
     } else {
-        msg.control.println(F("ERROR: Failed to apply JSON configuration"));
+        msg.control.println(FTXT("ERROR: Failed to apply JSON configuration"));
     }
     jsonImportCancel();
 }
@@ -111,10 +111,10 @@ FLASHMEM void jsonImportFeed(char c) {
     msg.control.print(c);
 
     if (s_import.len >= JSON_IMPORT_MAX_BYTES - 1) {
-        msg.control.println(F("\r\nERROR: JSON exceeds buffer limit"));
-        msg.control.print(F("  Max: "));
+        msg.control.println(FTXT("\r\nERROR: JSON exceeds buffer limit"));
+        msg.control.print(FTXT("  Max: "));
         msg.control.print(JSON_IMPORT_MAX_BYTES);
-        msg.control.println(F(" bytes"));
+        msg.control.println(FTXT(" bytes"));
         s_import.overflowed = true;
         return;
     }

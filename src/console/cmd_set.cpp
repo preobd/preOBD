@@ -110,13 +110,13 @@ struct CalProfile {
 static FLASHMEM void reseedRulesOnChange(uint8_t pin) {
     uint8_t n = rulesReseedRulesForInput(pin, millis());
     if (n > 0) {
-        msg.control.print(F("  Application changed - re-seeded "));
+        msg.control.print(FTXT("  Application changed - re-seeded "));
         msg.control.print(n);
-        msg.control.println(F(" Rule(s) from new defaults (RULE LIST to view)"));
+        msg.control.println(FTXT(" Rule(s) from new defaults (RULE LIST to view)"));
     } else {
-        msg.control.println(F("  WARNING: existing Rule(s) on this input keep their old"));
-        msg.control.println(F("  thresholds (new application has no default band) - review"));
-        msg.control.println(F("  with RULE LIST, then RULE RESET / RULE DEL as needed"));
+        msg.control.println(FTXT("  WARNING: existing Rule(s) on this input keep their old"));
+        msg.control.println(FTXT("  thresholds (new application has no default band) - review"));
+        msg.control.println(FTXT("  with RULE LIST, then RULE RESET / RULE DEL as needed"));
     }
 }
 
@@ -130,9 +130,9 @@ static FLASHMEM void seedRulesForApplication(uint8_t pin, uint8_t appIndex, uint
         // Fresh input: seed a canonical default Rule from the app template (§11.5).
         uint8_t ruleId = rulesSeedRuleForInput(pin, appIndex, millis());
         if (ruleId != RULES_ID_NONE) {
-            msg.control.print(F("  Seeded Rule #"));
+            msg.control.print(FTXT("  Seeded Rule #"));
             msg.control.print(ruleId);
-            msg.control.println(F(" from application defaults (RULE LIST to view)"));
+            msg.control.println(FTXT(" from application defaults (RULE LIST to view)"));
         } else if (rulesRuleFreeSlot() < 0 || rulesRuleAllocId() == RULES_ID_NONE) {
             // Distinguish the genuine table/id-space-full case from the benign
             // "this application has no default alarm band" (the other reason
@@ -140,8 +140,8 @@ static FLASHMEM void seedRulesForApplication(uint8_t pin, uint8_t appIndex, uint
             // effectively unreachable, but the original silent-drop bug (#296)
             // is exactly this path — surface it loudly rather than leave the
             // input unmonitored without a word.
-            msg.control.println(F("  WARNING: Rule table full — input configured WITHOUT an alarm"));
-            msg.control.println(F("  (free a Rule with RULE DEL, then SET <pin> ALARM <min> <max>)"));
+            msg.control.println(FTXT("  WARNING: Rule table full — input configured WITHOUT an alarm"));
+            msg.control.println(FTXT("  (free a Rule with RULE DEL, then SET <pin> ALARM <min> <max>)"));
         }
     } else if (appIndex != oldApp) {
         reseedRulesOnChange(pin);
@@ -153,7 +153,7 @@ static FLASHMEM void seedRulesForApplication(uint8_t pin, uint8_t appIndex, uint
 #if INCLUDE_CAN
 // "0x0C": HEX prints lowercase on Teensy
 static void printPidHex(uint8_t pid) {
-    msg.control.print(F("0x"));
+    msg.control.print(FTXT("0x"));
     for (int8_t shift = 4; shift >= 0; shift -= 4) {
         uint8_t d = (pid >> shift) & 0x0F;
         msg.control.print((char)(d < 10 ? '0' + d : 'A' + d - 10));
@@ -168,13 +168,13 @@ static void printPidHex(uint8_t pid) {
 //   ERROR: CAN:3 can't carry COOLANT_TEMP
 static FLASHMEM void printCanAppRefusal(PidAppVerdict v, const char* pinArg, const Input& in, uint8_t app) {
     if (v == PID_APP_NOT_STANDARD) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(pinArg);
     } else {
-        msg.control.print(F("ERROR: PID "));
+        msg.control.print(FTXT("ERROR: PID "));
         printPidHex(in.customCalibration.can.source_pid);
     }
-    msg.control.print(F(" can't carry "));
+    msg.control.print(FTXT(" can't carry "));
     msg.control.println((const __FlashStringHelper*)getApplicationNameByIndex(app));
 }
 
@@ -205,8 +205,8 @@ static FLASHMEM int set_can_import_application(uint8_t pin, const Input& in, uin
 // SET <pin> APPLICATION <application>
 static int set_application(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: APPLICATION requires an application name"));
-        msg.control.println(F("  Hint: Use 'LIST APPLICATIONS' to see valid options"));
+        msg.control.println(FTXT("ERROR: APPLICATION requires an application name"));
+        msg.control.println(FTXT("  Hint: Use 'LIST APPLICATIONS' to see valid options"));
         return 1;
     }
     uint8_t appIndex = getApplicationIndexByName(argv[3]);
@@ -219,10 +219,10 @@ static int set_application(uint8_t pin, int argc, const char* const* argv) {
     }
 #endif
     if (appIndex == 0) {
-        msg.control.print(F("ERROR: Unknown application '"));
+        msg.control.print(FTXT("ERROR: Unknown application '"));
         msg.control.print(argv[3]);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Hint: Use 'LIST APPLICATIONS' to see valid options"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Hint: Use 'LIST APPLICATIONS' to see valid options"));
         return 1;
     }
 #if INCLUDE_RULES_ENGINE
@@ -251,10 +251,10 @@ static int set_sensor(uint8_t pin, int argc, const char* const* argv) {
         return 1;
     }
     if (argc < 4) {
-        msg.control.println(F("ERROR: SENSOR requires arguments"));
-        msg.control.println(F("  Usage: SET <pin> SENSOR <category> <preset>"));
-        msg.control.println(F("     or: SET <pin> SENSOR <sensor_name>"));
-        msg.control.println(F("  Hint: Use 'LIST SENSORS' to see categories"));
+        msg.control.println(FTXT("ERROR: SENSOR requires arguments"));
+        msg.control.println(FTXT("  Usage: SET <pin> SENSOR <category> <preset>"));
+        msg.control.println(FTXT("     or: SET <pin> SENSOR <sensor_name>"));
+        msg.control.println(FTXT("  Hint: Use 'LIST SENSORS' to see categories"));
         return 1;
     }
 
@@ -266,14 +266,14 @@ static int set_sensor(uint8_t pin, int argc, const char* const* argv) {
         if (cat < CAT_COUNT) {
             sensorIndex = getSensorIndexByCategoryAndName(cat, argv[4]);
             if (sensorIndex == 0) {
-                msg.control.print(F("ERROR: Unknown sensor '"));
+                msg.control.print(FTXT("ERROR: Unknown sensor '"));
                 msg.control.print(argv[4]);
-                msg.control.print(F("' in category '"));
+                msg.control.print(FTXT("' in category '"));
                 msg.control.print(argv[3]);
-                msg.control.println(F("'"));
-                msg.control.print(F("  Hint: Use 'LIST SENSORS "));
+                msg.control.println(FTXT("'"));
+                msg.control.print(FTXT("  Hint: Use 'LIST SENSORS "));
                 msg.control.print(argv[3]);
-                msg.control.println(F("' to see valid options"));
+                msg.control.println(FTXT("' to see valid options"));
                 return 1;
             }
         }
@@ -288,19 +288,19 @@ static int set_sensor(uint8_t pin, int argc, const char* const* argv) {
         // Check if argv[3] is a category name (user forgot preset)
         SensorCategory cat = getCategoryByName(argv[3]);
         if (cat < CAT_COUNT) {
-            msg.control.print(F("ERROR: Missing preset. Usage: SET "));
+            msg.control.print(FTXT("ERROR: Missing preset. Usage: SET "));
             msg.control.print(argv[1]);
-            msg.control.print(F(" SENSOR "));
+            msg.control.print(FTXT(" SENSOR "));
             msg.control.print(argv[3]);
-            msg.control.println(F(" <preset>"));
-            msg.control.print(F("  Hint: Use 'LIST SENSORS "));
+            msg.control.println(FTXT(" <preset>"));
+            msg.control.print(FTXT("  Hint: Use 'LIST SENSORS "));
             msg.control.print(argv[3]);
-            msg.control.println(F("' to see available presets"));
+            msg.control.println(FTXT("' to see available presets"));
         } else {
-            msg.control.print(F("ERROR: Unknown sensor or category '"));
+            msg.control.print(FTXT("ERROR: Unknown sensor or category '"));
             msg.control.print(argv[3]);
-            msg.control.println(F("'"));
-            msg.control.println(F("  Hint: Use 'LIST SENSORS' to see categories"));
+            msg.control.println(FTXT("'"));
+            msg.control.println(FTXT("  Hint: Use 'LIST SENSORS' to see categories"));
         }
         return 1;
     }
@@ -326,7 +326,7 @@ static int set_sensor(uint8_t pin, int argc, const char* const* argv) {
 // produces the standard error (resolves #205 — silent failure on unknown pin).
 static int set_name(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: NAME requires a name string"));
+        msg.control.println(FTXT("ERROR: NAME requires a name string"));
         return 1;
     }
     if (!requireInput(pin)) return 1;
@@ -339,7 +339,7 @@ static int set_name(uint8_t pin, int argc, const char* const* argv) {
 // 8-char display abbreviation. Routes through requireInput (#205).
 static int set_abbr(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: ABBR requires an abbreviation string"));
+        msg.control.println(FTXT("ERROR: ABBR requires an abbreviation string"));
         return 1;
     }
     if (!requireInput(pin)) return 1;
@@ -351,7 +351,7 @@ static int set_abbr(uint8_t pin, int argc, const char* const* argv) {
 // SET <pin> INPUT ENABLE|DISABLE
 static int set_input(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: INPUT requires ENABLE or DISABLE"));
+        msg.control.println(FTXT("ERROR: INPUT requires ENABLE or DISABLE"));
         return 1;
     }
     bool enable;
@@ -360,7 +360,7 @@ static int set_input(uint8_t pin, int argc, const char* const* argv) {
     } else if (streq_P(argv[3], PSTR("DISABLE"))) {
         enable = false;
     } else {
-        msg.control.println(F("ERROR: INPUT requires ENABLE or DISABLE"));
+        msg.control.println(FTXT("ERROR: INPUT requires ENABLE or DISABLE"));
         return 1;
     }
     if (!requireInput(pin)) return 1;
@@ -372,7 +372,7 @@ static int set_input(uint8_t pin, int argc, const char* const* argv) {
 // SET <pin> DISPLAY ENABLE|DISABLE
 static int set_display(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: DISPLAY requires ENABLE or DISABLE"));
+        msg.control.println(FTXT("ERROR: DISPLAY requires ENABLE or DISABLE"));
         return 1;
     }
     if (streq_P(argv[3], PSTR("ENABLE"))) {
@@ -389,14 +389,14 @@ static int set_display(uint8_t pin, int argc, const char* const* argv) {
         }
         return 1;
     }
-    msg.control.println(F("ERROR: DISPLAY requires ENABLE or DISABLE"));
+    msg.control.println(FTXT("ERROR: DISPLAY requires ENABLE or DISABLE"));
     return 1;
 }
 
 // SET <pin> UNITS <units>
 static int set_units(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: UNITS requires a unit name"));
+        msg.control.println(FTXT("ERROR: UNITS requires a unit name"));
         return 1;
     }
     Input* input = requireInput(pin);
@@ -404,20 +404,20 @@ static int set_units(uint8_t pin, int argc, const char* const* argv) {
     // Strict lookup: getUnitsIndexByName() maps a typo to CELSIUS (#458).
     uint8_t unitsIndex = findUnitsIndexByName(argv[3]);
     if (unitsIndex == UNITS_NOT_FOUND) {
-        msg.control.print(F("ERROR: Unknown units '"));
+        msg.control.print(FTXT("ERROR: Unknown units '"));
         msg.control.print(argv[3]);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Hint: LIST UNITS JSON shows every unit and what it measures"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Hint: LIST UNITS JSON shows every unit and what it measures"));
         return 1;
     }
     MeasurementType want = inputMeasurementTypeOf(*input);
     if (!setInputUnits(pin, unitsIndex)) {
         MeasurementType got = (MeasurementType)pgm_read_byte(&UNITS_REGISTRY[unitsIndex].measurementType);
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(argv[3]);
-        msg.control.print(F(" is a "));
+        msg.control.print(FTXT(" is a "));
         msg.control.print(measurementTypeName(got));
-        msg.control.print(F(" unit; this input measures "));
+        msg.control.print(FTXT(" unit; this input measures "));
         msg.control.println(measurementTypeName(want));
         return 1;
     }
@@ -432,7 +432,7 @@ static int set_units(uint8_t pin, int argc, const char* const* argv) {
 // wording as cmd_rule.cpp's copy so both surfaces read identically.
 static FLASHMEM bool parseWarnToken(const char* tok, RuleWarnMode& mode, float& val) {
     if (rulesParseWarnToken(tok, mode, val)) return true;
-    msg.control.print(F("ERROR: WARN value not a number (or NONE/AUTO): "));
+    msg.control.print(FTXT("ERROR: WARN value not a number (or NONE/AUTO): "));
     msg.control.println(tok);
     return false;
 }
@@ -442,19 +442,19 @@ static FLASHMEM bool parseWarnToken(const char* tok, RuleWarnMode& mode, float& 
 static FLASHMEM void printWarnSideError(uint8_t condition, bool hiSide, float limitLo, float limitHi,
                                           float warnLo, float warnHi) {
     if (condition == RULE_ABOVE) {
-        msg.control.println(F("ERROR: WARN must be below the ABOVE limit"));
+        msg.control.println(FTXT("ERROR: WARN must be below the ABOVE limit"));
     } else if (condition == RULE_BELOW) {
-        msg.control.println(F("ERROR: WARN must be above the BELOW limit"));
+        msg.control.println(FTXT("ERROR: WARN must be above the BELOW limit"));
     } else if (condition == RULE_OUTSIDE_BAND) {
         const float warnVal = hiSide ? warnHi : warnLo;
         const bool inBand = (limitLo < warnVal) && (warnVal < limitHi);
         if (!inBand) {
-            msg.control.println(F("ERROR: WARN must be inside the OUTSIDE band"));
+            msg.control.println(FTXT("ERROR: WARN must be inside the OUTSIDE band"));
         } else {
-            msg.control.println(F("ERROR: WARN lo must be < hi"));
+            msg.control.println(FTXT("ERROR: WARN lo must be < hi"));
         }
     } else {
-        msg.control.println(F("ERROR: WARN not supported for this rule's condition"));
+        msg.control.println(FTXT("ERROR: WARN not supported for this rule's condition"));
     }
 }
 #endif
@@ -470,15 +470,15 @@ static FLASHMEM void printWarnSideError(uint8_t condition, bool hiSide, float li
 static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
 #if !INCLUDE_RULES_ENGINE
     (void)pin; (void)argc; (void)argv;
-    msg.control.println(F("ERROR: alarms require the rules engine (not built into this firmware)"));
+    msg.control.println(FTXT("ERROR: alarms require the rules engine (not built into this firmware)"));
     return 1;
 #else
     if (argc < 4) {
-        msg.control.println(F("ERROR: usage: SET <pin> ALARM <min> <max> | MIN <v> | MAX <v> | WARN <lo> [<hi>] | DISABLE"));
+        msg.control.println(FTXT("ERROR: usage: SET <pin> ALARM <min> <max> | MIN <v> | MAX <v> | WARN <lo> [<hi>] | DISABLE"));
         return 1;
     }
     if (getInputByPin(pin) == nullptr) {
-        msg.control.println(F("ERROR: no input configured on that pin (SET its APPLICATION first)"));
+        msg.control.println(FTXT("ERROR: no input configured on that pin (SET its APPLICATION first)"));
         return 1;
     }
 
@@ -489,7 +489,7 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     if (streq_P(argv[3], PSTR("WARN"))) {
         int alarmSlot = rulesAlarmRuleSlotForInput(pin);
         if (alarmSlot < 0) {
-            msg.control.println(F("ERROR: no alarm Rule on this input (set one with SET <pin> ALARM <min> <max> | MIN <v> | MAX <v>)"));
+            msg.control.println(FTXT("ERROR: no alarm Rule on this input (set one with SET <pin> ALARM <min> <max> | MIN <v> | MAX <v>)"));
             return 1;
         }
         const Rule existing = rules[alarmSlot];  // copy: for the error report after a rejected write
@@ -503,7 +503,7 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
         if (!parseWarnToken(argv[4], loMode, lo)) return 1;
         if (needsHi) {
             if (argc < 6) {
-                msg.control.println(F("ERROR: WARN needs <lo> <hi>"));
+                msg.control.println(FTXT("ERROR: WARN needs <lo> <hi>"));
                 return 1;
             }
             if (!parseWarnToken(argv[5], hiMode, hi)) return 1;
@@ -512,20 +512,20 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
         // to swallow silently.
         const int expectedArgc = needsHi ? 6 : 5;
         if (argc > expectedArgc) {
-            msg.control.print(F("ERROR: unexpected token: "));
+            msg.control.print(FTXT("ERROR: unexpected token: "));
             msg.control.println(argv[expectedArgc]);
             return 1;
         }
         uint8_t badSide = 0xFF;
         if (!rulesSetAlarmWarnForInput(pin, loMode, lo, hiMode, hi, &badSide)) {
             if (badSide == 0xFF) {
-                msg.control.println(F("ERROR: no alarm Rule on this input (set one with SET <pin> ALARM <min> <max> | MIN <v> | MAX <v>)"));
+                msg.control.println(FTXT("ERROR: no alarm Rule on this input (set one with SET <pin> ALARM <min> <max> | MIN <v> | MAX <v>)"));
             } else {
                 printWarnSideError(existing.condition, badSide == 1, existing.limitLo, existing.limitHi, lo, hi);
             }
             return 1;
         }
-        msg.control.println(F("Alarm warn updated. SAVE to persist."));
+        msg.control.println(FTXT("Alarm warn updated. SAVE to persist."));
         return 0;
     }
 
@@ -533,16 +533,16 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     if (streq_P(argv[3], PSTR("DISABLE")) || streq_P(argv[3], PSTR("OFF"))) {
         uint8_t released = 0;
         if (rulesRemoveAlarmRuleForInput(pin, &released)) {
-            msg.control.println(F("Alarm removed (Rule deleted). SAVE to persist."));
+            msg.control.println(FTXT("Alarm removed (Rule deleted). SAVE to persist."));
             // Clearing an alarm doesn't look like an action command, so say it
             // out loud when it just dropped a relay someone was holding (#329).
             if (released) {
-                msg.control.print(F("  NOTE: released "));
+                msg.control.print(FTXT("  NOTE: released "));
                 msg.control.print(released);
-                msg.control.println(F(" driven action(s) that followed it; they are now OFF"));
+                msg.control.println(FTXT(" driven action(s) that followed it; they are now OFF"));
             }
         } else {
-            msg.control.println(F("No alarm Rule on that input - nothing to remove."));
+            msg.control.println(FTXT("No alarm Rule on that input - nothing to remove."));
         }
         return 0;
     }
@@ -555,7 +555,7 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     if (isMin || isMax) {
         // SET <pin> ALARM MIN|MAX <v> — one-sided floor/ceiling.
         if (argc < 5) {
-            msg.control.println(F("ERROR: ALARM MIN|MAX needs a value"));
+            msg.control.println(FTXT("ERROR: ALARM MIN|MAX needs a value"));
             return 1;
         }
         condition = isMin ? RULE_BELOW : RULE_ABOVE;  // floor→BELOW, ceiling→ABOVE
@@ -563,14 +563,14 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     } else {
         // SET <pin> ALARM <min> <max> — two-sided band.
         if (argc < 5) {
-            msg.control.println(F("ERROR: ALARM needs <min> <max> (or MIN <v> | MAX <v> | DISABLE)"));
+            msg.control.println(FTXT("ERROR: ALARM needs <min> <max> (or MIN <v> | MAX <v> | DISABLE)"));
             return 1;
         }
         condition = RULE_OUTSIDE_BAND;
         lo = atof(argv[3]);
         hi = atof(argv[4]);
         if (!(lo < hi)) {
-            msg.control.println(F("ERROR: ALARM band requires min < max (use MIN/MAX for one-sided)"));
+            msg.control.println(FTXT("ERROR: ALARM band requires min < max (use MIN/MAX for one-sided)"));
             return 1;
         }
     }
@@ -579,12 +579,12 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     uint8_t warnReset = 0;
     uint8_t id = rulesSetAlarmRuleForInput(pin, condition, lo, hi, millis(), &warnReset);
     if (id == RULES_ID_NONE) {
-        msg.control.print(F("ERROR: rule table full ("));
+        msg.control.print(FTXT("ERROR: rule table full ("));
         msg.control.print(MAX_RULES);
-        msg.control.println(F(") - free a Rule (RULE LIST / RULE DEL) and retry"));
+        msg.control.println(FTXT(") - free a Rule (RULE LIST / RULE DEL) and retry"));
         return 1;
     }
-    msg.control.print(F("Alarm Rule #"));
+    msg.control.print(FTXT("Alarm Rule #"));
     msg.control.print(id);
     msg.control.println(created ? F(" created. SAVE to persist.")
                                 : F(" updated. SAVE to persist."));
@@ -595,16 +595,16 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
     // explicit warn edge just vanishes with no explanation. Sides are named as
     // the operator set them (min/max), not by storage slot.
     if (warnReset & RULE_WARN_RESET_MIN) {
-        msg.control.println(F("  NOTE: warn min reset to AUTO (limit moved past it)"));
+        msg.control.println(FTXT("  NOTE: warn min reset to AUTO (limit moved past it)"));
     }
     if (warnReset & RULE_WARN_RESET_MAX) {
-        msg.control.println(F("  NOTE: warn max reset to AUTO (limit moved past it)"));
+        msg.control.println(FTXT("  NOTE: warn max reset to AUTO (limit moved past it)"));
     }
     if (warnReset & RULE_WARN_DROPPED_MIN) {
-        msg.control.println(F("  NOTE: warn min cleared (a MAX-only alarm has no lower side)"));
+        msg.control.println(FTXT("  NOTE: warn min cleared (a MAX-only alarm has no lower side)"));
     }
     if (warnReset & RULE_WARN_DROPPED_MAX) {
-        msg.control.println(F("  NOTE: warn max cleared (a MIN-only alarm has no upper side)"));
+        msg.control.println(FTXT("  NOTE: warn max cleared (a MIN-only alarm has no upper side)"));
     }
     return 0;
 #endif
@@ -614,12 +614,12 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
 // Voltage divider ratio at the ADC pin (V_at_pin / V_at_sensor).
 static int set_divider(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: DIVIDER requires a ratio (e.g. 0.6 for 2.2k/3.3k)"));
+        msg.control.println(FTXT("ERROR: DIVIDER requires a ratio (e.g. 0.6 for 2.2k/3.3k)"));
         return 1;
     }
     float ratio = atof(argv[3]);
     if (ratio <= 0.0f || ratio > 1.0f) {
-        msg.control.println(F("ERROR: Divider ratio must be > 0.0 and <= 1.0"));
+        msg.control.println(FTXT("ERROR: Divider ratio must be > 0.0 and <= 1.0"));
         return 1;
     }
     Input* input = requireInput(pin);
@@ -627,18 +627,18 @@ static int set_divider(uint8_t pin, int argc, const char* const* argv) {
     // A ratio the read path never applies would be accepted and silently do
     // nothing. 1.0 ("no divider") is always allowed so any input can be cleared.
     if (ratio != 1.0f && !inputHonorsDivider(input)) {
-        msg.control.println(F("ERROR: DIVIDER only applies to linear voltage-output sensors"));
-        msg.control.println(F("  This input's sensor ignores it (resistive, thermistor or VOLTAGE_DIVIDER)"));
+        msg.control.println(FTXT("ERROR: DIVIDER only applies to linear voltage-output sensors"));
+        msg.control.println(FTXT("  This input's sensor ignores it (resistive, thermistor or VOLTAGE_DIVIDER)"));
         return 1;
     }
     // A custom linear calibration's voltages are sensor-side and judged
     // against SYSTEM_VOLTAGE / ratio (#467): a larger ratio must not leave the
     // curve above what the pin can see.
     if (!calLinearFitsRatio(input, ratio)) {
-        msg.control.print(F("ERROR: This input's calibration reaches "));
+        msg.control.print(FTXT("ERROR: This input's calibration reaches "));
         msg.control.print(input->customCalibration.pressureLinear.voltage_max);
-        msg.control.println(F("V, which this ratio can't read"));
-        msg.control.println(F("  Change the calibration first (SET <pin> CAL ...)"));
+        msg.control.println(FTXT("V, which this ratio can't read"));
+        msg.control.println(FTXT("  Change the calibration first (SET <pin> CAL ...)"));
         return 1;
     }
     input->divider_ratio = ratio;
@@ -650,8 +650,8 @@ static int set_divider(uint8_t pin, int argc, const char* const* argv) {
 // sent to, one route bit per output id (OUTPUT LIST). Replaces SET <pin> OUTPUT.
 static int set_route(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 5) {
-        msg.control.println(F("ERROR: ROUTE requires an output and ENABLE or DISABLE"));
-        msg.control.println(F("  Usage: SET <pin> ROUTE <id|ALL> <ENABLE|DISABLE>   (ids: OUTPUT LIST)"));
+        msg.control.println(FTXT("ERROR: ROUTE requires an output and ENABLE or DISABLE"));
+        msg.control.println(FTXT("  Usage: SET <pin> ROUTE <id|ALL> <ENABLE|DISABLE>   (ids: OUTPUT LIST)"));
         return 1;
     }
     bool enable;
@@ -660,7 +660,7 @@ static int set_route(uint8_t pin, int argc, const char* const* argv) {
     } else if (streq_P(argv[4], PSTR("DISABLE"))) {
         enable = false;
     } else {
-        msg.control.println(F("ERROR: Expected ENABLE or DISABLE"));
+        msg.control.println(FTXT("ERROR: Expected ENABLE or DISABLE"));
         return 1;
     }
     Input* input = requireInput(pin);
@@ -676,20 +676,20 @@ static int set_route(uint8_t pin, int argc, const char* const* argv) {
     const bool digit = isdigit((unsigned char)tok[0]) && tok[1] == '\0';
     const uint8_t id = digit ? (uint8_t)(tok[0] - '0') : OUT_ID_NONE;
     if (id == OUT_ID_NONE || !outputExists(id)) {
-        msg.control.print(F("ERROR: No output '"));
+        msg.control.print(FTXT("ERROR: No output '"));
         msg.control.print(tok);
-        msg.control.println(F("'"));
-        msg.control.println(F("  OUTPUT LIST shows the outputs and their ids"));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  OUTPUT LIST shows the outputs and their ids"));
         return 1;
     }
     setInputRoute(pin, id, enable);
-    msg.control.print(F("Input "));
+    msg.control.print(FTXT("Input "));
     msg.control.print(argv[1]);
     msg.control.print(enable ? F(" routed to output ") : F(" no longer routed to output "));
     msg.control.print(id);
-    msg.control.print(F(" ("));
+    msg.control.print(FTXT(" ("));
     printOutputLabel(id);
-    msg.control.println(F(")"));
+    msg.control.println(FTXT(")"));
     printSaveReminder();
     return 0;
 }
@@ -700,12 +700,12 @@ static int set_cal_preset(uint8_t pin, int argc, const char* const* argv,
                           int argStart) {
     (void)argc; (void)argStart;
     if (!clearInputCalibration(pin)) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
-    msg.control.print(F("Cleared custom calibration for pin "));
+    msg.control.print(FTXT("Cleared custom calibration for pin "));
     msg.control.println(argv[1]);
-    msg.control.println(F("Using preset calibration from sensor library"));
+    msg.control.println(FTXT("Using preset calibration from sensor library"));
     printSaveReminder();
     return 0;
 }
@@ -715,11 +715,11 @@ static int set_cal_rpm(uint8_t pin, int argc, const char* const* argv,
                        int argStart) {
     // 5 params -> argc == argStart+5; 6 params (with custom mult) -> argStart+6.
     if (argc != argStart + 5 && argc != argStart + 6) {
-        msg.control.println(F("ERROR: RPM requires 5 or 6 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL RPM <poles> <ratio> <timeout> <min> <max>"));
-        msg.control.println(F("     or: SET <pin> CAL RPM <poles> <ratio> <mult> <timeout> <min> <max>"));
-        msg.control.println(F("  Example: SET 5 CAL RPM 12 3.0 2000 100 8000"));
-        msg.control.println(F("       or: SET 5 CAL RPM 12 3.0 1.02 2000 100 8000"));
+        msg.control.println(FTXT("ERROR: RPM requires 5 or 6 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL RPM <poles> <ratio> <timeout> <min> <max>"));
+        msg.control.println(FTXT("     or: SET <pin> CAL RPM <poles> <ratio> <mult> <timeout> <min> <max>"));
+        msg.control.println(FTXT("  Example: SET 5 CAL RPM 12 3.0 2000 100 8000"));
+        msg.control.println(FTXT("       or: SET 5 CAL RPM 12 3.0 1.02 2000 100 8000"));
         return 1;
     }
 
@@ -756,43 +756,43 @@ static int set_cal_rpm(uint8_t pin, int argc, const char* const* argv,
         case CAL_APPLY_OK:
             break;
         case CAL_APPLY_ERR_POLES:
-            msg.control.println(F("ERROR: Poles must be between 2 and 32"));
+            msg.control.println(FTXT("ERROR: Poles must be between 2 and 32"));
             return 1;
         case CAL_APPLY_ERR_PULLEY_RATIO:
-            msg.control.println(F("ERROR: Pulley ratio must be between 0.5 and 10.0"));
+            msg.control.println(FTXT("ERROR: Pulley ratio must be between 0.5 and 10.0"));
             return 1;
         case CAL_APPLY_ERR_CAL_MULT:
-            msg.control.println(F("ERROR: Calibration multiplier must be between 0.5 and 2.0"));
+            msg.control.println(FTXT("ERROR: Calibration multiplier must be between 0.5 and 2.0"));
             return 1;
         case CAL_APPLY_ERR_TIMEOUT:
-            msg.control.println(F("ERROR: Timeout must be between 100 and 10000 ms"));
+            msg.control.println(FTXT("ERROR: Timeout must be between 100 and 10000 ms"));
             return 1;
         default:
-            msg.control.println(F("ERROR: min_rpm must be less than max_rpm"));
+            msg.control.println(FTXT("ERROR: min_rpm must be less than max_rpm"));
             return 1;
     }
 
-    msg.control.print(F("RPM calibration set for pin "));
+    msg.control.print(FTXT("RPM calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Poles: "));
+    msg.control.print(FTXT("  Poles: "));
     msg.control.println(poles);
-    msg.control.print(F("  Pulley Ratio: "));
+    msg.control.print(FTXT("  Pulley Ratio: "));
     msg.control.print(pulley_ratio, 2);
-    msg.control.println(F(":1"));
-    msg.control.print(F("  Calibration Mult: "));
+    msg.control.println(FTXT(":1"));
+    msg.control.print(FTXT("  Calibration Mult: "));
     msg.control.println(calibration_mult, 4);
-    msg.control.print(F("  Timeout: "));
+    msg.control.print(FTXT("  Timeout: "));
     msg.control.print(timeout_ms);
-    msg.control.println(F(" ms"));
-    msg.control.print(F("  Valid Range: "));
+    msg.control.println(FTXT(" ms"));
+    msg.control.print(FTXT("  Valid Range: "));
     msg.control.print(min_rpm);
-    msg.control.print(F("-"));
+    msg.control.print(FTXT("-"));
     msg.control.print(max_rpm);
-    msg.control.println(F(" RPM"));
+    msg.control.println(FTXT(" RPM"));
     float effective_ppr = (poles / 2.0) * pulley_ratio * calibration_mult;
-    msg.control.print(F("  Effective: "));
+    msg.control.print(FTXT("  Effective: "));
     msg.control.print(effective_ppr, 2);
-    msg.control.println(F(" pulses/engine-rev"));
+    msg.control.println(FTXT(" pulses/engine-rev"));
     printSaveReminder();
     return 0;
 }
@@ -802,11 +802,11 @@ static int set_cal_speed(uint8_t pin, int argc, const char* const* argv,
                          int argStart) {
     // 5 params -> argc == argStart+5; 6 params (with custom mult) -> argStart+6.
     if (argc != argStart + 5 && argc != argStart + 6) {
-        msg.control.println(F("ERROR: SPEED requires 5 or 6 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <timeout> <max_speed>"));
-        msg.control.println(F("     or: SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <mult> <timeout> <max_speed>"));
-        msg.control.println(F("  Example: SET 2 CAL SPEED 100 2008 3.73 2000 300"));
-        msg.control.println(F("       or: SET 2 CAL SPEED 100 2008 3.73 1.05 2000 300"));
+        msg.control.println(FTXT("ERROR: SPEED requires 5 or 6 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <timeout> <max_speed>"));
+        msg.control.println(FTXT("     or: SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <mult> <timeout> <max_speed>"));
+        msg.control.println(FTXT("  Example: SET 2 CAL SPEED 100 2008 3.73 2000 300"));
+        msg.control.println(FTXT("       or: SET 2 CAL SPEED 100 2008 3.73 1.05 2000 300"));
         return 1;
     }
 
@@ -843,43 +843,43 @@ static int set_cal_speed(uint8_t pin, int argc, const char* const* argv,
         case CAL_APPLY_OK:
             break;
         case CAL_APPLY_ERR_SPEED_PPR:
-            msg.control.println(F("ERROR: Pulses per rev must be between 1 and 250"));
+            msg.control.println(FTXT("ERROR: Pulses per rev must be between 1 and 250"));
             return 1;
         case CAL_APPLY_ERR_SPEED_TIRE:
-            msg.control.println(F("ERROR: Tire circumference must be between 500 and 5000 mm"));
+            msg.control.println(FTXT("ERROR: Tire circumference must be between 500 and 5000 mm"));
             return 1;
         case CAL_APPLY_ERR_SPEED_RATIO:
-            msg.control.println(F("ERROR: Drive ratio must be between 0.5 and 10.0"));
+            msg.control.println(FTXT("ERROR: Drive ratio must be between 0.5 and 10.0"));
             return 1;
         case CAL_APPLY_ERR_SPEED_MULT:
-            msg.control.println(F("ERROR: Calibration multiplier must be between 0.5 and 2.0"));
+            msg.control.println(FTXT("ERROR: Calibration multiplier must be between 0.5 and 2.0"));
             return 1;
         case CAL_APPLY_ERR_SPEED_TIMEOUT:
-            msg.control.println(F("ERROR: Timeout must be between 100 and 10000 ms"));
+            msg.control.println(FTXT("ERROR: Timeout must be between 100 and 10000 ms"));
             return 1;
         default:
-            msg.control.println(F("ERROR: Max speed must be between 50 and 500 km/h"));
+            msg.control.println(FTXT("ERROR: Max speed must be between 50 and 500 km/h"));
             return 1;
     }
 
-    msg.control.print(F("Speed calibration set for pin "));
+    msg.control.print(FTXT("Speed calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Pulses/Rev: "));
+    msg.control.print(FTXT("  Pulses/Rev: "));
     msg.control.println(pulses_per_rev);
-    msg.control.print(F("  Tire Circumference: "));
+    msg.control.print(FTXT("  Tire Circumference: "));
     msg.control.print(tire_circumference_mm);
-    msg.control.println(F(" mm"));
-    msg.control.print(F("  Drive Ratio: "));
+    msg.control.println(FTXT(" mm"));
+    msg.control.print(FTXT("  Drive Ratio: "));
     msg.control.print(final_drive_ratio, 2);
-    msg.control.println(F(":1"));
-    msg.control.print(F("  Calibration Mult: "));
+    msg.control.println(FTXT(":1"));
+    msg.control.print(FTXT("  Calibration Mult: "));
     msg.control.println(calibration_mult, 4);
-    msg.control.print(F("  Timeout: "));
+    msg.control.print(FTXT("  Timeout: "));
     msg.control.print(timeout_ms);
-    msg.control.println(F(" ms"));
-    msg.control.print(F("  Max Speed: "));
+    msg.control.println(FTXT(" ms"));
+    msg.control.print(FTXT("  Max Speed: "));
     msg.control.print(max_speed_kph);
-    msg.control.println(F(" km/h"));
+    msg.control.println(FTXT(" km/h"));
     printSaveReminder();
     return 0;
 }
@@ -887,21 +887,21 @@ static int set_cal_speed(uint8_t pin, int argc, const char* const* argv,
 // SET <pin> OBD_PID <0xNN|N>
 static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: OBD_PID requires 1 parameter"));
-        msg.control.println(F("  Usage: SET <pin> OBD_PID <0xNN|N>"));
-        msg.control.println(F("  0x00 removes this input from the OBD-II output table"));
+        msg.control.println(FTXT("ERROR: OBD_PID requires 1 parameter"));
+        msg.control.println(FTXT("  Usage: SET <pin> OBD_PID <0xNN|N>"));
+        msg.control.println(FTXT("  0x00 removes this input from the OBD-II output table"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
     bool isHex = (argv[3][0] == '0' && (argv[3][1] == 'x' || argv[3][1] == 'X'));
     if (isHex && !looksLikePidLiteral(argv[3])) {
-        msg.control.println(F("ERROR: OBD_PID requires a numeric or 0xNN hex PID"));
+        msg.control.println(FTXT("ERROR: OBD_PID requires a numeric or 0xNN hex PID"));
         return 1;
     }
 
@@ -912,7 +912,7 @@ static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
         pidVal = (uint16_t)atoi(argv[3]);
     }
     if (pidVal > 0xFF) {
-        msg.control.println(F("ERROR: PID must be between 0x00 and 0xFF"));
+        msg.control.println(FTXT("ERROR: PID must be between 0x00 and 0xFF"));
         return 1;
     }
     uint8_t pid = (uint8_t)pidVal;
@@ -922,12 +922,12 @@ static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
     ObdOutputPid spec;
     if (pid != 0 && obdOutputSpec(pid, spec) &&
         !obdSpecAccepts(spec, (MeasurementType)input->measurementType)) {
-        msg.control.print(F("ERROR: PID 0x"));
+        msg.control.print(FTXT("ERROR: PID 0x"));
         if (pid < 0x10) msg.control.print('0');
         msg.control.print(pid, HEX);
-        msg.control.print(F(" carries "));
+        msg.control.print(FTXT(" carries "));
         msg.control.print(measurementTypeName(spec.measurementType));
-        msg.control.print(F("; this input measures "));
+        msg.control.print(FTXT("; this input measures "));
         msg.control.println(measurementTypeName((MeasurementType)input->measurementType));
         return 1;
     }
@@ -939,12 +939,12 @@ static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
     setInputOBD(pin, pid, length);
     obdQuery_buildLookupTable();
 
-    msg.control.print(F("OBD PID set for pin "));
+    msg.control.print(FTXT("OBD PID set for pin "));
     msg.control.print(argv[1]);
-    msg.control.print(F(": 0x"));
+    msg.control.print(FTXT(": 0x"));
     if (pid < 0x10) msg.control.print('0');
     msg.control.print(pid, HEX);
-    msg.control.print(F(", length "));
+    msg.control.print(FTXT(", length "));
     msg.control.println(length);
     printSaveReminder();
     return 0;
@@ -953,14 +953,14 @@ static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
 // SET <pin> OBD_LENGTH <1-5>
 static int set_obd_length(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: OBD_LENGTH requires 1 parameter"));
-        msg.control.println(F("  Usage: SET <pin> OBD_LENGTH <1-5>"));
+        msg.control.println(FTXT("ERROR: OBD_LENGTH requires 1 parameter"));
+        msg.control.println(FTXT("  Usage: SET <pin> OBD_LENGTH <1-5>"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -974,7 +974,7 @@ static int set_obd_length(uint8_t pin, int argc, const char* const* argv) {
     } else {
         length = atoi(argv[3]);
         if (length < 1 || length > 5) {
-            msg.control.println(F("ERROR: OBD_LENGTH must be between 1 and 5"));
+            msg.control.println(FTXT("ERROR: OBD_LENGTH must be between 1 and 5"));
             return 1;
         }
     }
@@ -982,9 +982,9 @@ static int set_obd_length(uint8_t pin, int argc, const char* const* argv) {
     setInputOBD(pin, input->obd2pid, (uint8_t)length);
     obdQuery_buildLookupTable();
 
-    msg.control.print(F("OBD response length set for pin "));
+    msg.control.print(FTXT("OBD response length set for pin "));
     msg.control.print(argv[1]);
-    msg.control.print(F(": "));
+    msg.control.print(FTXT(": "));
     msg.control.println(length);
     printSaveReminder();
     return 0;
@@ -994,26 +994,26 @@ static int set_obd_length(uint8_t pin, int argc, const char* const* argv) {
 // SET <pin> CAN_TIMEOUT <ms>
 static int set_can_timeout(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: CAN_TIMEOUT requires 1 parameter"));
-        msg.control.println(F("  Usage: SET <pin> CAN_TIMEOUT <ms>"));
-        msg.control.println(F("  Example: SET CAN:0 CAN_TIMEOUT 500"));
-        msg.control.println(F("  Range: 100-30000 ms (default 2000)"));
+        msg.control.println(FTXT("ERROR: CAN_TIMEOUT requires 1 parameter"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAN_TIMEOUT <ms>"));
+        msg.control.println(FTXT("  Example: SET CAN:0 CAN_TIMEOUT 500"));
+        msg.control.println(FTXT("  Range: 100-30000 ms (default 2000)"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
     if (input->calibrationType != CAL_CAN_IMPORT) {
-        msg.control.println(F("ERROR: CAN_TIMEOUT only applies to CAN-imported sensors"));
+        msg.control.println(FTXT("ERROR: CAN_TIMEOUT only applies to CAN-imported sensors"));
         return 1;
     }
 
     uint16_t timeout_ms = (uint16_t)atoi(argv[3]);
     if (timeout_ms < 100 || timeout_ms > 30000) {
-        msg.control.println(F("ERROR: Timeout must be between 100 and 30000 ms"));
+        msg.control.println(FTXT("ERROR: Timeout must be between 100 and 30000 ms"));
         return 1;
     }
 
@@ -1023,11 +1023,11 @@ static int set_can_timeout(uint8_t pin, int argc, const char* const* argv) {
     }
     input->customCalibration.can.timeout_ms = timeout_ms;
 
-    msg.control.print(F("CAN timeout set for pin "));
+    msg.control.print(FTXT("CAN timeout set for pin "));
     msg.control.print(argv[1]);
-    msg.control.print(F(": "));
+    msg.control.print(FTXT(": "));
     msg.control.print(timeout_ms);
-    msg.control.println(F(" ms"));
+    msg.control.println(FTXT(" ms"));
     printSaveReminder();
     return 0;
 }
@@ -1037,15 +1037,15 @@ static int set_can_timeout(uint8_t pin, int argc, const char* const* argv) {
 static int set_cal_pressure_linear(uint8_t pin, int argc, const char* const* argv,
                                    int argStart) {
     if (argc < argStart + 4) {
-        msg.control.println(F("ERROR: PRESSURE_LINEAR requires 4 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL PRESSURE_LINEAR <vmin> <vmax> <pmin> <pmax>"));
-        msg.control.println(F("  Example: SET A1 CAL PRESSURE_LINEAR 0.5 4.5 0.0 7.0"));
+        msg.control.println(FTXT("ERROR: PRESSURE_LINEAR requires 4 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL PRESSURE_LINEAR <vmin> <vmax> <pmin> <pmax>"));
+        msg.control.println(FTXT("  Example: SET A1 CAL PRESSURE_LINEAR 0.5 4.5 0.0 7.0"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1059,34 +1059,34 @@ static int set_cal_pressure_linear(uint8_t pin, int argc, const char* const* arg
         case CAL_APPLY_OK:
             break;
         case CAL_APPLY_ERR_VOLTAGE_ORDER:
-            msg.control.println(F("ERROR: vmin must be less than vmax"));
+            msg.control.println(FTXT("ERROR: vmin must be less than vmax"));
             return 1;
         case CAL_APPLY_ERR_VOLTAGE_RANGE:
-            msg.control.print(F("ERROR: Voltage range must be 0.0-"));
+            msg.control.print(FTXT("ERROR: Voltage range must be 0.0-"));
             msg.control.print(calLinearMaxSensorVolts(input));
-            msg.control.println(F("V at the sensor on this input"));
-            msg.control.println(F("  (behind a divider, SET <pin> DIVIDER first)"));
+            msg.control.println(FTXT("V at the sensor on this input"));
+            msg.control.println(FTXT("  (behind a divider, SET <pin> DIVIDER first)"));
             return 1;
         case CAL_APPLY_ERR_OUTPUT_ORDER:
-            msg.control.println(F("ERROR: pmin must be less than pmax"));
+            msg.control.println(FTXT("ERROR: pmin must be less than pmax"));
             return 1;
         default:
-            msg.control.println(F("ERROR: invalid linear calibration"));
+            msg.control.println(FTXT("ERROR: invalid linear calibration"));
             return 1;
     }
 
-    msg.control.print(F("Pressure Linear calibration set for pin "));
+    msg.control.print(FTXT("Pressure Linear calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Voltage Range: "));
+    msg.control.print(FTXT("  Voltage Range: "));
     msg.control.print(vmin, 2);
-    msg.control.print(F("-"));
+    msg.control.print(FTXT("-"));
     msg.control.print(vmax, 2);
-    msg.control.println(F(" V"));
-    msg.control.print(F("  Pressure Range: "));
+    msg.control.println(FTXT(" V"));
+    msg.control.print(FTXT("  Pressure Range: "));
     msg.control.print(pmin, 2);
-    msg.control.print(F("-"));
+    msg.control.print(FTXT("-"));
     msg.control.print(pmax, 2);
-    msg.control.println(F(" bar"));
+    msg.control.println(FTXT(" bar"));
     printSaveReminder();
     return 0;
 }
@@ -1096,13 +1096,13 @@ static int set_cal_pressure_linear(uint8_t pin, int argc, const char* const* arg
 static int set_cal_bias(uint8_t pin, int argc, const char* const* argv,
                         int argStart) {
     if (argc < argStart + 1) {
-        msg.control.println(F("ERROR: BIAS requires a resistor value"));
+        msg.control.println(FTXT("ERROR: BIAS requires a resistor value"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1113,24 +1113,24 @@ static int set_cal_bias(uint8_t pin, int argc, const char* const* argv,
         case CAL_APPLY_OK:
             break;
         case CAL_APPLY_ERR_BIAS_TYPE:
-            msg.control.print(F("ERROR: Calibration type "));
+            msg.control.print(FTXT("ERROR: Calibration type "));
             msg.control.print(input->calibrationType);
-            msg.control.println(F(" does not use bias resistor"));
-            msg.control.println(F("  BIAS works with: Steinhart-Hart, Beta, Table, Pressure Polynomial"));
+            msg.control.println(FTXT(" does not use bias resistor"));
+            msg.control.println(FTXT("  BIAS works with: Steinhart-Hart, Beta, Table, Pressure Polynomial"));
             return 1;
         default:
             // 10Ω to 10MΩ covers all practical thermistor / pressure sensor bias resistors.
-            msg.control.print(F("ERROR: Bias resistor ("));
+            msg.control.print(FTXT("ERROR: Bias resistor ("));
             msg.control.print(bias, 1);
-            msg.control.println(F("Ω) must be between 10Ω and 10MΩ"));
+            msg.control.println(FTXT("Ω) must be between 10Ω and 10MΩ"));
             return 1;
     }
 
-    msg.control.print(F("Bias resistor set for pin "));
+    msg.control.print(FTXT("Bias resistor set for pin "));
     msg.control.print(argv[1]);
-    msg.control.print(F(": "));
+    msg.control.print(FTXT(": "));
     msg.control.print(bias, 1);
-    msg.control.println(F(" Ω"));
+    msg.control.println(FTXT(" Ω"));
     printSaveReminder();
     return 0;
 }
@@ -1139,15 +1139,15 @@ static int set_cal_bias(uint8_t pin, int argc, const char* const* argv,
 static int set_cal_steinhart(uint8_t pin, int argc, const char* const* argv,
                              int argStart) {
     if (argc < argStart + 4) {
-        msg.control.println(F("ERROR: STEINHART requires 4 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL STEINHART <bias_r> <a> <b> <c>"));
-        msg.control.println(F("  Example: SET A0 CAL STEINHART 10000 0.001129 0.0002341 0.00000008775"));
+        msg.control.println(FTXT("ERROR: STEINHART requires 4 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL STEINHART <bias_r> <a> <b> <c>"));
+        msg.control.println(FTXT("  Example: SET A0 CAL STEINHART 10000 0.001129 0.0002341 0.00000008775"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1157,24 +1157,24 @@ static int set_cal_steinhart(uint8_t pin, int argc, const char* const* argv,
     float c = atof(argv[argStart + 3]);
 
     if (a == 0 || b == 0 || c == 0) {
-        msg.control.println(F("WARNING: Zero coefficient detected - may indicate error"));
+        msg.control.println(FTXT("WARNING: Zero coefficient detected - may indicate error"));
     }
 
     if (applyCalSteinhart(input, bias_r, a, b, c) != CAL_APPLY_OK) {
-        msg.control.println(F("ERROR: bias_r must be > 0"));
+        msg.control.println(FTXT("ERROR: bias_r must be > 0"));
         return 1;
     }
 
-    msg.control.print(F("Steinhart-Hart calibration set for pin "));
+    msg.control.print(FTXT("Steinhart-Hart calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Bias Resistor: "));
+    msg.control.print(FTXT("  Bias Resistor: "));
     msg.control.print(bias_r, 1);
-    msg.control.println(F(" Ω"));
-    msg.control.print(F("  A: "));
+    msg.control.println(FTXT(" Ω"));
+    msg.control.print(FTXT("  A: "));
     msg.control.println(a, 10);
-    msg.control.print(F("  B: "));
+    msg.control.print(FTXT("  B: "));
     msg.control.println(b, 10);
-    msg.control.print(F("  C: "));
+    msg.control.print(FTXT("  C: "));
     msg.control.println(c, 10);
     printSaveReminder();
     return 0;
@@ -1184,17 +1184,17 @@ static int set_cal_steinhart(uint8_t pin, int argc, const char* const* argv,
 static int set_cal_beta(uint8_t pin, int argc, const char* const* argv,
                         int argStart) {
     if (argc < argStart + 4) {
-        msg.control.println(F("ERROR: BETA requires 4 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL BETA <bias_r> <beta> <r0> <t0>"));
-        msg.control.println(F("  Example: SET A0 CAL BETA 10000 3950 10000 25"));
-        msg.control.println(F("  Where: bias_r=bias resistor (Ω), beta=β coefficient (K),"));
-        msg.control.println(F("         r0=ref resistance (Ω), t0=ref temp (°C, typically 25)"));
+        msg.control.println(FTXT("ERROR: BETA requires 4 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL BETA <bias_r> <beta> <r0> <t0>"));
+        msg.control.println(FTXT("  Example: SET A0 CAL BETA 10000 3950 10000 25"));
+        msg.control.println(FTXT("  Where: bias_r=bias resistor (Ω), beta=β coefficient (K),"));
+        msg.control.println(FTXT("         r0=ref resistance (Ω), t0=ref temp (°C, typically 25)"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1204,36 +1204,36 @@ static int set_cal_beta(uint8_t pin, int argc, const char* const* argv,
     float t0 = atof(argv[argStart + 3]);
 
     if (beta < 1000 || beta > 10000) {
-        msg.control.println(F("WARNING: Beta typically 2000-6000K. Value may be incorrect."));
+        msg.control.println(FTXT("WARNING: Beta typically 2000-6000K. Value may be incorrect."));
     }
     if (t0 < -40 || t0 > 150) {
-        msg.control.println(F("WARNING: t0 typically 25°C. Value may be incorrect."));
+        msg.control.println(FTXT("WARNING: t0 typically 25°C. Value may be incorrect."));
     }
 
     CalApplyStatus st = applyCalBeta(input, bias_r, beta, r0, t0);
     if (st == CAL_APPLY_ERR_BIAS_POSITIVE) {
-        msg.control.println(F("ERROR: bias_r must be > 0"));
+        msg.control.println(FTXT("ERROR: bias_r must be > 0"));
         return 1;
     }
     if (st != CAL_APPLY_OK) {
-        msg.control.println(F("ERROR: r0 must be > 0"));
+        msg.control.println(FTXT("ERROR: r0 must be > 0"));
         return 1;
     }
 
-    msg.control.print(F("Beta calibration set for pin "));
+    msg.control.print(FTXT("Beta calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Bias Resistor: "));
+    msg.control.print(FTXT("  Bias Resistor: "));
     msg.control.print(bias_r, 1);
-    msg.control.println(F(" Ω"));
-    msg.control.print(F("  Beta: "));
+    msg.control.println(FTXT(" Ω"));
+    msg.control.print(FTXT("  Beta: "));
     msg.control.print(beta, 1);
-    msg.control.println(F(" K"));
-    msg.control.print(F("  R0: "));
+    msg.control.println(FTXT(" K"));
+    msg.control.print(FTXT("  R0: "));
     msg.control.print(r0, 1);
-    msg.control.println(F(" Ω"));
-    msg.control.print(F("  T0: "));
+    msg.control.println(FTXT(" Ω"));
+    msg.control.print(FTXT("  T0: "));
     msg.control.print(t0, 1);
-    msg.control.println(F(" °C"));
+    msg.control.println(FTXT(" °C"));
     printSaveReminder();
     return 0;
 }
@@ -1242,15 +1242,15 @@ static int set_cal_beta(uint8_t pin, int argc, const char* const* argv,
 static int set_cal_pressure_poly(uint8_t pin, int argc, const char* const* argv,
                                  int argStart) {
     if (argc < argStart + 4) {
-        msg.control.println(F("ERROR: PRESSURE_POLY requires 4 parameters"));
-        msg.control.println(F("  Usage: SET <pin> CAL PRESSURE_POLY <bias_r> <a> <b> <c>"));
-        msg.control.println(F("  Example: SET A1 CAL PRESSURE_POLY 184 -6.75e-4 2.54e-6 1.87e-9"));
+        msg.control.println(FTXT("ERROR: PRESSURE_POLY requires 4 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL PRESSURE_POLY <bias_r> <a> <b> <c>"));
+        msg.control.println(FTXT("  Example: SET A1 CAL PRESSURE_POLY 184 -6.75e-4 2.54e-6 1.87e-9"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1260,20 +1260,20 @@ static int set_cal_pressure_poly(uint8_t pin, int argc, const char* const* argv,
     float c = atof(argv[argStart + 3]);
 
     if (applyCalPressurePoly(input, bias_r, a, b, c) != CAL_APPLY_OK) {
-        msg.control.println(F("ERROR: bias_r must be > 0"));
+        msg.control.println(FTXT("ERROR: bias_r must be > 0"));
         return 1;
     }
 
-    msg.control.print(F("Pressure Polynomial calibration set for pin "));
+    msg.control.print(FTXT("Pressure Polynomial calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  Bias Resistor: "));
+    msg.control.print(FTXT("  Bias Resistor: "));
     msg.control.print(bias_r, 1);
-    msg.control.println(F(" Ω"));
-    msg.control.print(F("  A: "));
+    msg.control.println(FTXT(" Ω"));
+    msg.control.print(FTXT("  A: "));
     msg.control.println(a, 10);
-    msg.control.print(F("  B: "));
+    msg.control.print(FTXT("  B: "));
     msg.control.println(b, 10);
-    msg.control.print(F("  C: "));
+    msg.control.print(FTXT("  C: "));
     msg.control.println(c, 10);
     printSaveReminder();
     return 0;
@@ -1285,14 +1285,14 @@ static int set_cal_pressure_poly(uint8_t pin, int argc, const char* const* argv,
 static FLASHMEM int set_cal_voltage_divider(uint8_t pin, int argc, const char* const* argv,
                                             int argStart) {
     if (argc < argStart + 2 || argc > argStart + 4) {
-        msg.control.println(F("ERROR: VOLTAGE_DIVIDER requires <r1> <r2> [<correction> [<offset>]]"));
-        msg.control.println(F("  Example: SET A9 CAL VOLTAGE_DIVIDER 100000 6800 1.02"));
+        msg.control.println(FTXT("ERROR: VOLTAGE_DIVIDER requires <r1> <r2> [<correction> [<offset>]]"));
+        msg.control.println(FTXT("  Example: SET A9 CAL VOLTAGE_DIVIDER 100000 6800 1.02"));
         return 1;
     }
 
     Input* input = getInputByPin(pin);
     if (!input || !input->flags.isEnabled) {
-        msg.control.println(F("ERROR: Input not configured"));
+        msg.control.println(FTXT("ERROR: Input not configured"));
         return 1;
     }
 
@@ -1305,28 +1305,28 @@ static FLASHMEM int set_cal_voltage_divider(uint8_t pin, int argc, const char* c
         case CAL_APPLY_OK:
             break;
         case CAL_APPLY_ERR_DIVIDER_R:
-            msg.control.println(F("ERROR: r1 must be 0-10M and r2 above 0 up to 10M (ohms)"));
+            msg.control.println(FTXT("ERROR: r1 must be 0-10M and r2 above 0 up to 10M (ohms)"));
             return 1;
         case CAL_APPLY_ERR_DIVIDER_SCALE:
-            msg.control.println(F("ERROR: correction must be 0.1-10 and offset -10 to 10 V"));
+            msg.control.println(FTXT("ERROR: correction must be 0.1-10 and offset -10 to 10 V"));
             return 1;
         default:
-            msg.control.println(F("ERROR: invalid voltage divider calibration"));
+            msg.control.println(FTXT("ERROR: invalid voltage divider calibration"));
             return 1;
     }
 
-    msg.control.print(F("Voltage divider calibration set for pin "));
+    msg.control.print(FTXT("Voltage divider calibration set for pin "));
     msg.control.println(argv[1]);
-    msg.control.print(F("  R1: "));
+    msg.control.print(FTXT("  R1: "));
     msg.control.print(r1, 1);
-    msg.control.print(F(" Ω  R2: "));
+    msg.control.print(FTXT(" Ω  R2: "));
     msg.control.print(r2, 1);
-    msg.control.println(F(" Ω"));
-    msg.control.print(F("  Correction: "));
+    msg.control.println(FTXT(" Ω"));
+    msg.control.print(FTXT("  Correction: "));
     msg.control.print(correction, 3);
-    msg.control.print(F("  Offset: "));
+    msg.control.print(FTXT("  Offset: "));
     msg.control.print(offset, 3);
-    msg.control.println(F(" V"));
+    msg.control.println(FTXT(" V"));
     printSaveReminder();
     return 0;
 }
@@ -1382,10 +1382,10 @@ static const uint8_t NUM_CAL_PROFILES = sizeof(CAL_PROFILES) / sizeof(CalProfile
 // matched leaf with argStart=4 so the leaf's args land at argv[4..].
 static int set_cal(uint8_t pin, int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: CAL requires a profile keyword"));
-        msg.control.println(F("  Usage: SET <pin> CAL <profile> [<args>]"));
-        msg.control.println(F("  Profiles: STEINHART, BETA, PRESSURE_LINEAR, PRESSURE_POLY,"));
-        msg.control.println(F("            RPM, SPEED, VOLTAGE_DIVIDER, BIAS, PRESET"));
+        msg.control.println(FTXT("ERROR: CAL requires a profile keyword"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL <profile> [<args>]"));
+        msg.control.println(FTXT("  Profiles: STEINHART, BETA, PRESSURE_LINEAR, PRESSURE_POLY,"));
+        msg.control.println(FTXT("            RPM, SPEED, VOLTAGE_DIVIDER, BIAS, PRESET"));
         return 1;
     }
     const char* profile = argv[3];
@@ -1398,28 +1398,28 @@ static int set_cal(uint8_t pin, int argc, const char* const* argv) {
             const uint8_t want = pgm_read_byte(&CAL_PROFILES[i].type);
             Input* input = getInputByPin(pin);
             if (want != CAL_NONE && input != nullptr && input->calibrationType != want) {
-                msg.control.print(F("ERROR: "));
+                msg.control.print(FTXT("ERROR: "));
                 msg.control.print(profile);
-                msg.control.print(F(" calibration doesn't apply to "));
+                msg.control.print(FTXT(" calibration doesn't apply to "));
                 const SensorInfo* flash = getSensorByIndex(input->sensorIndex);
                 if (flash != nullptr) {
                     SensorInfo info;
                     loadSensorInfo(flash, &info);
                     msg.control.println(info.name);
                 } else {
-                    msg.control.println(F("this input's sensor"));
+                    msg.control.println(FTXT("this input's sensor"));
                 }
-                msg.control.println(F("  Each sensor reads one calibration type; change the sensor instead"));
+                msg.control.println(FTXT("  Each sensor reads one calibration type; change the sensor instead"));
                 return 1;
             }
             CalProfileHandler h = (CalProfileHandler)pgm_read_ptr(&CAL_PROFILES[i].handler);
             return h(pin, argc, argv, 4);
         }
     }
-    msg.control.print(F("ERROR: Unknown CAL profile '"));
+    msg.control.print(FTXT("ERROR: Unknown CAL profile '"));
     msg.control.print(profile);
-    msg.control.println(F("'"));
-    msg.control.println(F("  Type 'HELP SET' to see CAL profiles"));
+    msg.control.println(FTXT("'"));
+    msg.control.println(FTXT("  Type 'HELP SET' to see CAL profiles"));
     return 1;
 }
 
@@ -1509,10 +1509,10 @@ static const uint8_t NUM_SET_FIELDS = sizeof(SET_FIELDS) / sizeof(SetField);
 
 void printHelpSet() {
     msg.control.println();
-    msg.control.println(F("=== SET Commands ==="));
-    msg.control.println(F("Configure input pins (application, sensor, names, units, alarms, calibration)"));
+    msg.control.println(FTXT("=== SET Commands ==="));
+    msg.control.println(FTXT("Configure input pins (application, sensor, names, units, alarms, calibration)"));
     msg.control.println();
-    msg.control.println(F("  SET <pin> <app> <sensor>      Combined config (e.g. SET 6 CHT MAX6675)"));
+    msg.control.println(FTXT("  SET <pin> <app> <sensor>      Combined config (e.g. SET 6 CHT MAX6675)"));
     // Each entry's help string is printed verbatim — bakes in the "SET <pin>
     // <field>" prefix and may span multiple lines for sub-form leaves.
     for (uint8_t i = 0; i < NUM_SET_FIELDS; i++) {
@@ -1522,7 +1522,7 @@ void printHelpSet() {
     }
     // Enumerate the CAL sub-table so HELP SET shows every calibration profile
     // without forcing the user into a separate HELP step.
-    msg.control.println(F("CAL profiles:"));
+    msg.control.println(FTXT("CAL profiles:"));
     for (uint8_t i = 0; i < NUM_CAL_PROFILES; i++) {
         const char* help = (const char*)pgm_read_ptr(&CAL_PROFILES[i].help);
         if (!help) continue;
@@ -1553,10 +1553,10 @@ int cmd_set(int argc, const char* const* argv) {
     // Also supports combined syntax: SET <pin> <application> <sensor>
 
     if (argc < 3) {
-        msg.control.println(F("ERROR: Invalid SET syntax"));
-        msg.control.println(F("  Usage: SET <pin> <field> <value>"));
-        msg.control.println(F("  Example: SET A0 APPLICATION CHT"));
-        msg.control.println(F("  Or combined: SET 7 EGT MAX31855"));
+        msg.control.println(FTXT("ERROR: Invalid SET syntax"));
+        msg.control.println(FTXT("  Usage: SET <pin> <field> <value>"));
+        msg.control.println(FTXT("  Example: SET A0 APPLICATION CHT"));
+        msg.control.println(FTXT("  Or combined: SET 7 EGT MAX31855"));
         return 1;
     }
 
@@ -1597,13 +1597,13 @@ int cmd_set(int argc, const char* const* argv) {
                     ? (MeasurementType)pgm_read_byte(&appPreset->expectedMeasurementType)
                     : MEASURE_TEMPERATURE;
 
-                msg.control.print(F("ERROR: Sensor/application type mismatch - "));
+                msg.control.print(FTXT("ERROR: Sensor/application type mismatch - "));
                 msg.control.print(argv[3]);
-                msg.control.print(F(" measures "));
+                msg.control.print(FTXT(" measures "));
                 msg.control.print(measurementTypeName(sensorMeasType));
-                msg.control.print(F(" but "));
+                msg.control.print(FTXT(" but "));
                 msg.control.print(field);
-                msg.control.print(F(" expects "));
+                msg.control.print(FTXT(" expects "));
                 msg.control.print(measurementTypeName(appMeasType));
                 msg.control.println();
                 return 1;
@@ -1623,16 +1623,16 @@ int cmd_set(int argc, const char* const* argv) {
                         // already confirmed the pair, but setInputSensor() is
                         // the authoritative check (#383); honour a refusal
                         // rather than report false success.
-                        msg.control.println(F("ERROR: Failed to set sensor"));
+                        msg.control.println(FTXT("ERROR: Failed to set sensor"));
                         return 1;
                     }
                 }
 
-                msg.control.print(F("Input "));
+                msg.control.print(FTXT("Input "));
                 msg.control.print(argv[1]);
-                msg.control.print(F(" configured as "));
+                msg.control.print(FTXT(" configured as "));
                 msg.control.print(field);
-                msg.control.print(F(" with "));
+                msg.control.print(FTXT(" with "));
                 msg.control.println(argv[3]);
                 printSaveReminder();
 #if INCLUDE_RULES_ENGINE
@@ -1662,8 +1662,8 @@ int cmd_set(int argc, const char* const* argv) {
     //
     // Use SET CAN:N <field> ... to configure an existing CAN sensor.
     if (streq_P(argv[1], PSTR("CAN")) && argc >= 3 && !looksLikePidLiteral(argv[2])) {
-        msg.control.println(F("ERROR: 'SET CAN <pid>' requires a numeric or 0xNN hex PID"));
-        msg.control.println(F("  Use 'SET CAN:N <field> ...' to configure an existing CAN sensor"));
+        msg.control.println(FTXT("ERROR: 'SET CAN <pid>' requires a numeric or 0xNN hex PID"));
+        msg.control.println(FTXT("  Use 'SET CAN:N <field> ...' to configure an existing CAN sensor"));
         return 1;
     }
     if (streq_P(argv[1], PSTR("CAN")) && argc >= 3) {
@@ -1731,7 +1731,7 @@ int cmd_set(int argc, const char* const* argv) {
             pidBuf.abbr = sensorBuf.abbr;
             pidBuf.support_bit = sensorBuf.support_bit;
         } else if (sensor > 1) {
-            msg.control.print(F("ERROR: PID "));
+            msg.control.print(FTXT("ERROR: PID "));
             printPidHex(pid);
             if (!pidInfo) {
                 msg.control.println((const __FlashStringHelper*)PSTR_SET_CAN_NO_TABLE);
@@ -1747,7 +1747,7 @@ int cmd_set(int argc, const char* const* argv) {
         // Configure as CAN_IMPORT sensor
         uint8_t canSensorIndex = getSensorIndexByName("CAN_IMPORT");
         if (canSensorIndex == 0) {
-            msg.control.println(F("ERROR: CAN_IMPORT sensor not found in library"));
+            msg.control.println(FTXT("ERROR: CAN_IMPORT sensor not found in library"));
             return 1;
         }
 
@@ -1756,7 +1756,7 @@ int cmd_set(int argc, const char* const* argv) {
         // reached no output and never displayed (#501)
         Input* input = createCanImportInput(virtualPin);
         if (!input) {
-            msg.control.println(F("ERROR: Failed to create CAN input"));
+            msg.control.println(FTXT("ERROR: Failed to create CAN input"));
             return 1;
         }
 
@@ -1800,13 +1800,13 @@ int cmd_set(int argc, const char* const* argv) {
             strncpy_P(input->abbrName, pidInfo->abbr, sizeof(input->abbrName) - 1);
             input->abbrName[sizeof(input->abbrName) - 1] = '\0';
 
-            msg.control.print(F("✓ Imported CAN sensor CAN:"));
+            msg.control.print(FTXT("✓ Imported CAN sensor CAN:"));
             msg.control.print(virtualPin - 0xC0);
-            msg.control.print(F(" - PID "));
+            msg.control.print(FTXT(" - PID "));
             printPidHex(pid);
-            msg.control.print(F(" ("));
+            msg.control.print(FTXT(" ("));
             msg.control.print(input->displayName);
-            msg.control.println(F(")"));
+            msg.control.println(FTXT(")"));
             if (sensors > 1 && !sensorGiven) {
                 msg.control.print((const __FlashStringHelper*)PSTR_SET_CAN_HINT);
                 msg.control.print(sensors);
@@ -1827,18 +1827,18 @@ int cmd_set(int argc, const char* const* argv) {
             sprintf(input->displayName, "CAN PID 0x%02X", pid);
             sprintf(input->abbrName, "C%02X", pid);
 
-            msg.control.print(F("✓ Imported CAN sensor CAN:"));
+            msg.control.print(FTXT("✓ Imported CAN sensor CAN:"));
             msg.control.print(virtualPin - 0xC0);
-            msg.control.print(F(" - PID "));
+            msg.control.print(FTXT(" - PID "));
             printPidHex(pid);
-            msg.control.println(F(" (unknown PID - using defaults)"));
-            msg.control.println(F("  Hint: Use 'SET CAN:0 ...' commands to customize"));
+            msg.control.println(FTXT(" (unknown PID - using defaults)"));
+            msg.control.println(FTXT("  Hint: Use 'SET CAN:0 ...' commands to customize"));
         }
 
         if (ecuId != 0x7E8) {
             // By hand: HEX prints lowercase on Teensy, and a printf format
             // string would sit in RAM on AVR
-            msg.control.print(F("  from ECU 0x7E"));
+            msg.control.print(FTXT("  from ECU 0x7E"));
             uint8_t d = ecuId & 0x0F;
             msg.control.println((char)(d < 10 ? '0' + d : 'A' + d - 10));
         }
@@ -1860,10 +1860,10 @@ int cmd_set(int argc, const char* const* argv) {
     }
 
     // Unknown field
-    msg.control.print(F("ERROR: Unknown SET field '"));
+    msg.control.print(FTXT("ERROR: Unknown SET field '"));
     msg.control.print(field);
-    msg.control.println(F("'"));
-    msg.control.println(F("  Type 'HELP SET' for usage information"));
+    msg.control.println(FTXT("'"));
+    msg.control.println(FTXT("  Type 'HELP SET' for usage information"));
     return 1;
 }
 

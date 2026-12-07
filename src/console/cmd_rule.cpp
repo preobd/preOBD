@@ -93,7 +93,7 @@ static FLASHMEM const __FlashStringHelper* warnModeName(RuleWarnMode m) {
 static FLASHMEM void printWarnRowSide(const Rule& r, bool hiSide) {
     const RuleWarnMode mode = ruleWarnMode(r, hiSide);
     if (mode == RULE_WARN_NONE) {
-        msg.control.print(F("none"));
+        msg.control.print(FTXT("none"));
         return;
     }
     msg.control.print(rulesRuleWarnEdge(r, hiSide));
@@ -105,9 +105,9 @@ static FLASHMEM void printRuleRow(int i) {
     const Rule& r = rules[i];
     Input* in = getInputByPin(r.sourceInput);
 
-    msg.control.print(F("  #"));
+    msg.control.print(FTXT("  #"));
     msg.control.print(r.id);
-    msg.control.print(F("  "));
+    msg.control.print(FTXT("  "));
     // source input: prefer the input's abbreviation, fall back to the pin.
     // No input at all on that pin is an ORPHAN (e.g. left behind by a pre-#345
     // CLEAR) — say so, or the row reads like an ordinary rule that just hasn't
@@ -115,11 +115,11 @@ static FLASHMEM void printRuleRow(int i) {
     if (in && in->abbrName[0]) {
         msg.control.print(in->abbrName);
     } else {
-        msg.control.print(F("pin"));
+        msg.control.print(FTXT("pin"));
         msg.control.print(r.sourceInput);
-        if (!in) msg.control.print(F(" (no input)"));
+        if (!in) msg.control.print(FTXT(" (no input)"));
     }
-    msg.control.print(F("  "));
+    msg.control.print(FTXT("  "));
     msg.control.print(conditionName(r.condition));
     msg.control.print(' ');
     // Rule numbers are shown in BASE units, the units RULE ADD / LIMIT / WARN
@@ -130,7 +130,7 @@ static FLASHMEM void printRuleRow(int i) {
     // INPUTS, INFO, outputs) stay in display units.
     msg.control.print(r.limitLo);
     if (r.condition == RULE_OUTSIDE_BAND || r.condition == RULE_INSIDE_BAND) {
-        msg.control.print(F(".."));
+        msg.control.print(FTXT(".."));
         msg.control.print(r.limitHi);
     }
     if (in) {
@@ -138,35 +138,35 @@ static FLASHMEM void printRuleRow(int i) {
         msg.control.print((__FlashStringHelper*)getBaseUnitStringByIndex(in->unitsIndex));
     }
     if (r.hysteresis != 0.0f) {
-        msg.control.print(F(" hyst "));
+        msg.control.print(FTXT(" hyst "));
         msg.control.print(r.hysteresis);
     }
     // Effective WARNING approach tier (#425) — ALARM rules only; a WARNING/INFO/
     // control-only rule has no sub-tier (§11.2), so nothing to show.
     if (r.severity == RULE_SEV_ALARM) {
-        msg.control.print(F("  warn "));
+        msg.control.print(FTXT("  warn "));
         printWarnRowSide(r, false);
         if (r.condition == RULE_OUTSIDE_BAND) {
-            msg.control.print(F(".."));
+            msg.control.print(FTXT(".."));
             printWarnRowSide(r, true);
         }
     }
-    msg.control.print(F("  ["));
+    msg.control.print(FTXT("  ["));
     msg.control.print(severityName(r.severity));
-    msg.control.print(F("]  "));
+    msg.control.print(FTXT("]  "));
     // Distinguish "parked by the operator" (flag cleared — RULE <id> ENABLE
     // re-arms it) from the transient unarmed context state, which also renders
     // as RULE_DISABLED (#346).
     if (!(r.flags & RULE_FLAG_ENABLED)) {
-        msg.control.print(F("PARKED"));
+        msg.control.print(FTXT("PARKED"));
     } else {
         msg.control.print(ruleStateName(g_ruleContexts[i].state));
     }
     // live value for context, in base units like the limits it's compared to
     if (in) {
-        msg.control.print(F("  val="));
+        msg.control.print(FTXT("  val="));
         if (isnan(in->value)) {
-            msg.control.print(F("ERROR"));
+            msg.control.print(FTXT("ERROR"));
         } else {
             msg.control.print(in->value);
         }
@@ -193,30 +193,30 @@ static FLASHMEM void printLinkedActions(uint8_t ruleId) {
         // one of several driving an action must still list it here.
         if (a.id == RULES_ID_NONE || !rulesActionHasRule(i, ruleId)) continue;
         if (!any) {
-            msg.control.println(F("  Linked actions:"));
+            msg.control.println(FTXT("  Linked actions:"));
             any = true;
         }
-        msg.control.print(F("    #"));
+        msg.control.print(FTXT("    #"));
         msg.control.print(a.id);
-        msg.control.print(F("  "));
+        msg.control.print(FTXT("  "));
         msg.control.print(actionTypeName(a.type));
-        msg.control.print(F(" pin"));
+        msg.control.print(FTXT(" pin"));
         msg.control.print(a.target);
         // Say when this rule is only one of the things that can fire the action,
         // so deleting the rule doesn't look like it will free the actuator.
         const uint8_t members = rulesActionRuleCount(i);
         if (members > 1) {
-            msg.control.print(F("  (1 of "));
+            msg.control.print(FTXT("  (1 of "));
             msg.control.print(members);
-            msg.control.print(F(" rules)"));
+            msg.control.print(FTXT(" rules)"));
         }
-        msg.control.print(F("  -> "));
+        msg.control.print(FTXT("  -> "));
         msg.control.print(rulesActionState(i) ? F("ON") : F("OFF"));
         rulesPrintNotDriven(i);
         msg.control.println();
     }
     if (!any) {
-        msg.control.println(F("  Linked actions: (none)"));
+        msg.control.println(FTXT("  Linked actions: (none)"));
     }
 }
 
@@ -242,10 +242,10 @@ static FLASHMEM void printWarnModeDetail(const Rule& r, bool hiSide) {
 static FLASHMEM void printWarnDetail(int slot) {
     const Rule& r = rules[slot];
     if (r.severity != RULE_SEV_ALARM) return;
-    msg.control.print(F("  Warn: lo="));
+    msg.control.print(FTXT("  Warn: lo="));
     printWarnModeDetail(r, false);
     if (r.condition == RULE_OUTSIDE_BAND) {
-        msg.control.print(F("  hi="));
+        msg.control.print(FTXT("  hi="));
         printWarnModeDetail(r, true);
     }
     msg.control.println();
@@ -253,20 +253,20 @@ static FLASHMEM void printWarnDetail(int slot) {
 
 static FLASHMEM void printAllRules() {
     uint8_t n = rulesRuleCount();
-    msg.control.print(F("Rules ("));
+    msg.control.print(FTXT("Rules ("));
     msg.control.print(n);
     msg.control.print('/');
     msg.control.print(MAX_RULES);
-    msg.control.println(F("):"));
+    msg.control.println(FTXT("):"));
     if (n == 0) {
-        msg.control.println(F("  (none configured)"));
+        msg.control.println(FTXT("  (none configured)"));
         return;
     }
     for (int i = 0; i < MAX_RULES; i++) {
         if (rules[i].id != RULES_ID_NONE) printRuleRow(i);
     }
     // Annunciator rollup over all rules — this is what drives the buzzer/LED.
-    msg.control.print(F("System severity (rules): "));
+    msg.control.print(FTXT("System severity (rules): "));
     msg.control.println(severityName(rulesSystemSeverity()));
 }
 
@@ -277,7 +277,7 @@ static FLASHMEM void printAllRules() {
 // print the error and return false (#428 — a typo used to become SET 0).
 static FLASHMEM bool parseWarnToken(const char* tok, RuleWarnMode& mode, float& val) {
     if (rulesParseWarnToken(tok, mode, val)) return true;
-    msg.control.print(F("ERROR: WARN value not a number (or NONE/AUTO): "));
+    msg.control.print(FTXT("ERROR: WARN value not a number (or NONE/AUTO): "));
     msg.control.println(tok);
     return false;
 }
@@ -289,20 +289,20 @@ static FLASHMEM bool parseWarnToken(const char* tok, RuleWarnMode& mode, float& 
 static FLASHMEM bool checkWarnSide(const Rule& r, bool hiSide) {
     if (rulesWarnSideValid(r, hiSide)) return true;
     if (r.condition == RULE_ABOVE) {
-        msg.control.println(F("ERROR: WARN must be below the ABOVE limit"));
+        msg.control.println(FTXT("ERROR: WARN must be below the ABOVE limit"));
     } else if (r.condition == RULE_BELOW) {
-        msg.control.println(F("ERROR: WARN must be above the BELOW limit"));
+        msg.control.println(FTXT("ERROR: WARN must be above the BELOW limit"));
     } else if (r.condition == RULE_OUTSIDE_BAND) {
         const float warnVal = hiSide ? r.warnHi : r.warnLo;
         const bool inBand = (r.limitLo < warnVal) && (warnVal < r.limitHi);
         if (!inBand) {
-            msg.control.println(F("ERROR: WARN must be inside the OUTSIDE band"));
+            msg.control.println(FTXT("ERROR: WARN must be inside the OUTSIDE band"));
         } else {
             // In-band on its own side but the lo/hi cross-check failed.
-            msg.control.println(F("ERROR: WARN lo must be < hi"));
+            msg.control.println(FTXT("ERROR: WARN lo must be < hi"));
         }
     } else {
-        msg.control.println(F("ERROR: WARN not supported for this rule's condition"));
+        msg.control.println(FTXT("ERROR: WARN not supported for this rule's condition"));
     }
     return false;
 }
@@ -317,7 +317,7 @@ static const char kDebounceTok[] PROGMEM = "DEBOUNCE";
 static FLASHMEM bool parseDebounceToken(const char* tok, uint16_t& out, bool bad = false) {
     float v;
     if (bad || !rulesParseNumber(tok, v) || v < 0.0f || v > 65535.0f || v != (float)(long)v) {
-        msg.control.print(F("ERROR: DEBOUNCE ms 0-65535: "));
+        msg.control.print(FTXT("ERROR: DEBOUNCE ms 0-65535: "));
         msg.control.println(tok);
         return false;
     }
@@ -331,19 +331,19 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
     // RULE ADD <input> ABOVE|BELOW <limit> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]
     // RULE ADD <input> OUTSIDE <lo> <hi>   [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO> <hi|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]
     if (argc < 5) {
-        msg.control.println(F("ERROR: usage: RULE ADD <input> ABOVE|BELOW <limit> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]"));
-        msg.control.println(F("              RULE ADD <input> OUTSIDE <lo> <hi> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO> <hi|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]"));
+        msg.control.println(FTXT("ERROR: usage: RULE ADD <input> ABOVE|BELOW <limit> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]"));
+        msg.control.println(FTXT("              RULE ADD <input> OUTSIDE <lo> <hi> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO> <hi|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]"));
         return 1;
     }
 
     bool validPin = false;
     uint8_t pin = parsePin(argv[2], &validPin);
     if (!validPin) {
-        msg.control.println(F("ERROR: invalid input pin"));
+        msg.control.println(FTXT("ERROR: invalid input pin"));
         return 1;
     }
     if (getInputByPin(pin) == nullptr) {
-        msg.control.println(F("ERROR: no input configured on that pin (SET it first)"));
+        msg.control.println(FTXT("ERROR: no input configured on that pin (SET it first)"));
         return 1;
     }
 
@@ -357,19 +357,19 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
         optStart = 5;
     } else if (streq_P(argv[3], PSTR("OUTSIDE"))) {
         if (argc < 6) {
-            msg.control.println(F("ERROR: OUTSIDE requires <lo> <hi>"));
+            msg.control.println(FTXT("ERROR: OUTSIDE requires <lo> <hi>"));
             return 1;
         }
         condition = RULE_OUTSIDE_BAND;
         limitLo = atof(argv[4]);
         limitHi = atof(argv[5]);
         if (limitLo >= limitHi) {
-            msg.control.println(F("ERROR: OUTSIDE requires lo < hi"));
+            msg.control.println(FTXT("ERROR: OUTSIDE requires lo < hi"));
             return 1;
         }
         optStart = 6;
     } else {
-        msg.control.println(F("ERROR: condition must be ABOVE, BELOW, or OUTSIDE"));
+        msg.control.println(FTXT("ERROR: condition must be ABOVE, BELOW, or OUTSIDE"));
         return 1;
     }
 
@@ -394,7 +394,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
             warnGiven = true;
             if (condition == RULE_OUTSIDE_BAND) {
                 if (i + 2 >= argc) {
-                    msg.control.println(F("ERROR: WARN needs <lo> <hi>"));
+                    msg.control.println(FTXT("ERROR: WARN needs <lo> <hi>"));
                     return 1;
                 }
                 if (!parseWarnToken(argv[i + 1], warnLoMode, warnLo)) return 1;
@@ -402,7 +402,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
                 i += 2;
             } else {
                 if (i + 1 >= argc) {
-                    msg.control.println(F("ERROR: WARN needs <lo>"));
+                    msg.control.println(FTXT("ERROR: WARN needs <lo>"));
                     return 1;
                 }
                 if (!parseWarnToken(argv[i + 1], warnLoMode, warnLo)) return 1;
@@ -417,7 +417,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
         } else if (streq_P(argv[i], PSTR("NONE"))) {
             severity = RULE_SEV_NONE;
         } else {
-            msg.control.print(F("ERROR: unexpected token: "));
+            msg.control.print(FTXT("ERROR: unexpected token: "));
             msg.control.println(argv[i]);
             return 1;
         }
@@ -428,7 +428,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
     // its own. Checked after the whole option loop so token order doesn't
     // matter (`WARN 210 ALARM` and `ALARM WARN 210` are equivalent).
     if (warnGiven && severity != RULE_SEV_ALARM) {
-        msg.control.println(F("ERROR: WARN only applies to ALARM rules (a WARNING rule is its own tier)"));
+        msg.control.println(FTXT("ERROR: WARN only applies to ALARM rules (a WARNING rule is its own tier)"));
         return 1;
     }
 
@@ -436,19 +436,19 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
     // would never de-assert and the alarm/relay would latch ON forever. (The
     // legacy setRelayThresholds() carried the equivalent guard.)
     if (hysteresis < 0.0f) {
-        msg.control.println(F("ERROR: HYST must be >= 0"));
+        msg.control.println(FTXT("ERROR: HYST must be >= 0"));
         return 1;
     }
     if (condition == RULE_OUTSIDE_BAND) {
         // Each edge insets inward by HYST; if 2*HYST >= band width the insets
         // cross and the clear test (value < lo+hyst || value > hi-hyst) is always true.
         if (hysteresis * 2.0f >= (limitHi - limitLo)) {
-            msg.control.println(F("ERROR: HYST too large; must be < (hi-lo)/2 or the rule never clears"));
+            msg.control.println(FTXT("ERROR: HYST too large; must be < (hi-lo)/2 or the rule never clears"));
             return 1;
         }
     } else {  // ABOVE / BELOW — clear point is limit -/+ HYST; keep it on the live side of 0.
         if (hysteresis >= fabsf(limitLo)) {
-            msg.control.println(F("ERROR: HYST too large; must be < |limit| or the rule never clears"));
+            msg.control.println(FTXT("ERROR: HYST too large; must be < |limit| or the rule never clears"));
             return 1;
         }
     }
@@ -474,9 +474,9 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
     int slot = rulesRuleFreeSlot();
     uint8_t id = rulesRuleAllocId();
     if (slot < 0 || id == RULES_ID_NONE) {
-        msg.control.print(F("ERROR: rule table full ("));
+        msg.control.print(FTXT("ERROR: rule table full ("));
         msg.control.print(MAX_RULES);
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
         return 1;
     }
 
@@ -498,9 +498,9 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
 
     rulesRuleInit(g_ruleContexts[slot], r, millis());  // create-from-... : arm
 
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.println(F(" added. SAVE to persist."));
+    msg.control.println(FTXT(" added. SAVE to persist."));
     return 0;
 }
 
@@ -509,7 +509,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
 static FLASHMEM int ruleDel(uint8_t id) {
     int slot = rulesRuleSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no rule #"));
+        msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(id);
         return 1;
     }
@@ -517,15 +517,15 @@ static FLASHMEM int ruleDel(uint8_t id) {
     g_ruleContexts[slot].state = RULE_DISABLED;
     // referential integrity: referring actions → manual-only
     const uint8_t released = rulesClearActionsForRule(id);
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.println(F(" deleted. SAVE to persist."));
+    msg.control.println(FTXT(" deleted. SAVE to persist."));
     // Never de-energize a relay an operator was deliberately holding without
     // saying so — deleting a rule is not obviously an action command (#329).
     if (released) {
-        msg.control.print(F("  NOTE: released "));
+        msg.control.print(FTXT("  NOTE: released "));
         msg.control.print(released);
-        msg.control.println(F(" driven action(s) that followed this rule; they are now OFF"));
+        msg.control.println(FTXT(" driven action(s) that followed this rule; they are now OFF"));
     }
     return 0;
 }
@@ -539,12 +539,12 @@ static FLASHMEM int ruleDel(uint8_t id) {
 static FLASHMEM int ruleSetEnabled(uint8_t id, bool enable) {
     int slot = rulesRuleSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no rule #"));
+        msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(id);
         return 1;
     }
     const bool released = rulesRuleSetEnabled(id, enable, millis());
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
     if (!released) {
         msg.control.println(enable ? F(" already enabled") : F(" already disabled"));
@@ -568,13 +568,13 @@ static FLASHMEM int ruleSetEnabled(uint8_t id, bool enable) {
 static FLASHMEM int ruleSetWarn(uint8_t id, int argc, const char* const* argv) {
     int slot = rulesRuleSlot(id);
     if (slot < 0) {
-        msg.control.print(F("ERROR: no rule #"));
+        msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(id);
         return 1;
     }
     const Rule& existing = rules[slot];
     if (existing.severity != RULE_SEV_ALARM) {
-        msg.control.println(F("ERROR: WARN only applies to ALARM rules (a WARNING rule is its own tier)"));
+        msg.control.println(FTXT("ERROR: WARN only applies to ALARM rules (a WARNING rule is its own tier)"));
         return 1;
     }
     const bool needsHi = (existing.condition == RULE_OUTSIDE_BAND);
@@ -588,7 +588,7 @@ static FLASHMEM int ruleSetWarn(uint8_t id, int argc, const char* const* argv) {
     if (!parseWarnToken(argv[3], loMode, lo)) return 1;
     if (needsHi) {
         if (argc < 5) {
-            msg.control.println(F("ERROR: WARN needs <lo> <hi>"));
+            msg.control.println(FTXT("ERROR: WARN needs <lo> <hi>"));
             return 1;
         }
         if (!parseWarnToken(argv[4], hiMode, hi)) return 1;
@@ -597,7 +597,7 @@ static FLASHMEM int ruleSetWarn(uint8_t id, int argc, const char* const* argv) {
     // silently ignore (a swallowed extra value would look like it took effect).
     const int expectedArgc = needsHi ? 5 : 4;
     if (argc > expectedArgc) {
-        msg.control.print(F("ERROR: unexpected token: "));
+        msg.control.print(FTXT("ERROR: unexpected token: "));
         msg.control.println(argv[expectedArgc]);
         return 1;
     }
@@ -616,9 +616,9 @@ static FLASHMEM int ruleSetWarn(uint8_t id, int argc, const char* const* argv) {
     ruleSetWarnMode(r, false, loMode);
     ruleSetWarnMode(r, true, hiMode);
 
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.println(F(" warn updated. SAVE to persist."));
+    msg.control.println(FTXT(" warn updated. SAVE to persist."));
     return 0;
 }
 
@@ -638,9 +638,9 @@ static FLASHMEM int ruleSetDebounce(uint8_t id, int argc, const char* const* arg
     }
     rules[slot].debounceMs = ms;
     g_ruleContexts[slot].persistTime_ms = ms;
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.println(F(" debounce set. SAVE to persist."));
+    msg.control.println(FTXT(" debounce set. SAVE to persist."));
     return 0;
 }
 
@@ -655,38 +655,38 @@ FLASHMEM void printInputAlarmInfo(uint8_t pin) {
     formatPinLabel(pin, label, sizeof(label));
 
     if (getInputByPin(pin) == nullptr) {
-        msg.control.print(F("ERROR: Input for pin "));
+        msg.control.print(FTXT("ERROR: Input for pin "));
         msg.control.print(label);
-        msg.control.println(F(" not found"));
+        msg.control.println(FTXT(" not found"));
         return;
     }
 
     msg.control.println();
-    msg.control.print(F("===== Alarm Info ["));
+    msg.control.print(FTXT("===== Alarm Info ["));
     msg.control.print(label);
-    msg.control.println(F("] ====="));
+    msg.control.println(FTXT("] ====="));
 
     const int slot = rulesAlarmRuleSlotForInput(pin);
     if (slot < 0) {
-        msg.control.println(F("  No alarm Rule on this input."));
-        msg.control.println(F("  Set one with: SET <pin> ALARM <min> <max> | ALARM MIN <v> | ALARM MAX <v>"));
+        msg.control.println(FTXT("  No alarm Rule on this input."));
+        msg.control.println(FTXT("  Set one with: SET <pin> ALARM <min> <max> | ALARM MIN <v> | ALARM MAX <v>"));
         msg.control.println();
         return;
     }
 
     const Rule& r = rules[slot];
     printRuleRow(slot);
-    msg.control.print(F("  Warmup: "));
+    msg.control.print(FTXT("  Warmup: "));
     msg.control.print(r.warmupMs);
-    msg.control.print(F(" ms   Debounce: "));
+    msg.control.print(FTXT(" ms   Debounce: "));
     msg.control.print(r.debounceMs);
-    msg.control.print(F(" ms   Time in state: "));
+    msg.control.print(FTXT(" ms   Time in state: "));
     msg.control.print(millis() - g_ruleContexts[slot].stateEntryTime);
-    msg.control.println(F(" ms"));
+    msg.control.println(FTXT(" ms"));
     printLinkedActions(r.id);
     // Other Rules can watch the same input (warnings, control-only fan rules);
     // this view only ever shows the canonical alarm one, so point at the rest.
-    msg.control.println(F("  (all rules on this input: RULE LIST)"));
+    msg.control.println(FTXT("  (all rules on this input: RULE LIST)"));
     msg.control.println();
 }
 
@@ -700,7 +700,7 @@ FLASHMEM void printInputAlarmInfo(uint8_t pin) {
 // a silent shape change.
 static FLASHMEM int ruleSetLimit(uint8_t id, int argc, const char* const* argv) {
     if (argc < 5) {
-        msg.control.println(F("ERROR: usage: RULE <id> LIMIT ABOVE|BELOW <limit> | RULE <id> LIMIT OUTSIDE <lo> <hi>"));
+        msg.control.println(FTXT("ERROR: usage: RULE <id> LIMIT ABOVE|BELOW <limit> | RULE <id> LIMIT OUTSIDE <lo> <hi>"));
         return 1;
     }
     uint8_t condition;
@@ -712,29 +712,29 @@ static FLASHMEM int ruleSetLimit(uint8_t id, int argc, const char* const* argv) 
         condition = RULE_OUTSIDE_BAND;
         expectedArgc = 6;
         if (argc < 6) {
-            msg.control.println(F("ERROR: OUTSIDE requires <lo> <hi>"));
+            msg.control.println(FTXT("ERROR: OUTSIDE requires <lo> <hi>"));
             return 1;
         }
     } else {
-        msg.control.println(F("ERROR: condition must be ABOVE, BELOW, or OUTSIDE"));
+        msg.control.println(FTXT("ERROR: condition must be ABOVE, BELOW, or OUTSIDE"));
         return 1;
     }
     float lo = 0.0f, hi = 0.0f;
     for (int i = 4; i < expectedArgc; i++) {
         float& v = (i == 4) ? lo : hi;
         if (!rulesParseNumber(argv[i], v)) {
-            msg.control.print(F("ERROR: limit not a number: "));
+            msg.control.print(FTXT("ERROR: limit not a number: "));
             msg.control.println(argv[i]);
             return 1;
         }
     }
     if (argc > expectedArgc) {
-        msg.control.print(F("ERROR: unexpected token: "));
+        msg.control.print(FTXT("ERROR: unexpected token: "));
         msg.control.println(argv[expectedArgc]);
         return 1;
     }
     if (condition == RULE_OUTSIDE_BAND && !(lo < hi)) {
-        msg.control.println(F("ERROR: OUTSIDE requires lo < hi"));
+        msg.control.println(FTXT("ERROR: OUTSIDE requires lo < hi"));
         return 1;
     }
 
@@ -748,17 +748,17 @@ static FLASHMEM int ruleSetLimit(uint8_t id, int argc, const char* const* argv) 
     bool hystCleared = false;
     rulesSetRuleLimit(id, condition, lo, hi, &warnReset, &hystCleared);
 
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.println(F(" limit updated. SAVE to persist."));
-    if (warnReset & RULE_WARN_RESET_MIN)   msg.control.println(F("  NOTE: warn min reset to AUTO (limit moved past it)"));
-    if (warnReset & RULE_WARN_RESET_MAX)   msg.control.println(F("  NOTE: warn max reset to AUTO (limit moved past it)"));
-    if (warnReset & RULE_WARN_DROPPED_MIN) msg.control.println(F("  NOTE: warn min cleared (an ABOVE rule has no lower side)"));
-    if (warnReset & RULE_WARN_DROPPED_MAX) msg.control.println(F("  NOTE: warn max cleared (a BELOW rule has no upper side)"));
-    if (hystCleared) msg.control.println(F("  NOTE: hysteresis cleared (too wide for the new limits)"));
+    msg.control.println(FTXT(" limit updated. SAVE to persist."));
+    if (warnReset & RULE_WARN_RESET_MIN)   msg.control.println(FTXT("  NOTE: warn min reset to AUTO (limit moved past it)"));
+    if (warnReset & RULE_WARN_RESET_MAX)   msg.control.println(FTXT("  NOTE: warn max reset to AUTO (limit moved past it)"));
+    if (warnReset & RULE_WARN_DROPPED_MIN) msg.control.println(FTXT("  NOTE: warn min cleared (an ABOVE rule has no lower side)"));
+    if (warnReset & RULE_WARN_DROPPED_MAX) msg.control.println(FTXT("  NOTE: warn max cleared (a BELOW rule has no upper side)"));
+    if (hystCleared) msg.control.println(FTXT("  NOTE: hysteresis cleared (too wide for the new limits)"));
     const int canonicalAfter = rulesAlarmRuleSlotForInput(pin);
     if (canonicalAfter != canonicalBefore && canonicalAfter >= 0) {
-        msg.control.print(F("  NOTE: SET <pin> ALARM on this input now edits rule #"));
+        msg.control.print(FTXT("  NOTE: SET <pin> ALARM on this input now edits rule #"));
         msg.control.println(rules[canonicalAfter].id);
     }
     return 0;
@@ -772,10 +772,10 @@ static FLASHMEM int ruleSetLimit(uint8_t id, int argc, const char* const* argv) 
 static FLASHMEM int ruleSetSeverity(uint8_t id, int argc, const char* const* argv) {
     if (argc != 4) {
         if (argc > 4) {
-            msg.control.print(F("ERROR: unexpected token: "));
+            msg.control.print(FTXT("ERROR: unexpected token: "));
             msg.control.println(argv[4]);
         } else {
-            msg.control.println(F("ERROR: usage: RULE <id> SEVERITY INFO|WARNING|ALARM|NONE"));
+            msg.control.println(FTXT("ERROR: usage: RULE <id> SEVERITY INFO|WARNING|ALARM|NONE"));
         }
         return 1;
     }
@@ -785,7 +785,7 @@ static FLASHMEM int ruleSetSeverity(uint8_t id, int argc, const char* const* arg
     else if (streq_P(argv[3], PSTR("ALARM")))    severity = RULE_SEV_ALARM;
     else if (streq_P(argv[3], PSTR("NONE")))     severity = RULE_SEV_NONE;
     else {
-        msg.control.println(F("ERROR: severity must be INFO, WARNING, ALARM, or NONE"));
+        msg.control.println(FTXT("ERROR: severity must be INFO, WARNING, ALARM, or NONE"));
         return 1;
     }
 
@@ -796,35 +796,35 @@ static FLASHMEM int ruleSetSeverity(uint8_t id, int argc, const char* const* arg
     bool warnCleared = false;
     rulesSetRuleSeverity(id, severity, &warnCleared);
 
-    msg.control.print(F("Rule #"));
+    msg.control.print(FTXT("Rule #"));
     msg.control.print(id);
-    msg.control.print(F(" severity set to "));
-    if (severity == RULE_SEV_NONE) msg.control.print(F("NONE"));   // severityName says "--"
+    msg.control.print(FTXT(" severity set to "));
+    if (severity == RULE_SEV_NONE) msg.control.print(FTXT("NONE"));   // severityName says "--"
     else msg.control.print(severityName(severity));
-    msg.control.println(F(". SAVE to persist."));
-    if (warnCleared) msg.control.println(F("  NOTE: warn tier cleared (only ALARM rules have one)"));
+    msg.control.println(FTXT(". SAVE to persist."));
+    if (warnCleared) msg.control.println(FTXT("  NOTE: warn tier cleared (only ALARM rules have one)"));
     const int canonicalAfter = rulesAlarmRuleSlotForInput(pin);
     if (canonicalAfter != canonicalBefore) {
         if (canonicalAfter >= 0) {
-            msg.control.print(F("  NOTE: SET <pin> ALARM on this input now edits rule #"));
+            msg.control.print(FTXT("  NOTE: SET <pin> ALARM on this input now edits rule #"));
             msg.control.println(rules[canonicalAfter].id);
         } else {
-            msg.control.println(F("  NOTE: this input has no alarm Rule now (SET <pin> ALARM would add one)"));
+            msg.control.println(FTXT("  NOTE: this input has no alarm Rule now (SET <pin> ALARM would add one)"));
         }
     } else if (severity == RULE_SEV_ALARM && canonicalAfter >= 0 && rules[canonicalAfter].id != id) {
         // Promoted beside the input's existing alarm: both sound, and the
         // facade keeps editing the other one.
-        msg.control.print(F("  NOTE: this input's alarm is still rule #"));
+        msg.control.print(FTXT("  NOTE: this input's alarm is still rule #"));
         msg.control.print(rules[canonicalAfter].id);
-        msg.control.println(F("; both will sound"));
+        msg.control.println(FTXT("; both will sound"));
     }
     return 0;
 }
 
 FLASHMEM int cmd_rule(int argc, const char* const* argv) {
     if (argc < 2) {
-        msg.control.println(F("ERROR: RULE requires a subcommand"));
-        msg.control.println(F("  Usage: RULE LIST | ADD ... | <id> | <id> ENABLE|DISABLE | <id> WARN ... | <id> LIMIT ... | <id> SEVERITY ... | DEL <id> | RESET <id>"));
+        msg.control.println(FTXT("ERROR: RULE requires a subcommand"));
+        msg.control.println(FTXT("  Usage: RULE LIST | ADD ... | <id> | <id> ENABLE|DISABLE | <id> WARN ... | <id> LIMIT ... | <id> SEVERITY ... | DEL <id> | RESET <id>"));
         return 1;
     }
 
@@ -838,9 +838,9 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
                             streq_P(argv[1], PSTR("DEL")) ||
                             streq_P(argv[1], PSTR("RESET"));
     if (structural && isInRunMode()) {
-        msg.control.print(F("ERROR: RULE "));
+        msg.control.print(FTXT("ERROR: RULE "));
         msg.control.print(argv[1]);
-        msg.control.println(F(" is config-only; enter CONFIG mode first"));
+        msg.control.println(FTXT(" is config-only; enter CONFIG mode first"));
         return 1;
     }
     if (structural) configGenerationBump();   // past the CONFIG gate (#455)
@@ -850,26 +850,26 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
     }
     if (streq_P(argv[1], PSTR("DEL"))) {
         if (argc < 3) {
-            msg.control.println(F("ERROR: DEL requires a rule id"));
+            msg.control.println(FTXT("ERROR: DEL requires a rule id"));
             return 1;
         }
         return ruleDel((uint8_t)atoi(argv[2]));
     }
     if (streq_P(argv[1], PSTR("RESET"))) {
         if (argc < 3) {
-            msg.control.println(F("ERROR: RESET requires a rule id"));
+            msg.control.println(FTXT("ERROR: RESET requires a rule id"));
             return 1;
         }
         uint8_t id = (uint8_t)atoi(argv[2]);
         if (rulesRuleReset(id, millis())) {
-            msg.control.print(F("Rule #"));
+            msg.control.print(FTXT("Rule #"));
             msg.control.print(id);
-            msg.control.println(F(" reset to application defaults (re-armed). SAVE to persist."));
+            msg.control.println(FTXT(" reset to application defaults (re-armed). SAVE to persist."));
             return 0;
         }
-        msg.control.print(F("ERROR: cannot reset rule #"));
+        msg.control.print(FTXT("ERROR: cannot reset rule #"));
         msg.control.print(id);
-        msg.control.println(F(" (unknown, or its input has no application default)"));
+        msg.control.println(FTXT(" (unknown, or its input has no application default)"));
         return 1;
     }
 
@@ -878,14 +878,14 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
     // atoi() == 0 and silently addressing rule #0 instead of erroring (#425
     // amendment A8).
     if (!isdigit((unsigned char)argv[1][0])) {
-        msg.control.print(F("ERROR: unknown rule id or subcommand: "));
+        msg.control.print(FTXT("ERROR: unknown rule id or subcommand: "));
         msg.control.println(argv[1]);
         return 1;
     }
     uint8_t ruleId = (uint8_t)atoi(argv[1]);
     int slot = rulesRuleSlot(ruleId);
     if (slot < 0) {
-        msg.control.print(F("ERROR: unknown rule id or subcommand: "));
+        msg.control.print(FTXT("ERROR: unknown rule id or subcommand: "));
         msg.control.println(argv[1]);
         return 1;
     }
@@ -900,9 +900,9 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
             // Structural, like ADD/DEL/RESET: an unarmed edit path, so it
             // belongs in CONFIG — follows the ENABLE/DISABLE self-gate (#346).
             if (isInRunMode()) {
-                msg.control.print(F("ERROR: RULE <id> "));
+                msg.control.print(FTXT("ERROR: RULE <id> "));
                 msg.control.print(argv[2]);
-                msg.control.println(F(" is config-only; enter CONFIG mode first"));
+                msg.control.println(FTXT(" is config-only; enter CONFIG mode first"));
                 return 1;
             }
             configGenerationBump();
@@ -912,7 +912,7 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
             if (deb) return ruleSetDebounce(ruleId, argc, argv);
             return ruleSetEnabled(ruleId, enable);
         }
-        msg.control.print(F("ERROR: unknown RULE verb: "));
+        msg.control.print(FTXT("ERROR: unknown RULE verb: "));
         msg.control.println(argv[2]);
         return 1;
     }
@@ -920,9 +920,9 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
     printRuleRow(slot);
     printWarnDetail(slot);
     // The debounce is settable here (#668), so show it here too.
-    msg.control.print(F("  debounce "));
+    msg.control.print(FTXT("  debounce "));
     msg.control.print(rules[slot].debounceMs);
-    msg.control.println(F(" ms"));
+    msg.control.println(FTXT(" ms"));
     printLinkedActions(ruleId);
     return 0;
 }

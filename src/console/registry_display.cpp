@@ -24,70 +24,70 @@
 #endif
 
 FLASHMEM void listApplicationPresets() {
-    msg.control.println(F("Available Application Presets:"));
+    msg.control.println(FTXT("Available Application Presets:"));
 
     // Group by measurement type
-    msg.control.println(F("Temperature:"));
+    msg.control.println(FTXT("Temperature:"));
     for (uint8_t i = 1; i < NUM_APPLICATION_PRESETS; i++) {
         const ApplicationPreset* preset = &APPLICATION_PRESETS[i];
         MeasurementType type = (MeasurementType)pgm_read_byte(&preset->expectedMeasurementType);
         if (type == MEASURE_TEMPERATURE) {
             const char* name = READ_APP_NAME(preset);
             const char* label = READ_APP_LABEL(preset);
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             msg.control.print((__FlashStringHelper*)name);
             // Pad to 20 chars for alignment
             uint8_t nameLen = strlen_P(name);
             for (uint8_t j = nameLen; j < 20; j++) msg.control.write(' ');
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)label);
         }
     }
 
-    msg.control.println(F("Pressure:"));
+    msg.control.println(FTXT("Pressure:"));
     for (uint8_t i = 1; i < NUM_APPLICATION_PRESETS; i++) {
         const ApplicationPreset* preset = &APPLICATION_PRESETS[i];
         MeasurementType type = (MeasurementType)pgm_read_byte(&preset->expectedMeasurementType);
         if (type == MEASURE_PRESSURE) {
             const char* name = READ_APP_NAME(preset);
             const char* label = READ_APP_LABEL(preset);
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             msg.control.print((__FlashStringHelper*)name);
             uint8_t nameLen = strlen_P(name);
             for (uint8_t j = nameLen; j < 20; j++) msg.control.write(' ');
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)label);
         }
     }
 
-    msg.control.println(F("Electrical:"));
+    msg.control.println(FTXT("Electrical:"));
     for (uint8_t i = 1; i < NUM_APPLICATION_PRESETS; i++) {
         const ApplicationPreset* preset = &APPLICATION_PRESETS[i];
         MeasurementType type = (MeasurementType)pgm_read_byte(&preset->expectedMeasurementType);
         if (type == MEASURE_VOLTAGE) {
             const char* name = READ_APP_NAME(preset);
             const char* label = READ_APP_LABEL(preset);
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             msg.control.print((__FlashStringHelper*)name);
             uint8_t nameLen = strlen_P(name);
             for (uint8_t j = nameLen; j < 20; j++) msg.control.write(' ');
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)label);
         }
     }
 
-    msg.control.println(F("Other:"));
+    msg.control.println(FTXT("Other:"));
     for (uint8_t i = 1; i < NUM_APPLICATION_PRESETS; i++) {
         const ApplicationPreset* preset = &APPLICATION_PRESETS[i];
         MeasurementType type = (MeasurementType)pgm_read_byte(&preset->expectedMeasurementType);
         if (type != MEASURE_TEMPERATURE && type != MEASURE_PRESSURE && type != MEASURE_VOLTAGE) {
             const char* name = READ_APP_NAME(preset);
             const char* label = READ_APP_LABEL(preset);
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             msg.control.print((__FlashStringHelper*)name);
             uint8_t nameLen = strlen_P(name);
             for (uint8_t j = nameLen; j < 20; j++) msg.control.write(' ');
-            msg.control.print(F("- "));
+            msg.control.print(FTXT("- "));
             msg.control.println((__FlashStringHelper*)label);
         }
     }
@@ -104,18 +104,18 @@ FLASHMEM void listSensors(const char* filter) {
     auto printSensor = [](const SensorInfo* sensor) {
         const char* name = READ_SENSOR_NAME(sensor);
         const char* label = (const char*)pgm_read_ptr(&sensor->label);
-        msg.control.print(F("  "));
+        msg.control.print(FTXT("  "));
         msg.control.print((__FlashStringHelper*)name);
         uint8_t nameLen = strlen_P(name);
         for (uint8_t j = nameLen; j < 24; j++) msg.control.write(' ');
-        msg.control.print(F("- "));
+        msg.control.print(FTXT("- "));
         if (label) msg.control.println((__FlashStringHelper*)label);
         else msg.control.println();
     };
 
     // No filter: Show category summary
     if (filter == nullptr) {
-        msg.control.println(F("Sensor Categories:"));
+        msg.control.println(FTXT("Sensor Categories:"));
         msg.control.println();
 
         for (uint8_t cat = 0; cat < CAT_COUNT; cat++) {
@@ -125,35 +125,35 @@ FLASHMEM void listSensors(const char* filter) {
                 const char* catName = READ_CATEGORY_NAME(catInfo);
                 const char* catLabel = READ_CATEGORY_LABEL(catInfo);
 
-                msg.control.print(F("  "));
+                msg.control.print(FTXT("  "));
                 msg.control.print((__FlashStringHelper*)catName);
                 uint8_t nameLen = strlen_P(catName);
                 for (uint8_t j = nameLen; j < 20; j++) msg.control.write(' ');
-                msg.control.print(F("- "));
+                msg.control.print(FTXT("- "));
                 msg.control.print((__FlashStringHelper*)catLabel);
-                msg.control.print(F(" ("));
+                msg.control.print(FTXT(" ("));
                 msg.control.print(count);
-                msg.control.println(F(")"));
+                msg.control.println(FTXT(")"));
             }
         }
 
         msg.control.println();
-        msg.control.println(F("Measurement Type Filters:"));
-        msg.control.print(F("  TEMPERATURE           - All temperature sensors ("));
+        msg.control.println(FTXT("Measurement Type Filters:"));
+        msg.control.print(FTXT("  TEMPERATURE           - All temperature sensors ("));
         msg.control.print(countSensorsByMeasurementType(MEASURE_TEMPERATURE));
-        msg.control.println(F(")"));
-        msg.control.print(F("  PRESSURE              - All pressure sensors ("));
+        msg.control.println(FTXT(")"));
+        msg.control.print(FTXT("  PRESSURE              - All pressure sensors ("));
         msg.control.print(countSensorsByMeasurementType(MEASURE_PRESSURE));
-        msg.control.println(F(")"));
+        msg.control.println(FTXT(")"));
 
         msg.control.println();
-        msg.control.println(F("Usage: LIST SENSORS <category>    - Show sensors in category"));
-        msg.control.println(F("       LIST SENSORS TEMPERATURE   - Show all temperature sensors"));
-        msg.control.println(F("       SET <pin> SENSOR <category> <preset>"));
+        msg.control.println(FTXT("Usage: LIST SENSORS <category>    - Show sensors in category"));
+        msg.control.println(FTXT("       LIST SENSORS TEMPERATURE   - Show all temperature sensors"));
+        msg.control.println(FTXT("       SET <pin> SENSOR <category> <preset>"));
         msg.control.println();
-        msg.control.println(F("Aliases: NTC -> THERMISTOR"));
-        msg.control.println(F("         TC -> THERMOCOUPLE"));
-        msg.control.println(F("         RPM, SPEED -> FREQUENCY"));
+        msg.control.println(FTXT("Aliases: NTC -> THERMISTOR"));
+        msg.control.println(FTXT("         TC -> THERMOCOUPLE"));
+        msg.control.println(FTXT("         RPM, SPEED -> FREQUENCY"));
         return;
     }
 
@@ -163,9 +163,9 @@ FLASHMEM void listSensors(const char* filter) {
         MeasurementType measType = (MeasurementType)measFilter;
         const char* typeName = (measType == MEASURE_TEMPERATURE) ? "Temperature" : "Pressure";
 
-        msg.control.print(F("All "));
+        msg.control.print(FTXT("All "));
         msg.control.print(typeName);
-        msg.control.println(F(" Sensors:"));
+        msg.control.println(FTXT(" Sensors:"));
         msg.control.println();
 
         for (uint8_t i = 1; i < NUM_SENSORS; i++) {
@@ -179,7 +179,7 @@ FLASHMEM void listSensors(const char* filter) {
         }
 
         msg.control.println();
-        msg.control.println(F("IMPORTANT: 5V sensors (0.5-4.5V) require voltage dividers for 3.3V systems!"));
+        msg.control.println(FTXT("IMPORTANT: 5V sensors (0.5-4.5V) require voltage dividers for 3.3V systems!"));
         return;
     }
 
@@ -190,7 +190,7 @@ FLASHMEM void listSensors(const char* filter) {
         const char* catLabel = READ_CATEGORY_LABEL(catInfo);
 
         msg.control.print((__FlashStringHelper*)catLabel);
-        msg.control.println(F(":"));
+        msg.control.println(FTXT(":"));
         msg.control.println();
 
         for (uint8_t i = 1; i < NUM_SENSORS; i++) {
@@ -203,18 +203,18 @@ FLASHMEM void listSensors(const char* filter) {
         }
 
         msg.control.println();
-        msg.control.println(F("Usage: SET <pin> SENSOR <category> <preset>"));
+        msg.control.println(FTXT("Usage: SET <pin> SENSOR <category> <preset>"));
         if (cat == CAT_ENVIRONMENTAL) {
-            msg.control.println(F("Note: Use 'I2C' for pin, e.g., SET I2C AMBIENT_TEMP BME280_TEMP"));
+            msg.control.println(FTXT("Note: Use 'I2C' for pin, e.g., SET I2C AMBIENT_TEMP BME280_TEMP"));
         } else if (cat == CAT_PRESSURE || cat == CAT_THERMISTOR) {
-            msg.control.println(F("IMPORTANT: 5V sensors (0.5-4.5V) require voltage dividers for 3.3V systems!"));
+            msg.control.println(FTXT("IMPORTANT: 5V sensors (0.5-4.5V) require voltage dividers for 3.3V systems!"));
         }
         return;
     }
 
     // Unknown filter
-    msg.control.print(F("ERROR: Unknown category or filter '"));
+    msg.control.print(FTXT("ERROR: Unknown category or filter '"));
     msg.control.print(filter);
-    msg.control.println(F("'"));
-    msg.control.println(F("Use: LIST SENSORS to see available categories"));
+    msg.control.println(FTXT("'"));
+    msg.control.println(FTXT("Use: LIST SENSORS to see available categories"));
 }

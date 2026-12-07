@@ -47,8 +47,8 @@
 #endif
 
 static FLASHMEM void printUsage() {
-    msg.control.println(F("  Usage: OUTPUT LIST | <id> | ADD <format> <transport> [INTERVAL <ms>] | DEL <id>"));
-    msg.control.println(F("         OUTPUT <id> ENABLE|DISABLE|INTERVAL <ms>|TRANSPORT <transport>"
+    msg.control.println(FTXT("  Usage: OUTPUT LIST | <id> | ADD <format> <transport> [INTERVAL <ms>] | DEL <id>"));
+    msg.control.println(FTXT("         OUTPUT <id> ENABLE|DISABLE|INTERVAL <ms>|TRANSPORT <transport>"
 #if INCLUDE_SD_LOGGING
                           "|CSV LONG|WIDE"
 #endif
@@ -62,19 +62,19 @@ static uint8_t parseOutputIdToken(const char* s) {
 }
 
 static FLASHMEM void printNoSuchOutput(const char* token) {
-    msg.control.print(F("ERROR: No output '"));
+    msg.control.print(FTXT("ERROR: No output '"));
     msg.control.print(token);
-    msg.control.println(F("'"));
-    msg.control.println(F("  OUTPUT LIST shows the outputs and their ids"));
+    msg.control.println(FTXT("'"));
+    msg.control.println(FTXT("  OUTPUT LIST shows the outputs and their ids"));
 }
 
 // "ERROR: <FORMAT> on <transport> <reason>"
 static FLASHMEM void printRefusal(OutputFormat fmt, uint8_t transport, const __FlashStringHelper* why) {
     char t[12];
     outputTransportName(transport, t, sizeof(t));
-    msg.control.print(F("ERROR: "));
+    msg.control.print(FTXT("ERROR: "));
     msg.control.print(outputFormatName(fmt));
-    msg.control.print(F(" on "));
+    msg.control.print(FTXT(" on "));
     msg.control.print(t);
     msg.control.print(' ');
     msg.control.println(why);
@@ -82,21 +82,21 @@ static FLASHMEM void printRefusal(OutputFormat fmt, uint8_t transport, const __F
 
 // What each format may use, for the "can't use" refusal
 static FLASHMEM void printTransportsFor(OutputFormat fmt) {
-    msg.control.print(F("  It uses "));
+    msg.control.print(FTXT("  It uses "));
     switch (fmt) {
-    case FMT_CSV:      msg.control.println(F("USB, SERIAL1-8, ESP32_BT or SD")); break;
+    case FMT_CSV:      msg.control.println(FTXT("USB, SERIAL1-8, ESP32_BT or SD")); break;
 #if INCLUDE_FRAMED_TRANSPORT
-    case FMT_REALDASH: msg.control.println(F("USB, SERIAL1-8, ESP32_BT or BLE")); break;
+    case FMT_REALDASH: msg.control.println(FTXT("USB, SERIAL1-8, ESP32_BT or BLE")); break;
 #else
-    case FMT_REALDASH: msg.control.println(F("USB, SERIAL1-8 or ESP32_BT")); break;
+    case FMT_REALDASH: msg.control.println(FTXT("USB, SERIAL1-8 or ESP32_BT")); break;
 #endif
-    case FMT_OBD:      msg.control.println(F("CAN1-CAN3")); break;
+    case FMT_OBD:      msg.control.println(FTXT("CAN1-CAN3")); break;
 #if INCLUDE_CAN_LAYOUTS
-    case FMT_PREOBD:   msg.control.println(F("CAN1-CAN3")); break;
-    case FMT_HALTECH:  msg.control.println(F("CAN1-CAN3, at 1 Mbit/s")); break;
+    case FMT_PREOBD:   msg.control.println(FTXT("CAN1-CAN3")); break;
+    case FMT_HALTECH:  msg.control.println(FTXT("CAN1-CAN3, at 1 Mbit/s")); break;
 #endif
-    case FMT_ELM327:   msg.control.println(F("SERIAL1-8 or BLE")); break;
-    default:           msg.control.println(F("nothing in this build")); break;
+    case FMT_ELM327:   msg.control.println(FTXT("SERIAL1-8 or BLE")); break;
+    default:           msg.control.println(FTXT("nothing in this build")); break;
     }
 }
 
@@ -105,11 +105,11 @@ static FLASHMEM bool parseInterval(OutputFormat fmt, uint8_t transport, const ch
     char* end = nullptr;
     const unsigned long v = isdigit((unsigned char)arg[0]) ? strtoul(arg, &end, 10) : 0;
     if (end == nullptr || *end != '\0' || !outputIntervalValid(fmt, transport, (long)v)) {
-        msg.control.print(F("ERROR: Interval must be "));
+        msg.control.print(FTXT("ERROR: Interval must be "));
         msg.control.print(outputIntervalMin(fmt, transport));
-        msg.control.print(F("-"));
+        msg.control.print(FTXT("-"));
         msg.control.print(OUTPUT_INTERVAL_MAX_MS);
-        msg.control.println(F(" ms"));
+        msg.control.println(FTXT(" ms"));
         return false;
     }
     *out = v;
@@ -117,9 +117,9 @@ static FLASHMEM bool parseInterval(OutputFormat fmt, uint8_t transport, const ch
 }
 
 static FLASHMEM void printNoInterval(OutputFormat fmt) {
-    msg.control.print(F("ERROR: "));
+    msg.control.print(FTXT("ERROR: "));
     msg.control.print(outputFormatName(fmt));
-    msg.control.println(F(" answers requests as they arrive; it has no interval"));
+    msg.control.println(FTXT(" answers requests as they arrive; it has no interval"));
 }
 
 // Can the output run on `transport` right now (beyond admission)? A serial
@@ -127,15 +127,15 @@ static FLASHMEM void printNoInterval(OutputFormat fmt) {
 static FLASHMEM bool transportReady(OutputFormat fmt, uint8_t transport) {
     const uint8_t port = outputTransportSerialPort(transport);
     if (port != 0xFF && !isSerialPortActive(port)) {
-        msg.control.print(F("ERROR: Serial"));
+        msg.control.print(FTXT("ERROR: Serial"));
         msg.control.print(port);
-        msg.control.print(F(" is not enabled. Run: BUS SERIAL "));
+        msg.control.print(FTXT(" is not enabled. Run: BUS SERIAL "));
         msg.control.print(port);
-        msg.control.println(F(" ENABLE <baud> first"));
+        msg.control.println(FTXT(" ENABLE <baud> first"));
         return false;
     }
     if (transport == OT_ESP32_BT && transportGet(transport) == nullptr) {
-        msg.control.println(F("ERROR: ESP32_BT is not available (Bluetooth didn't start)"));
+        msg.control.println(FTXT("ERROR: ESP32_BT is not available (Bluetooth didn't start)"));
         return false;
     }
 #if INCLUDE_CAN
@@ -143,16 +143,16 @@ static FLASHMEM bool transportReady(OutputFormat fmt, uint8_t transport) {
     if (outputFormatSendsCan(fmt) && bus != 0xFF) {
         const uint8_t mode = systemConfig.buses.can[bus].mode;
         if (mode != CAN_BUS_NORMAL) {
-            msg.control.print(F("ERROR: CAN"));
+            msg.control.print(FTXT("ERROR: CAN"));
             msg.control.print(bus + 1);
 #if INCLUDE_CAN_LAYOUTS
             msg.control.println(mode == CAN_BUS_OFF ? F(" is off") : F(" is LISTEN, and it transmits"));
 #else
             msg.control.println(mode == CAN_BUS_OFF ? F(" is off") : F(" is LISTEN, and OBD transmits"));
 #endif
-            msg.control.print(F("  Run: BUS CAN CAN"));
+            msg.control.print(FTXT("  Run: BUS CAN CAN"));
             msg.control.print(bus + 1);
-            msg.control.println(F(" ENABLE first"));
+            msg.control.println(FTXT(" ENABLE first"));
             return false;
         }
     }
@@ -171,41 +171,41 @@ static FLASHMEM bool mayRun(uint8_t selfId, OutputFormat fmt, uint8_t transport)
 
 static FLASHMEM int outputAdd(int argc, const char* const* argv) {
     if (argc < 4) {
-        msg.control.println(F("ERROR: OUTPUT ADD requires a format and a transport"));
-        msg.control.println(F("  Usage: OUTPUT ADD <format> <transport> [INTERVAL <ms>]"
+        msg.control.println(FTXT("ERROR: OUTPUT ADD requires a format and a transport"));
+        msg.control.println(FTXT("  Usage: OUTPUT ADD <format> <transport> [INTERVAL <ms>]"
 #if INCLUDE_SD_LOGGING
                               " [LONG|WIDE]"
 #endif
                               ));
-        msg.control.println(F("  Formats: CSV, REALDASH, OBD, ELM327" FORMATS_EXTRA));
+        msg.control.println(FTXT("  Formats: CSV, REALDASH, OBD, ELM327" FORMATS_EXTRA));
         return 1;
     }
     const OutputFormat fmt = parseOutputFormat(argv[2]);
     if (fmt == FMT_NONE) {
-        msg.control.print(F("ERROR: Unknown format '"));
+        msg.control.print(FTXT("ERROR: Unknown format '"));
         msg.control.print(argv[2]);
-        msg.control.println(F("'"));
-        msg.control.println(F("  Formats: CSV, REALDASH, OBD, ELM327" FORMATS_EXTRA));
+        msg.control.println(FTXT("'"));
+        msg.control.println(FTXT("  Formats: CSV, REALDASH, OBD, ELM327" FORMATS_EXTRA));
         return 1;
     }
     if (!outputFormatBuilt(fmt)) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(outputFormatName(fmt));
-        msg.control.println(F(" is not in this build"));
+        msg.control.println(FTXT(" is not in this build"));
         return 1;
     }
     uint8_t transport;
     if (!parseOutputTransport(argv[3], &transport) || !outputTransportAllowed(fmt, transport)) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(outputFormatName(fmt));
-        msg.control.print(F(" can't use "));
+        msg.control.print(FTXT(" can't use "));
         msg.control.println(argv[3]);
         printTransportsFor(fmt);
         return 1;
     }
     const __FlashStringHelper* full = outputAddLimitReason(fmt, transport, outputRecords);
     if (full) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.println(full);
         return 1;
     }
@@ -216,7 +216,7 @@ static FLASHMEM int outputAdd(int argc, const char* const* argv) {
     int layout = -1;
     for (int a = 4; a < argc; a++) {
         if (strcasecmp(argv[a], "INTERVAL") == 0) {
-            if (a + 1 >= argc) { msg.control.println(F("ERROR: INTERVAL requires a time in ms")); return 1; }
+            if (a + 1 >= argc) { msg.control.println(FTXT("ERROR: INTERVAL requires a time in ms")); return 1; }
             if (!outputFormatPaced(fmt)) { printNoInterval(fmt); return 1; }
             if (!parseInterval(fmt, transport, argv[a + 1], &interval)) return 1;
             haveInterval = true;
@@ -227,9 +227,9 @@ static FLASHMEM int outputAdd(int argc, const char* const* argv) {
         SdLogFormat f;
         if (fmt == FMT_CSV && transport == OT_SD && parseSdLogFormat(argv[a], f)) { layout = (int)f; continue; }
 #endif
-        msg.control.print(F("ERROR: Unexpected '"));
+        msg.control.print(FTXT("ERROR: Unexpected '"));
         msg.control.print(argv[a]);
-        msg.control.println(F("'"));
+        msg.control.println(FTXT("'"));
         return 1;
     }
 
@@ -237,14 +237,14 @@ static FLASHMEM int outputAdd(int argc, const char* const* argv) {
 
     const uint8_t id = outputAddRecord(fmt, transport);
     if (id == OUT_ID_NONE) {
-        msg.control.println(F("ERROR: the output table is full (MAX_OUTPUTS); OUTPUT DEL one first"));
+        msg.control.println(FTXT("ERROR: the output table is full (MAX_OUTPUTS); OUTPUT DEL one first"));
         return 1;
     }
     if (haveInterval) outputSetIntervalById(id, (long)interval);
     if (layout >= 0) outputSetOptionById(id, (uint8_t)layout);
-    msg.control.print(F("Output "));
+    msg.control.print(FTXT("Output "));
     msg.control.print(id);
-    msg.control.print(F(" added: "));
+    msg.control.print(FTXT(" added: "));
     printOutputLabel(id);
     msg.control.println();
     printSaveReminder();
@@ -253,15 +253,15 @@ static FLASHMEM int outputAdd(int argc, const char* const* argv) {
 
 static FLASHMEM int outputDel(int argc, const char* const* argv) {
     if (argc < 3) {
-        msg.control.println(F("ERROR: OUTPUT DEL requires an output id"));
+        msg.control.println(FTXT("ERROR: OUTPUT DEL requires an output id"));
         return 1;
     }
     const uint8_t id = parseOutputIdToken(argv[2]);
     if (!outputExists(id)) { printNoSuchOutput(argv[2]); return 1; }
     outputDeleteById(id);
-    msg.control.print(F("Output "));
+    msg.control.print(FTXT("Output "));
     msg.control.print(id);
-    msg.control.println(F(" deleted, and its routes"));
+    msg.control.println(FTXT(" deleted, and its routes"));
     printSaveReminder();
     return 0;
 }
@@ -272,27 +272,27 @@ static FLASHMEM int outputTransport(uint8_t id, int argc, const char* const* arg
     const OutputRecord* r = outputRecord(id);
     uint8_t t;
     if (argc < 4 || !parseOutputTransport(argv[3], &t)) {
-        msg.control.println(F("ERROR: TRANSPORT requires a transport (USB, SERIAL<n>, ESP32_BT, CAN<n>, SD, BLE)"));
+        msg.control.println(FTXT("ERROR: TRANSPORT requires a transport (USB, SERIAL<n>, ESP32_BT, CAN<n>, SD, BLE)"));
         return 1;
     }
     const OutputFormat fmt = (OutputFormat)r->format;
     if (!outputTransportAllowed(fmt, t)) {
-        msg.control.print(F("ERROR: "));
+        msg.control.print(FTXT("ERROR: "));
         msg.control.print(outputFormatName(fmt));
-        msg.control.print(F(" can't use "));
+        msg.control.print(FTXT(" can't use "));
         msg.control.println(argv[3]);
         printTransportsFor(fmt);
         return 1;
     }
     if (outputTransportKind(t) != outputTransportKind(r->transport)) {
-        msg.control.println(F("ERROR: a different kind of transport; OUTPUT DEL it, then OUTPUT ADD"));
+        msg.control.println(FTXT("ERROR: a different kind of transport; OUTPUT DEL it, then OUTPUT ADD"));
         return 1;
     }
     if (r->enabled && !mayRun(id, fmt, t)) return 1;
     outputSetTransportById(id, t);
-    msg.control.print(F("Output "));
+    msg.control.print(FTXT("Output "));
     msg.control.print(id);
-    msg.control.print(F(" is now "));
+    msg.control.print(FTXT(" is now "));
     printOutputLabel(id);
     msg.control.println();
     printSaveReminder();
@@ -301,7 +301,7 @@ static FLASHMEM int outputTransport(uint8_t id, int argc, const char* const* arg
 
 FLASHMEM int cmd_output(int argc, const char* const* argv) {
     if (argc < 2) {
-        msg.control.println(F("ERROR: OUTPUT requires a subcommand"));
+        msg.control.println(FTXT("ERROR: OUTPUT requires a subcommand"));
         printUsage();
         return 1;
     }
@@ -329,9 +329,9 @@ FLASHMEM int cmd_output(int argc, const char* const* argv) {
 
     // Everything else changes the configuration
     if (isInRunMode()) {
-        msg.control.print(F("ERROR: OUTPUT "));
+        msg.control.print(FTXT("ERROR: OUTPUT "));
         msg.control.print(argv[1]);
-        msg.control.println(F(" is config-only; enter CONFIG mode first"));
+        msg.control.println(FTXT(" is config-only; enter CONFIG mode first"));
         return 1;
     }
     configGenerationBump();   // past the CONFIG gate (#455)
@@ -351,9 +351,9 @@ FLASHMEM int cmd_output(int argc, const char* const* argv) {
         const bool on = streq_P(verb, PSTR("ENABLE"));
         if (on && !mayRun(id, fmt, r->transport)) return 1;
         outputSetEnabledById(id, on);
-        msg.control.print(F("Output "));
+        msg.control.print(FTXT("Output "));
         msg.control.print(id);
-        msg.control.print(F(" ("));
+        msg.control.print(FTXT(" ("));
         printOutputLabel(id);
         msg.control.print(on ? F(") enabled") : F(") disabled"));
         msg.control.println();
@@ -366,17 +366,17 @@ FLASHMEM int cmd_output(int argc, const char* const* argv) {
     if (streq_P(verb, PSTR("INTERVAL"))) {
         if (!outputFormatPaced(fmt)) { printNoInterval(fmt); return 1; }
         if (argc < 4) {
-            msg.control.println(F("ERROR: INTERVAL requires a time in ms"));
+            msg.control.println(FTXT("ERROR: INTERVAL requires a time in ms"));
             return 1;
         }
         unsigned long ms;
         if (!parseInterval(fmt, r->transport, argv[3], &ms)) return 1;
         outputSetIntervalById(id, (long)ms);
-        msg.control.print(F("Output "));
+        msg.control.print(FTXT("Output "));
         msg.control.print(id);
-        msg.control.print(F(" interval set to "));
+        msg.control.print(FTXT(" interval set to "));
         msg.control.print(ms);
-        msg.control.println(F(" ms"));
+        msg.control.println(FTXT(" ms"));
         printSaveReminder();
         return 0;
     }
@@ -384,29 +384,29 @@ FLASHMEM int cmd_output(int argc, const char* const* argv) {
 #if INCLUDE_SD_LOGGING
     if (streq_P(verb, PSTR("CSV"))) {
         if (!(fmt == FMT_CSV && r->transport == OT_SD)) {
-            msg.control.println(F("ERROR: CSV LONG|WIDE applies to the CSV output on SD"));
+            msg.control.println(FTXT("ERROR: CSV LONG|WIDE applies to the CSV output on SD"));
             return 1;
         }
         SdLogFormat f;
         if (argc < 4 || !parseSdLogFormat(argv[3], f)) {
-            msg.control.println(F("ERROR: CSV requires LONG or WIDE"));
-            msg.control.println(F("  WIDE: one row per sample, a column per input"));
-            msg.control.println(F("  LONG: one row per reading (Time,Sensor,Value,Units)"));
+            msg.control.println(FTXT("ERROR: CSV requires LONG or WIDE"));
+            msg.control.println(FTXT("  WIDE: one row per sample, a column per input"));
+            msg.control.println(FTXT("  LONG: one row per reading (Time,Sensor,Value,Units)"));
             return 1;
         }
         outputSetOptionById(id, (uint8_t)f);
-        msg.control.print(F("Output "));
+        msg.control.print(FTXT("Output "));
         msg.control.print(id);
-        msg.control.print(F(" CSV layout set to "));
+        msg.control.print(FTXT(" CSV layout set to "));
         msg.control.println(sdLogFormatName((uint8_t)f));
         printSaveReminder();
         return 0;
     }
 #endif
 
-    msg.control.print(F("ERROR: Unknown OUTPUT subcommand '"));
+    msg.control.print(FTXT("ERROR: Unknown OUTPUT subcommand '"));
     msg.control.print(verb);
-    msg.control.println(F("'"));
+    msg.control.println(FTXT("'"));
     printUsage();
     return 1;
 }

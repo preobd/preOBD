@@ -32,6 +32,7 @@
 #include "transport_interface.h"
 #include "log_filter.h"
 #include "log_tags.h"
+#include "far_string.h"   // FTXT(): console text out of scarce memory (#696)
 #include <Arduino.h>
 #include <stdarg.h>  // For variadic functions
 #if defined(ARDUINO_ARCH_STM32)
@@ -294,6 +295,37 @@ public:
         return n;
     }
 
+#if defined(__AVR__)
+    // FTXT() text above 64 KB (#696): read with ELPM, sent in small chunks to
+    // the same transports print(__FlashStringHelper*) uses (the stock AVR
+    // Print writes those byte by byte, so chunking changes nothing on the wire).
+    size_t print(FarStr s) {
+        TransportInterface* t = primaryTransport();
+        if (!t || !t->isConnected()) return 0;
+        TransportInterface* t2 = secondaryTransport();
+        if (t2 && !t2->isConnected()) t2 = nullptr;
+        uint8_t buf[16];
+        size_t n = 0, written = 0;
+        for (uint_farptr_t a = s.addr;; a++) {
+            const uint8_t c = pgm_read_byte_far(a);
+            if (c) buf[n++] = c;
+            if (n && (!c || n == sizeof(buf))) {
+                written += t->write(buf, n);
+                if (t2) t2->write(buf, n);
+                n = 0;
+            }
+            if (!c) break;
+        }
+        return written;
+    }
+
+    size_t println(FarStr s) {
+        size_t n = print(s);
+        n += println();
+        return n;
+    }
+#endif
+
     // ========== Binary Output (for RealDash, etc.) ==========
 
     size_t write(const uint8_t* data, size_t len) {
@@ -363,6 +395,10 @@ public:
     inline size_t println(double d, int digits = 2) { (void)d; (void)digits; return 0; }
     inline size_t print(const __FlashStringHelper* str) { (void)str; return 0; }
     inline size_t println(const __FlashStringHelper* str) { (void)str; return 0; }
+#if defined(__AVR__)
+    inline size_t print(FarStr s) { (void)s; return 0; }
+    inline size_t println(FarStr s) { (void)s; return 0; }
+#endif
     inline size_t write(const uint8_t* data, size_t len) { (void)data; (void)len; return 0; }
     inline size_t write(uint8_t c) { (void)c; return 0; }
 

@@ -1,7 +1,8 @@
 # The architecture guards, for commits made without the pre-commit hook:
 # src/ layering (tools/check_layering.py), pin drives (tools/check_pins.py,
-# ARCHITECTURE.md §12.5) and the maps of record (tools/check_maps.py --strict:
-# a map whose described files changed must be re-traced before merge).
+# ARCHITECTURE.md §12.5), the maps of record (tools/check_maps.py --strict:
+# a map whose described files changed must be re-traced before merge) and
+# printed console text on FTXT() (tools/check_far_strings.py, #696).
 name: Architecture check
 
 on:
@@ -37,3 +38,5 @@ jobs:
           git diff origin/main -- tools/pin_drive_sites.txt | grep '^+[^+]' || true
       - name: Maps of record
         run: python3 tools/check_maps.py --strict
+      - name: Console strings on FTXT() (#696)
+        run: python3 tools/check_far_strings.py --self-test && python3 tools/check_far_strings.py

@@ -39,7 +39,7 @@
 // read RAM at that address and INFO showed hundreds of bytes of garbage (#523).
 FLASHMEM static void printFlashName(const char* name) {
     if (name != nullptr) msg.control.println(reinterpret_cast<const __FlashStringHelper*>(name));
-    else msg.control.println(F("?"));
+    else msg.control.println(FTXT("?"));
 }
 
 // Helper to print pin name (A0, 1, I2C:0, CAN:0, etc)
@@ -52,198 +52,198 @@ FLASHMEM static void printPin(uint8_t pin) {
 FLASHMEM void printInputInfo(uint8_t pin) {
     Input* input = getInputByPin(pin);
     if (!input) {
-        msg.control.print(F("ERROR: Input for pin "));
+        msg.control.print(FTXT("ERROR: Input for pin "));
         printPin(pin);
-        msg.control.println(F(" not found"));
+        msg.control.println(FTXT(" not found"));
         return;
     }
 
     msg.control.println();
-    msg.control.print(F("===== Input Info ["));
+    msg.control.print(FTXT("===== Input Info ["));
     printPin(pin);
-    msg.control.print(F("] ====="));
+    msg.control.print(FTXT("] ====="));
     msg.control.println();
 
-    msg.control.print(F("  Enabled: "));
+    msg.control.print(FTXT("  Enabled: "));
     msg.control.println(input->flags.isEnabled ? F("YES") : F("NO"));
 
-    msg.control.print(F("  Application: "));
+    msg.control.print(FTXT("  Application: "));
     printFlashName(getApplicationNameByIndex(input->applicationIndex));
 
-    msg.control.print(F("  Sensor: "));
+    msg.control.print(FTXT("  Sensor: "));
     printFlashName(getSensorNameByIndex(input->sensorIndex));
 
-    msg.control.print(F("  Display Name: '"));
+    msg.control.print(FTXT("  Display Name: '"));
     msg.control.print(input->displayName);
-    msg.control.println(F("'"));
+    msg.control.println(FTXT("'"));
 
-    msg.control.print(F("  Short Name: '"));
+    msg.control.print(FTXT("  Short Name: '"));
     msg.control.print(input->abbrName);
-    msg.control.println(F("'"));
+    msg.control.println(FTXT("'"));
 
-    msg.control.print(F("  Units: "));
+    msg.control.print(FTXT("  Units: "));
     printFlashName(getUnitStringByIndex(input->unitsIndex));
 
-    msg.control.println(F("  Alarms: managed by Rules — see RULE LIST"));
+    msg.control.println(FTXT("  Alarms: managed by Rules — see RULE LIST"));
 
-    msg.control.print(F("  Routes: 0x"));
+    msg.control.print(FTXT("  Routes: 0x"));
     const uint8_t routes = (uint8_t)(input->routeMask & outputsExistingMask());
     if (routes < 0x10) msg.control.print('0');
     msg.control.println(routes, HEX);
 
-    msg.control.print(F("  Current Value: "));
+    msg.control.print(FTXT("  Current Value: "));
     if (isnan(input->value)) {
-        msg.control.print(F("ERROR"));
+        msg.control.print(FTXT("ERROR"));
     } else {
         msg.control.print(convertFromBaseUnits(input->value, input->unitsIndex), 2);
     }
-    msg.control.print(F(" "));
+    msg.control.print(FTXT(" "));
     printFlashName(getUnitStringByIndex(input->unitsIndex));
 
     msg.control.println();
-    msg.control.println(F("To see alarm config:  INFO <pin> ALARM"));
-    msg.control.println(F("To see calibration:   INFO <pin> CALIBRATION"));
-    msg.control.println(F("To see its routes:     INFO <pin> ROUTE"));
+    msg.control.println(FTXT("To see alarm config:  INFO <pin> ALARM"));
+    msg.control.println(FTXT("To see calibration:   INFO <pin> CALIBRATION"));
+    msg.control.println(FTXT("To see its routes:     INFO <pin> ROUTE"));
     msg.control.println();
 }
 
 FLASHMEM void printInputRouteInfo(uint8_t pin) {
     Input* input = getInputByPin(pin);
     if (!input) {
-        msg.control.print(F("ERROR: Input for pin "));
+        msg.control.print(FTXT("ERROR: Input for pin "));
         printPin(pin);
-        msg.control.println(F(" not found"));
+        msg.control.println(FTXT(" not found"));
         return;
     }
 
     msg.control.println();
-    msg.control.print(F("===== Routes ["));
+    msg.control.print(FTXT("===== Routes ["));
     printPin(pin);
-    msg.control.println(F("] ====="));
+    msg.control.println(FTXT("] ====="));
     uint8_t n = 0;
     for (uint8_t id = 0; id < MAX_OUTPUTS; id++) {
         if (!outputExists(id)) continue;
-        msg.control.print(F("  "));
+        msg.control.print(FTXT("  "));
         msg.control.print(id);
-        msg.control.print(F(": "));
+        msg.control.print(FTXT(": "));
         printOutputLabel(id);
-        msg.control.print(F(" - "));
+        msg.control.print(FTXT(" - "));
         msg.control.println((input->routeMask & (1u << id)) ? F("routed") : F("not routed"));
         n++;
     }
-    if (n == 0) msg.control.println(F("  (no outputs - OUTPUT ADD <format> <transport>)"));
-    msg.control.println(F("  Built-in outputs (display, app link, alarm) take no routes"));
+    if (n == 0) msg.control.println(FTXT("  (no outputs - OUTPUT ADD <format> <transport>)"));
+    msg.control.println(FTXT("  Built-in outputs (display, app link, alarm) take no routes"));
     msg.control.println();
 }
 
 FLASHMEM void printInputCalibration(uint8_t pin) {
     Input* input = getInputByPin(pin);
     if (!input) {
-        msg.control.print(F("ERROR: Input for pin "));
+        msg.control.print(FTXT("ERROR: Input for pin "));
         printPin(pin);
-        msg.control.println(F(" not found"));
+        msg.control.println(FTXT(" not found"));
         return;
     }
 
     msg.control.println();
-    msg.control.print(F("===== Calibration ["));
+    msg.control.print(FTXT("===== Calibration ["));
     printPin(pin);
-    msg.control.print(F("] ====="));
+    msg.control.print(FTXT("] ====="));
     msg.control.println();
-    msg.control.print(F("  Type: "));
+    msg.control.print(FTXT("  Type: "));
     if (!input->flags.useCustomCalibration) {
-        msg.control.println(F("Preset (PROGMEM)"));
+        msg.control.println(FTXT("Preset (PROGMEM)"));
     } else if (input->calibrationType == CAL_THERMISTOR_STEINHART) {
-        msg.control.println(F("Steinhart-Hart Custom"));
-        msg.control.print(F("  Bias Resistor: "));
+        msg.control.println(FTXT("Steinhart-Hart Custom"));
+        msg.control.print(FTXT("  Bias Resistor: "));
         msg.control.print(input->customCalibration.steinhart.bias_resistor, 1);
-        msg.control.println(F(" Ω"));
-        msg.control.print(F("  A: "));
+        msg.control.println(FTXT(" Ω"));
+        msg.control.print(FTXT("  A: "));
         msg.control.println(input->customCalibration.steinhart.steinhart_a, 10);
-        msg.control.print(F("  B: "));
+        msg.control.print(FTXT("  B: "));
         msg.control.println(input->customCalibration.steinhart.steinhart_b, 10);
-        msg.control.print(F("  C: "));
+        msg.control.print(FTXT("  C: "));
         msg.control.println(input->customCalibration.steinhart.steinhart_c, 10);
     } else if (input->calibrationType == CAL_THERMISTOR_BETA) {
-        msg.control.println(F("Beta Custom"));
-        msg.control.print(F("  Bias Resistor: "));
+        msg.control.println(FTXT("Beta Custom"));
+        msg.control.print(FTXT("  Bias Resistor: "));
         msg.control.print(input->customCalibration.beta.bias_resistor, 1);
-        msg.control.println(F(" Ω"));
-        msg.control.print(F("  Beta: "));
+        msg.control.println(FTXT(" Ω"));
+        msg.control.print(FTXT("  Beta: "));
         msg.control.println(input->customCalibration.beta.beta, 1);
-        msg.control.print(F("  R0: "));
+        msg.control.print(FTXT("  R0: "));
         msg.control.print(input->customCalibration.beta.r0, 1);
-        msg.control.println(F(" Ω"));
-        msg.control.print(F("  T0: "));
+        msg.control.println(FTXT(" Ω"));
+        msg.control.print(FTXT("  T0: "));
         msg.control.print(input->customCalibration.beta.t0, 2);
-        msg.control.println(F(" K"));
+        msg.control.println(FTXT(" K"));
     } else if (input->calibrationType == CAL_LINEAR) {
-        msg.control.println(F("Linear Custom"));
-        msg.control.print(F("  Voltage Range: "));
+        msg.control.println(FTXT("Linear Custom"));
+        msg.control.print(FTXT("  Voltage Range: "));
         msg.control.print(input->customCalibration.pressureLinear.voltage_min, 2);
-        msg.control.print(F("-"));
+        msg.control.print(FTXT("-"));
         msg.control.print(input->customCalibration.pressureLinear.voltage_max, 2);
-        msg.control.println(F(" V"));
-        msg.control.print(F("  Output Range: "));
+        msg.control.println(FTXT(" V"));
+        msg.control.print(FTXT("  Output Range: "));
         msg.control.print(input->customCalibration.pressureLinear.output_min, 2);
-        msg.control.print(F("-"));
+        msg.control.print(FTXT("-"));
         msg.control.print(input->customCalibration.pressureLinear.output_max, 2);
         msg.control.println();
     } else if (input->calibrationType == CAL_PRESSURE_POLYNOMIAL) {
-        msg.control.println(F("Polynomial Custom (VDO)"));
-        msg.control.print(F("  Bias Resistor: "));
+        msg.control.println(FTXT("Polynomial Custom (VDO)"));
+        msg.control.print(FTXT("  Bias Resistor: "));
         msg.control.print(input->customCalibration.pressurePolynomial.bias_resistor, 1);
-        msg.control.println(F(" Ω"));
-        msg.control.print(F("  A: "));
+        msg.control.println(FTXT(" Ω"));
+        msg.control.print(FTXT("  A: "));
         msg.control.println(input->customCalibration.pressurePolynomial.poly_a, 10);
-        msg.control.print(F("  B: "));
+        msg.control.print(FTXT("  B: "));
         msg.control.println(input->customCalibration.pressurePolynomial.poly_b, 10);
-        msg.control.print(F("  C: "));
+        msg.control.print(FTXT("  C: "));
         msg.control.println(input->customCalibration.pressurePolynomial.poly_c, 10);
     } else if (input->calibrationType == CAL_RPM) {
-        msg.control.println(F("RPM Custom"));
-        msg.control.print(F("  Poles: "));
+        msg.control.println(FTXT("RPM Custom"));
+        msg.control.print(FTXT("  Poles: "));
         msg.control.println(input->customCalibration.rpm.poles);
-        msg.control.print(F("  Pulley Ratio: "));
+        msg.control.print(FTXT("  Pulley Ratio: "));
         msg.control.println(input->customCalibration.rpm.pulley_ratio, 2);
-        msg.control.print(F("  Calibration Mult: "));
+        msg.control.print(FTXT("  Calibration Mult: "));
         msg.control.println(input->customCalibration.rpm.calibration_mult, 4);
-        msg.control.print(F("  Timeout: "));
+        msg.control.print(FTXT("  Timeout: "));
         msg.control.print(input->customCalibration.rpm.timeout_ms);
-        msg.control.println(F(" ms"));
-        msg.control.print(F("  RPM Range: "));
+        msg.control.println(FTXT(" ms"));
+        msg.control.print(FTXT("  RPM Range: "));
         msg.control.print(input->customCalibration.rpm.min_rpm);
-        msg.control.print(F("-"));
+        msg.control.print(FTXT("-"));
         msg.control.println(input->customCalibration.rpm.max_rpm);
     } else if (input->calibrationType == CAL_SPEED) {
-        msg.control.println(F("Speed Custom"));
-        msg.control.print(F("  Pulses/Rev: "));
+        msg.control.println(FTXT("Speed Custom"));
+        msg.control.print(FTXT("  Pulses/Rev: "));
         msg.control.println(input->customCalibration.speed.pulses_per_rev);
-        msg.control.print(F("  Tire Circumference: "));
+        msg.control.print(FTXT("  Tire Circumference: "));
         msg.control.print(input->customCalibration.speed.tire_circumference_mm);
-        msg.control.println(F(" mm"));
-        msg.control.print(F("  Drive Ratio: "));
+        msg.control.println(FTXT(" mm"));
+        msg.control.print(FTXT("  Drive Ratio: "));
         msg.control.println(input->customCalibration.speed.final_drive_ratio, 2);
-        msg.control.print(F("  Calibration Mult: "));
+        msg.control.print(FTXT("  Calibration Mult: "));
         msg.control.println(input->customCalibration.speed.calibration_mult, 4);
-        msg.control.print(F("  Timeout: "));
+        msg.control.print(FTXT("  Timeout: "));
         msg.control.print(input->customCalibration.speed.timeout_ms);
-        msg.control.println(F(" ms"));
-        msg.control.print(F("  Max Speed: "));
+        msg.control.println(FTXT(" ms"));
+        msg.control.print(FTXT("  Max Speed: "));
         msg.control.print(input->customCalibration.speed.max_speed_kph);
-        msg.control.println(F(" km/h"));
+        msg.control.println(FTXT(" km/h"));
     } else if (input->calibrationType == CAL_VOLTAGE_DIVIDER) {
-        msg.control.println(F("Voltage Divider Custom"));
-        msg.control.print(F("  R1: "));
+        msg.control.println(FTXT("Voltage Divider Custom"));
+        msg.control.print(FTXT("  R1: "));
         msg.control.print(input->customCalibration.voltageDivider.r1, 1);
-        msg.control.print(F(" Ω  R2: "));
+        msg.control.print(FTXT(" Ω  R2: "));
         msg.control.print(input->customCalibration.voltageDivider.r2, 1);
-        msg.control.println(F(" Ω"));
-        msg.control.print(F("  Correction: "));
+        msg.control.println(FTXT(" Ω"));
+        msg.control.print(FTXT("  Correction: "));
         msg.control.print(input->customCalibration.voltageDivider.correction, 3);
-        msg.control.print(F("  Offset: "));
+        msg.control.print(FTXT("  Offset: "));
         msg.control.print(input->customCalibration.voltageDivider.offset, 3);
-        msg.control.println(F(" V"));
+        msg.control.println(FTXT(" V"));
     } else if (input->calibrationType == CAL_CAN_IMPORT) {
         CANSensorCalibration cal;
         if (input->flags.useCustomCalibration) {
@@ -255,32 +255,32 @@ FLASHMEM void printInputCalibration(uint8_t pin) {
         if (resolved_timeout < 100 || resolved_timeout > 30000) resolved_timeout = CAN_DEFAULT_TIMEOUT_MS;
 
         msg.control.println(input->flags.useCustomCalibration ? F("CAN Import Custom") : F("CAN Import Preset"));
-        msg.control.print(F("  CAN ID: 0x"));
+        msg.control.print(FTXT("  CAN ID: 0x"));
         msg.control.println(cal.source_can_id, HEX);
-        msg.control.print(F("  PID: 0x"));
+        msg.control.print(FTXT("  PID: 0x"));
         if (cal.source_pid < 0x10) msg.control.print('0');
         msg.control.println(cal.source_pid, HEX);
-        msg.control.print(F("  Offset/Length: "));
+        msg.control.print(FTXT("  Offset/Length: "));
         msg.control.print(cal.data_offset);
-        msg.control.print(F("/"));
+        msg.control.print(FTXT("/"));
         msg.control.print(cal.data_length);
         msg.control.println(cal.is_big_endian ? F(" bytes (big-endian)") : F(" bytes (little-endian)"));
-        msg.control.print(F("  Scale: "));
+        msg.control.print(FTXT("  Scale: "));
         msg.control.println(cal.scale_factor, 4);
-        msg.control.print(F("  Offset: "));
+        msg.control.print(FTXT("  Offset: "));
         msg.control.println(cal.offset, 4);
-        msg.control.print(F("  Timeout: "));
+        msg.control.print(FTXT("  Timeout: "));
         msg.control.print(resolved_timeout);
-        msg.control.println(F(" ms"));
+        msg.control.println(FTXT(" ms"));
 #if INCLUDE_CAN
         // Why a CAN input reads NaN is usually "nothing answered" (#476)
-        msg.control.print(F("  Last frame: "));
+        msg.control.print(FTXT("  Last frame: "));
         CANFrameEntry* entry = getCANCacheEntry(cal.source_can_id, cal.source_pid);
         if (entry && entry->valid) {
             msg.control.print((unsigned long)(millis() - entry->timestamp_ms));
-            msg.control.println(F(" ms ago"));
+            msg.control.println(FTXT(" ms ago"));
         } else {
-            msg.control.println(F("never"));
+            msg.control.println(FTXT("never"));
         }
 #endif
     }
@@ -288,7 +288,7 @@ FLASHMEM void printInputCalibration(uint8_t pin) {
 }
 
 FLASHMEM void listAllInputs() {
-    msg.control.println(F("Active Inputs:"));
+    msg.control.println(FTXT("Active Inputs:"));
     bool found = false;
 
     for (uint8_t i = 0; i < MAX_INPUTS; i++) {
@@ -296,33 +296,33 @@ FLASHMEM void listAllInputs() {
             found = true;
             char pinLabel[8];
             formatPinLabel(inputs[i].pin, pinLabel, sizeof(pinLabel));
-            msg.control.print(F("  "));
+            msg.control.print(FTXT("  "));
             msg.control.print(pinLabel);
-            msg.control.print(F(": "));
+            msg.control.print(FTXT(": "));
             msg.control.print(inputs[i].abbrName);
-            msg.control.print(F(" ("));
+            msg.control.print(FTXT(" ("));
             msg.control.print(inputs[i].displayName);
-            msg.control.print(F(") = "));
+            msg.control.print(FTXT(") = "));
             if (isnan(inputs[i].value)) {
-                msg.control.print(F("ERROR"));
+                msg.control.print(FTXT("ERROR"));
             } else {
                 msg.control.print(convertFromBaseUnits(inputs[i].value, inputs[i].unitsIndex));
             }
-            msg.control.print(F(" "));
+            msg.control.print(FTXT(" "));
             msg.control.print((__FlashStringHelper*)getUnitStringByIndex(inputs[i].unitsIndex));
             if (inputs[i].obd2pid != 0) {
-                msg.control.print(F(" [OBD PID 0x"));
+                msg.control.print(FTXT(" [OBD PID 0x"));
                 if (inputs[i].obd2pid < 0x10) msg.control.print('0');
                 msg.control.print(inputs[i].obd2pid, HEX);
-                msg.control.print(F(" len "));
+                msg.control.print(FTXT(" len "));
                 msg.control.print(inputs[i].obd2length);
-                msg.control.print(F("]"));
+                msg.control.print(FTXT("]"));
             }
             msg.control.println();
         }
     }
 
     if (!found) {
-        msg.control.println(F("  (none)"));
+        msg.control.println(FTXT("  (none)"));
     }
 }
