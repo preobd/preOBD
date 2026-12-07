@@ -421,7 +421,9 @@ See **[Hall Speed Guide](../guides/sensor-types/HALL_SPEED_GUIDE.md)** and **[Ad
 > Rule (see `RULE <id>`).
 >
 > **Units:** alarm and Rule limits are entered in base units — °C, bar, volts,
-> RPM, km/h — whatever units the input displays in.
+> RPM, km/h — whatever units the input displays in. `RULE LIST`, `RULE <id>` and
+> `INFO <pin> ALARM` show them (and the `val=` reading beside them) in the same
+> base units, labelled, so a row can be typed back in as it reads.
 
 Configure an input's alarm as a two-sided band or a one-sided floor/ceiling.
 
@@ -734,6 +736,8 @@ The control engine unifies alarms and relays into one condition→effect pipelin
 a **Rule** watches an input (threshold + hysteresis + debounce + warmup + severity)
 and triggers **Actions** (relay/GPIO outputs) and/or the built-in Annunciator
 (LED/buzzer/BLE). `SET <pin> APPLICATION <app>` seeds a default alarm Rule.
+Every Rule number on the CLI (limits, hysteresis, `WARN`, and `RULE LIST`'s
+`val=`) is in base units (°C, bar, ...), whatever the input displays in.
 
 ```
 RULE ADD <pin> ABOVE|BELOW <limit> [HYST <w>] [DEBOUNCE <ms>] [WARN <lo|NONE|AUTO>] [INFO|WARNING|ALARM|NONE]         # one-sided

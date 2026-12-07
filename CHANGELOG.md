@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `RULE LIST`, `RULE <id>` and `INFO <pin> ALARM` show limits, hysteresis, warning edges and the live reading in base units (°C, bar, ...) with the base unit's label, the same units the commands take, so a row can be typed back in as it reads
+
 ## [0.17.0-beta] - 2026-11-17
 
 ### Added

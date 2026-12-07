@@ -38,7 +38,8 @@ RUN
 **Limits are always in base units** — °C, bar, volts, RPM, km/h — even if the
 input displays °F or PSI.
 
-`INFO <pin> ALARM` shows an input's alarm; `RULE LIST` shows every Rule.
+`INFO <pin> ALARM` shows an input's alarm; `RULE LIST` shows every Rule. Both
+show limits in the same base units you type them in, labelled (`ABOVE 110 C`).
 
 ---
 

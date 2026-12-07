@@ -27,7 +27,7 @@
 #include "../core/system_mode.h"
 #include "../config/system_config.h"
 #include "../core/message_api.h"
-#include "../sensors/units_registry.h"    // getUnitStringByIndex
+#include "../sensors/units_registry.h"    // getBaseUnitStringByIndex
 #include "../sensors/sensor_library.h"    // convertFromBaseUnits
 #include "../rules/rules_manager.h"
 #include "../rules/rules_engine.h"
@@ -87,22 +87,16 @@ static FLASHMEM const __FlashStringHelper* warnModeName(RuleWarnMode m) {
     return F("?");
 }
 
-// One warn side for the LIST row (#425): the effective edge in display units
-// (offset applies, like the limits — unlike hyst's delta-only scaling), with a
-// trailing '*' on an AUTO side so an operator can spot a derived number at a
-// glance. NONE prints as the literal word "none".
-static FLASHMEM void printWarnRowSide(const Rule& r, bool hiSide, Input* in, uint8_t unitsIdx) {
+// One warn side for the LIST row (#425): the effective edge, in base units like
+// every Rule number on the CLI, with a trailing '*' on an AUTO side so an
+// operator can spot a derived number at a glance. NONE prints as "none".
+static FLASHMEM void printWarnRowSide(const Rule& r, bool hiSide) {
     const RuleWarnMode mode = ruleWarnMode(r, hiSide);
     if (mode == RULE_WARN_NONE) {
         msg.control.print(F("none"));
         return;
     }
-    const float edge = rulesRuleWarnEdge(r, hiSide);
-    if (in) {
-        msg.control.print(convertFromBaseUnits(edge, unitsIdx));
-    } else {
-        msg.control.print(edge);
-    }
+    msg.control.print(rulesRuleWarnEdge(r, hiSide));
     if (mode == RULE_WARN_AUTO) msg.control.print('*');
 }
 
@@ -128,44 +122,33 @@ static FLASHMEM void printRuleRow(int i) {
     msg.control.print(F("  "));
     msg.control.print(conditionName(r.condition));
     msg.control.print(' ');
-    // r.limitLo/limitHi/hysteresis persist in base units (like in->value); convert
-    // to the source input's display units so this row reads consistently with
-    // LIST INPUTS / INFO instead of showing an unlabeled base-unit number (#324).
-    // hysteresis is a delta, not an absolute reading, so it only scales — adding
-    // the display-unit offset (e.g. °F's +32) would be wrong for a width.
+    // Rule numbers are shown in BASE units, the units RULE ADD / LIMIT / WARN
+    // take and the JSON stores, so a row can be typed straight back in. The
+    // label is the base unit's (C, bar, ...), not the input's display unit:
+    // #324 asked for a labelled number; base units are the owner's 2026-11-17
+    // decision (clients convert for display). Live readings elsewhere (LIST
+    // INPUTS, INFO, outputs) stay in display units.
+    msg.control.print(r.limitLo);
+    if (r.condition == RULE_OUTSIDE_BAND || r.condition == RULE_INSIDE_BAND) {
+        msg.control.print(F(".."));
+        msg.control.print(r.limitHi);
+    }
     if (in) {
-        const uint8_t unitsIdx = in->unitsIndex;
-        msg.control.print(convertFromBaseUnits(r.limitLo, unitsIdx));
-        if (r.condition == RULE_OUTSIDE_BAND || r.condition == RULE_INSIDE_BAND) {
-            msg.control.print(F(".."));
-            msg.control.print(convertFromBaseUnits(r.limitHi, unitsIdx));
-        }
         msg.control.print(' ');
-        msg.control.print((__FlashStringHelper*)getUnitStringByIndex(unitsIdx));
-        if (r.hysteresis != 0.0f) {
-            msg.control.print(F(" hyst "));
-            msg.control.print(convertFromBaseUnits(r.hysteresis, unitsIdx) - convertFromBaseUnits(0.0f, unitsIdx));
-        }
-    } else {
-        msg.control.print(r.limitLo);
-        if (r.condition == RULE_OUTSIDE_BAND || r.condition == RULE_INSIDE_BAND) {
-            msg.control.print(F(".."));
-            msg.control.print(r.limitHi);
-        }
-        if (r.hysteresis != 0.0f) {
-            msg.control.print(F(" hyst "));
-            msg.control.print(r.hysteresis);
-        }
+        msg.control.print((__FlashStringHelper*)getBaseUnitStringByIndex(in->unitsIndex));
+    }
+    if (r.hysteresis != 0.0f) {
+        msg.control.print(F(" hyst "));
+        msg.control.print(r.hysteresis);
     }
     // Effective WARNING approach tier (#425) — ALARM rules only; a WARNING/INFO/
     // control-only rule has no sub-tier (§11.2), so nothing to show.
     if (r.severity == RULE_SEV_ALARM) {
-        const uint8_t unitsIdx = in ? in->unitsIndex : 0;
         msg.control.print(F("  warn "));
-        printWarnRowSide(r, false, in, unitsIdx);
+        printWarnRowSide(r, false);
         if (r.condition == RULE_OUTSIDE_BAND) {
             msg.control.print(F(".."));
-            printWarnRowSide(r, true, in, unitsIdx);
+            printWarnRowSide(r, true);
         }
     }
     msg.control.print(F("  ["));
@@ -179,13 +162,13 @@ static FLASHMEM void printRuleRow(int i) {
     } else {
         msg.control.print(ruleStateName(g_ruleContexts[i].state));
     }
-    // live value for context
+    // live value for context, in base units like the limits it's compared to
     if (in) {
         msg.control.print(F("  val="));
         if (isnan(in->value)) {
             msg.control.print(F("ERROR"));
         } else {
-            msg.control.print(convertFromBaseUnits(in->value, in->unitsIndex));
+            msg.control.print(in->value);
         }
     }
     msg.control.println();
@@ -243,18 +226,14 @@ static FLASHMEM void printLinkedActions(uint8_t ruleId) {
 // reads the actual stored bits, not an inference) plus the effective value in
 // parens for AUTO (it's derived, so worth showing what it currently resolves
 // to); a SET value needs no parens — it IS the stored number.
-static FLASHMEM void printWarnModeDetail(const Rule& r, bool hiSide, Input* in, uint8_t unitsIdx) {
+static FLASHMEM void printWarnModeDetail(const Rule& r, bool hiSide) {
     const RuleWarnMode mode = ruleWarnMode(r, hiSide);
     msg.control.print(warnModeName(mode));
     if (mode == RULE_WARN_NONE) return;
     const float edge = rulesRuleWarnEdge(r, hiSide);
     msg.control.print(' ');
     if (mode == RULE_WARN_AUTO) msg.control.print('(');
-    if (in) {
-        msg.control.print(convertFromBaseUnits(edge, unitsIdx));
-    } else {
-        msg.control.print(edge);
-    }
+    msg.control.print(edge);   // base units, like the rest of the Rule views
     if (mode == RULE_WARN_AUTO) msg.control.print(')');
 }
 
@@ -263,13 +242,11 @@ static FLASHMEM void printWarnModeDetail(const Rule& r, bool hiSide, Input* in, 
 static FLASHMEM void printWarnDetail(int slot) {
     const Rule& r = rules[slot];
     if (r.severity != RULE_SEV_ALARM) return;
-    Input* in = getInputByPin(r.sourceInput);
-    const uint8_t unitsIdx = in ? in->unitsIndex : 0;
     msg.control.print(F("  Warn: lo="));
-    printWarnModeDetail(r, false, in, unitsIdx);
+    printWarnModeDetail(r, false);
     if (r.condition == RULE_OUTSIDE_BAND) {
         msg.control.print(F("  hi="));
-        printWarnModeDetail(r, true, in, unitsIdx);
+        printWarnModeDetail(r, true);
     }
     msg.control.println();
 }

@@ -367,3 +367,18 @@ const char* getUnitStringByIndex(uint8_t unitsIndex) {
     const UnitsInfo* info = &UNITS_REGISTRY[unitsIndex];
     return (const char*)pgm_read_ptr(&info->symbol);
 }
+
+const char* getBaseUnitStringByIndex(uint8_t unitsIndex) {
+    if (unitsIndex >= NUM_UNITS) return PSTR_EMPTY_UNIT;
+    UnitsInfo want;
+    loadUnitsInfo(&UNITS_REGISTRY[unitsIndex], &want);
+    for (uint8_t i = 0; i < NUM_UNITS; i++) {
+        UnitsInfo u;
+        loadUnitsInfo(&UNITS_REGISTRY[i], &u);
+        if (u.measurementType == want.measurementType &&
+            u.conversionFactor == 1.0f && u.conversionOffset == 0.0f) {
+            return u.symbol;
+        }
+    }
+    return want.symbol;
+}

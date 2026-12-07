@@ -233,4 +233,14 @@ inline void loadUnitsInfo(const UnitsInfo* flashInfo, UnitsInfo* ramCopy) {
  */
 const char* getUnitStringByIndex(uint8_t unitsIndex);
 
+/**
+ * Symbol of the BASE unit of the quantity `unitsIndex` measures (the entry of
+ * the same measurementType with factor 1 and offset 0: C, bar, km/h, ...).
+ * Values the firmware stores (Input.value, Rule limits) are in base units, and
+ * the CLI shows and takes Rule thresholds in base units, so a Rule view labels
+ * them with this, not the input's display unit. Falls back to the input's own
+ * symbol if a quantity has no base entry. PROGMEM pointer, like the above.
+ */
+const char* getBaseUnitStringByIndex(uint8_t unitsIndex);
+
 #endif // UNITS_REGISTRY_H
