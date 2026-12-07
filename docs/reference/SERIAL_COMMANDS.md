@@ -1313,7 +1313,7 @@ Global configuration affecting all subsystems.
 ### Query System
 
 ```bash
-SYSTEM STATUS            # Show all global configuration
+SYSTEM STATUS            # Show all global configuration, and whether there are unsaved changes
 SYSTEM DUMP              # Show complete system dump (all subsystems)
 SYSTEM DUMP JSON         # Export active configuration as JSON (copy/paste)
 SYSTEM DUMP REGISTRY JSON  # Export firmware catalogs as JSON (Teensy/ESP32 only)

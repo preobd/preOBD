@@ -161,6 +161,7 @@ static_assert(sizeof(PreobdSystemStatus) == PREOBD_STATUS_SIZE,
 
 #define PREOBD_STATUS_FLAG_ACKED        0x01  // at least one rule acknowledged now
 #define PREOBD_STATUS_FLAG_SILENCE_LED  0x02  // ALARM SCOPE ALL (ack also mutes the LED)
+#define PREOBD_STATUS_FLAG_CONFIG_DIRTY 0x04  // a reboot would lose changes (unsaved, #703)
 
 #pragma pack(push, 1)
 

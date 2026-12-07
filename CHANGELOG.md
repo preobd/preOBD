@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `SYSTEM STATUS` says whether there are unsaved changes (`Unsaved changes: yes|no`): it compares the configuration with what the next boot would load, so changing a setting and changing it back reads as saved; Bluetooth clients get the same answer from the status frame and `SYSTEM DUMP JSON` (not yet on the Mega or the ESP32-S3)
+
 ### Changed
 - `RULE LIST`, `RULE <id>` and `INFO <pin> ALARM` show limits, hysteresis, warning edges and the live reading in base units (°C, bar, ...) with the base unit's label, the same units the commands take, so a row can be typed back in as it reads
 - Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)

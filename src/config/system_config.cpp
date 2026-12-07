@@ -22,6 +22,7 @@
 #include "../outputs/formats/output_format.h"  // SdLogFormat
 #include "../sensors/can/can_poll.h"   // canPollMsValid, CAN_POLL_MS_DEFAULT (#633)
 #include "eeprom_store.h"
+#include "config_dirty.h"               // systemConfigFingerprint (#703)
 #include "../core/pin_level.h"          // pinOutputAt(): CS deselect, level first (§12.5)
 #include "../transports/sd_manager.h"   // SD_CS_OWNER: initSD() looks the claim up by this name (#594)
 
@@ -174,6 +175,16 @@ uint8_t calculateChecksum(SystemConfig* cfg) {
     }
 
     return checksum;
+}
+
+// The SystemConfig half of the config-dirty fingerprint (#703): the bytes
+// saveSystemConfig() puts, less the checksum byte, which is only brought up
+// to date at save time.
+FLASHMEM uint32_t systemConfigFingerprint(uint32_t crc) {
+    const uint8_t* b = (const uint8_t*)&systemConfig;
+    const size_t off = offsetof(SystemConfig, checksum);
+    crc = configCrc32(crc, b, off);
+    return configCrc32(crc, b + off + 1, sizeof(SystemConfig) - off - 1);
 }
 
 /**

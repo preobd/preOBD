@@ -14,6 +14,7 @@
  */
 
 #include "eeprom_store.h"
+#include "config_dirty.h"               // inputStoreFingerprint (#703)
 #include <string.h>
 #include "../config.h"
 #include "../version.h"
@@ -492,6 +493,34 @@ FLASHMEM bool saveInputConfig() {
     msg.control.println(F(" to EEPROM"));
     msg.debug.debug(TAG_CONFIG, "Checksum: 0x%02X", checksum);
     return true;
+}
+
+// The config-store half of the config-dirty fingerprint (#703): the records
+// saveInputConfig() writes, in the order it writes them. Without fitSection():
+// records beyond the store's capacity are fingerprinted too (SAVE warns about
+// those on its own). The header adds nothing: its counts follow from the
+// records, and a different count changes the length hashed.
+FLASHMEM uint32_t inputStoreFingerprint(uint32_t crc) {
+    for (uint8_t i = 0; i < MAX_INPUTS; i++) {
+        if (inputs[i].pin == 0xFF) continue;
+        InputEEPROM rec;
+        buildInputRecord(inputs[i], rec);
+        crc = configCrc32(crc, &rec, sizeof(rec));
+    }
+#if INCLUDE_RULES_ENGINE
+    for (int i = 0; i < MAX_RULES; i++)
+        // Fields only: a Rule rebuilt by a handler may carry other tail
+        // padding bytes (32 B on ARM, 29 B of fields) with nothing changed.
+        if (rules[i].id != RULES_ID_NONE)
+            crc = configCrc32(crc, &rules[i], offsetof(Rule, flags) + sizeof(rules[i].flags));
+    for (int i = 0; i < MAX_ACTIONS; i++)
+        if (actions[i].id != RULES_ID_NONE) crc = configCrc32(crc, &actions[i], sizeof(Action));
+    for (int i = 0; i < MAX_ACTION_LINKS; i++)
+        if (actionLinks[i].actionId != RULES_ID_NONE) crc = configCrc32(crc, &actionLinks[i], sizeof(ActionLink));
+#endif
+    for (uint8_t id = 0; id < MAX_OUTPUTS; id++)
+        if (outputExists(id)) crc = configCrc32(crc, &outputRecords[id], sizeof(OutputRecord));
+    return crc;
 }
 
 // Read-only pre-scan of the SAME stored records inputHoldsPin() will answer

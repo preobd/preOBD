@@ -52,6 +52,7 @@
 #if INCLUDE_CAN
 #include "../sensors/can/readers/can_scan.h"
 #include "../sensors/can_sensor_library/standard_pids.h"
+#include "../config/config_dirty.h"   // Unsaved changes line (#703)
 #endif
 #include <string.h>
 #include <ctype.h>
@@ -67,6 +68,10 @@
 // SYSTEM STATUS subcommand handler
 static int system_status(int argc, const char* const* argv, int /*tokenIndex*/) {
     printSystemStatus();
+#if INCLUDE_CONFIG_DIRTY
+    msg.control.print(FTXT("Unsaved changes: "));
+    msg.control.println(configDirty() ? FTXT("yes (SAVE keeps them, LOAD drops them)") : FTXT("no"));
+#endif
     printResetReason(msg.control);
     return 0;
 }

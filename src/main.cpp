@@ -32,6 +32,7 @@
 #include "inputs/input_manager.h"
 #include "inputs/pressure_reference.h"
 #include "config/input_store.h"
+#include "config/config_dirty.h"   // baseline at the end of setup() (#703)
 #include "outputs/table/output_table.h"   // outputsSeedDefaults (#612)  // saveInputConfig/loadInputConfig/inputHoldsPin/storedInputBusNeeds (#402 step 2)
 #include "console/console_input.h"
 #include "rules/rules_manager.h"   // Control engine runtime (Rules)
@@ -799,6 +800,10 @@ void setup() {
     // a stored config that disagrees with the hardware. Switches pinsConflict()
     // off the rank-based "stale configuration" wording (ARCHITECTURE.md §12.4).
     pinOwnerBootComplete();
+
+    // Last: every boot-time load, repair and default is in RAM now, and the
+    // next boot will redo them the same way, so this is the clean state (#703).
+    configDirtyAdoptBaseline();
 }
 
 void loop() {

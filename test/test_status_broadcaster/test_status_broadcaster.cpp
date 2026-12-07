@@ -31,6 +31,9 @@ static void ack(uint8_t n)   { if (n) { g_acked += n; g_ackGen++; } }
 static void lapse()          { if (g_acked) { g_acked--; g_ackGen++; } }
 static bool g_silenceLed = false;
 bool alarmSilenceIncludesLed() { return g_silenceLed; }
+// config_dirty.cpp's answer (#703); its own logic is tested in test_config_dirty.
+static bool g_configDirty = false;
+bool configDirty() { return g_configDirty; }
 
 #define ADV(ms) (g_test_now += (ms))
 
@@ -87,6 +90,7 @@ void setUp(void) {
     g_acked = 0;
     g_ackGen = 0;
     g_silenceLed = false;
+    g_configDirty = false;
     g_mode = MODE_RUN;
     g_test_now = 100000;
     StatusBroadcaster::init();
@@ -158,6 +162,14 @@ void test_silence_led_flag(void) {
     TEST_ASSERT_BITS_HIGH(PREOBD_STATUS_FLAG_SILENCE_LED, lastExt().flags);
 }
 
+void test_config_dirty_flag(void) {
+    g_configDirty = true;
+    configGenerationBump();
+    StatusBroadcaster::tick();
+    TEST_ASSERT_EQUAL(2, g_sentCount);
+    TEST_ASSERT_BITS_HIGH(PREOBD_STATUS_FLAG_CONFIG_DIRTY, lastExt().flags);
+}
+
 void test_status_refused_retries_the_pair(void) {
     g_failType = FRAME_TYPE_STATUS;
     ack(1);
@@ -223,6 +235,7 @@ int main(int, char**) {
     RUN_TEST(test_silence_led_flag);
     RUN_TEST(test_status_refused_retries_the_pair);
     RUN_TEST(test_busy_buffer_never_emits_a_lone_ext);
+    RUN_TEST(test_config_dirty_flag);
     RUN_TEST(test_ext_refused_does_not_send_status);
     RUN_TEST(test_resync_sends_on_next_tick);
     RUN_TEST(test_mode_change_still_sends);

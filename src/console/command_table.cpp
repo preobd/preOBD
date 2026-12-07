@@ -79,6 +79,7 @@
 
 // Top-level handler prototypes live in command_handlers.h
 #include "command_handlers.h"
+#include "../config/config_dirty.h"   // SAVE/LOAD move the baseline (#703)
 
 // Platform-specific reboot helper (shared by REBOOT and SYSTEM REBOOT/RESET)
 void platformReboot() {
@@ -375,7 +376,8 @@ static bool saveConfigToEeprom() {
         saveSystemConfig();
     }
     obdQuery_buildLookupTable();  // Rebuild PID table — inputs may have changed
-    if (eepromCommitFailed()) return false;
+    if (eepromCommitFailed()) return false;   // stays dirty: the next boot loads the old config
+    configDirtyAdoptBaseline();
     msg.control.println(FTXT("Configuration saved"));
     return true;
 }
@@ -469,6 +471,7 @@ static int loadConfigFromEEPROM() {
     }
 
     if (inputsOk && sysOk) {
+        configDirtyAdoptBaseline();   // RAM is what the next boot loads (#703)
         msg.control.println(FTXT("Configuration loaded"));
         return 0;
     }

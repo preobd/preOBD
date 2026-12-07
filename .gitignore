@@ -81,3 +81,6 @@ platformio_local.ini
 # committed boards/<board>/wiring.ini.example templates are kept.
 boards/*/wiring.ini
 !boards/*/wiring.ini.example
+
+# Bench snapshots (tools/bench/config_dirty.py)
+.bench_snapshot_*.json

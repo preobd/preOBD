@@ -50,6 +50,7 @@
 #include "../rules/rules_manager.h"
 #endif
 #include "../core/config_generation.h"
+#include "config_dirty.h"   // firmware.unsaved (#703)
 
 // JSON config is a COLD path: it runs only on SYSTEM DUMP JSON / JSON IMPORT,
 // never in the sensor loop. On Teensy 4.x every function lands in ITCM (RAM1) by
@@ -623,6 +624,14 @@ FLASHMEM void dumpConfigToJSON(Print& output) {
     firmware["timestamp"] = getCurrentTimestamp();
     firmware["maxInputs"] = MAX_INPUTS;
     firmware["activeInputs"] = numActiveInputs;
+#if INCLUDE_FRAMED_TRANSPORT
+    // The status extension's counter, so a client can tell this dump belongs
+    // to the generation it saw (#703: the app's clean baseline).
+    firmware["configGeneration"] = configGeneration();
+#endif
+#if INCLUDE_CONFIG_DIRTY
+    firmware["unsaved"] = configDirty();   // the extension's CONFIG_DIRTY bit
+#endif
 
     // Mirrors writeFirmwareJson()'s capability list (json_registry.cpp,
     // SYSTEM DUMP REGISTRY JSON) — duplicated rather than shared because that

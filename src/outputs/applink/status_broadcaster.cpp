@@ -15,6 +15,7 @@
 #include "../../inputs/input_manager.h"
 #include "../../rules/rules_manager.h"
 #include "../../core/config_generation.h"
+#include "../../config/config_dirty.h"
 #include "../annunciator/output_alarm.h"
 #include "../../version.h"
 
@@ -79,6 +80,7 @@ void packExt(PreobdStatusExt& e) {
     if (alarmSilenceIncludesLed()) e.flags |= PREOBD_STATUS_FLAG_SILENCE_LED;
 #endif
     e.configGeneration = configGeneration();
+    if (configDirty()) e.flags |= PREOBD_STATUS_FLAG_CONFIG_DIRTY;
 }
 
 // Compare two packed structs ignoring uptimeSeconds (bytes 8..11). Returns
