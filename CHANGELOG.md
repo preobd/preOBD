@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0-beta] - 2026-12-07
+
 ### Added
 - ESP32-S3: the ELM327 emulator runs on the built-in Bluetooth (`OUTPUT ADD ELM327 ESP32_BT`), which now presents itself like an HM-10, so phone OBD apps connect with no Bluetooth module; it carries the emulator or the command line, one at a time
 - `SYSTEM STATUS` says whether there are unsaved changes (`Unsaved changes: yes|no`): it compares the configuration with what the next boot would load, so changing a setting and changing it back reads as saved; Bluetooth clients get the same answer from the status frame and `SYSTEM DUMP JSON` (not on the Mega)
@@ -14,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `RULE LIST`, `RULE <id>` and `INFO <pin> ALARM` show limits, hysteresis, warning edges and the live reading in base units (°C, bar, ...) with the base unit's label, the same units the commands take, so a row can be typed back in as it reads
 - `LIST PIDS JSON` gives each PID the application `SET CAN` would give it (`"application"`, `null` for none), so a client can tell which imported values get a default alarm before importing them
-- Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)
+- Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.9 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 84 KB, teensy40 83 KB → 123 KB)
 
 ### Fixed
 - ESP32-S3: the built-in Bluetooth command line takes commands from devices that don't pair first, such as a Mac, and long replies arrive whole; before, every command from a Mac was refused and a `SYSTEM DUMP JSON` arrived garbled (measured: 10 of 10 intact at 10 KB, from about 3.5 KB of 5 KB before)
