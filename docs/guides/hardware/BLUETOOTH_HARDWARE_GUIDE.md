@@ -16,7 +16,10 @@ This guide covers hardware setup for Bluetooth modules used with preOBD, includi
 
 preOBD supports two types of Bluetooth connectivity:
 
-1. **ESP32 Native Bluetooth Classic** - Built-in, no external hardware
+1. **ESP32-S3 built-in Bluetooth LE** - no external hardware. It carries the
+   command line, like an HM-10: run `CONSOLE TRANSPORT ESP32_BT SECONDARY` and
+   `SAVE` once, then connect with the webapp or any Nordic UART terminal app.
+   The ELM327 emulator needs a module on a serial port (below).
 2. **UART Bluetooth Modules** - HC-05, HM-10, or similar for Teensy/Mega/AVR
 
 This guide focuses on **UART Bluetooth modules** for platforms that don't have built-in Bluetooth.
@@ -109,7 +112,7 @@ Connecting a 5V TX signal directly to a 3.3V Bluetooth module RX pin **will dama
 | **Arduino Mega** | 5V | 3.3V | ❌ Yes - voltage divider required |
 | **Arduino Uno** | 5V | 3.3V | ❌ Yes - voltage divider required |
 | **Arduino Due** | 3.3V | 3.3V | ✅ No - direct connection safe |
-| **ESP32** | 3.3V | N/A | N/A - use built-in Bluetooth instead |
+| **ESP32-S3** | 3.3V | 3.3V | ✅ No - direct connection safe (only needed for ELM327; built-in BLE carries the command line) |
 
 ### Module-Specific Voltage Tolerance
 

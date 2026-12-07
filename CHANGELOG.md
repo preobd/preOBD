@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)
 
 ### Fixed
+- ESP32-S3: the built-in Bluetooth command line takes commands from devices that don't pair first, such as a Mac, and long replies arrive whole; before, every command from a Mac was refused and a `SYSTEM DUMP JSON` arrived garbled (measured: 10 of 10 intact at 10 KB, from about 3.5 KB of 5 KB before)
 - ESP32-S3: the status LED is the DevKitC-1's on-board RGB pixel and lights; before, the LED never lit
 - ESP32-S3: `SAVE` keeps the configuration across a reboot; before, it reported success but wrote nothing, so every boot started from defaults
 - `SYSTEM DUMP JSON` writes rule limits, hysteresis, alarm and warning values and the sea-level pressure with every digit they need, so a value read from it and sent back sets exactly what was there; before, 80 psi (5.5157957 bar) came back as 5.51580 and the configuration then read as changed
