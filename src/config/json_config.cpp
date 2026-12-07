@@ -15,6 +15,7 @@
 #include "json_registry.h"
 #include "../buses/pinctrl/board_pins.h"   // boardName(), boardHasPin(): firmware.platform and the board check (#567, #570)
 #if SUPPORTS_JSON_CONFIG
+#include "json_float.h"
 #include "system_config.h"
 #include "../hal/bus_defaults.h"
 #if INCLUDE_CAN
@@ -112,46 +113,9 @@ static FLASHMEM const char* getCalibrationType(const Input* input) {
     }
 }
 
-// Emit one float calibration parameter.
-//
-// ArduinoJson stores a value that fits in a float AS a float (VariantImpl.hpp:
-// setFloat) and prints a 4-byte float with only 6 significant digits
-// (TextFormatter.hpp: `sizeof(T) >= 8 ? 9 : 6`), so a coefficient could not
-// survive DUMP -> IMPORT: a Steinhart B of 0.0002341 came back out as 0.000234,
-// and several other values lost their low bit. Casting to double doesn't help —
-// the library narrows it straight back. So render the number here with the nine
-// significant digits a float needs and hand ArduinoJson finished text
-// (serialized() with a non-const char* copies the buffer).
-//
-// The trade-off is cosmetic: an inexact decimal now dumps as 1.02100003 rather
-// than 1.02. Exactness wins — these are calibration coefficients.
+// Emit one float calibration parameter, with the digits it needs (json_float.h).
 static FLASHMEM void addFloatParam(JsonObject& params, const char* key, float value) {
-    if (!isfinite(value)) {          // JSON has no NaN/Inf spelling
-        params[key] = 0;
-        return;
-    }
-
-    // Nine significant digits: shift the decimal count by the exponent.
-    int decimals = 8;
-    float magnitude = fabsf(value);
-    if (magnitude > 0.0f) {
-        decimals = 8 - (int)floorf(log10f(magnitude));
-        if (decimals < 0) decimals = 0;
-        if (decimals > 30) decimals = 30;
-    }
-
-    char buf[48];
-    dtostrf(value, 0, (unsigned char)decimals, buf);
-
-    // Trim the trailing zeros dtostrf's fixed-notation output leaves behind
-    // ("2200.00000" -> "2200"), keeping the dump readable.
-    char* dot = strchr(buf, '.');
-    if (dot != nullptr) {
-        char* end = buf + strlen(buf) - 1;
-        while (end > dot && *end == '0') *end-- = '\0';
-        if (end == dot) *end = '\0';
-    }
-    params[key] = serialized(buf);
+    jsonSetFloat(params, key, value);
 }
 
 // Export calibration parameters to JSON
@@ -324,16 +288,16 @@ FLASHMEM void exportInputToJSON(JsonObject& inputObj, const Input* input) {
         alarm["ruleId"] = ar.id;
         switch (ar.condition) {
             case RULE_BELOW:   // Min-only floor
-                alarm["min"] = ar.limitLo;
+                jsonSetFloat(alarm, "min", ar.limitLo);
                 alarm["max"] = nullptr;
                 break;
             case RULE_ABOVE:   // Max-only ceiling
                 alarm["min"] = nullptr;
-                alarm["max"] = ar.limitLo;
+                jsonSetFloat(alarm, "max", ar.limitLo);
                 break;
             default:           // RULE_OUTSIDE_BAND — Min+Max band
-                alarm["min"] = ar.limitLo;
-                alarm["max"] = ar.limitHi;
+                jsonSetFloat(alarm, "min", ar.limitLo);
+                jsonSetFloat(alarm, "max", ar.limitHi);
                 break;
         }
         // Approach-tier (WARNING) edges (#425, slice B) — read-only facade for the
@@ -359,8 +323,8 @@ FLASHMEM void exportInputToJSON(JsonObject& inputObj, const Input* input) {
             }
         }
         // ArduinoJson has no "serialize NaN as null" — assign null explicitly.
-        if (isnan(warnMinEdge)) alarm["warnMin"] = nullptr; else alarm["warnMin"] = warnMinEdge;
-        if (isnan(warnMaxEdge)) alarm["warnMax"] = nullptr; else alarm["warnMax"] = warnMaxEdge;
+        if (isnan(warnMinEdge)) alarm["warnMin"] = nullptr; else jsonSetFloat(alarm, "warnMin", warnMinEdge);
+        if (isnan(warnMaxEdge)) alarm["warnMax"] = nullptr; else jsonSetFloat(alarm, "warnMax", warnMaxEdge);
         alarm["warnMinAuto"] = warnMinAuto;
         alarm["warnMaxAuto"] = warnMaxAuto;
     } else {
@@ -372,8 +336,8 @@ FLASHMEM void exportInputToJSON(JsonObject& inputObj, const Input* input) {
         alarm["warnMaxAuto"] = false;
     }
 #else
-    alarm["min"] = input->minValue;
-    alarm["max"] = input->maxValue;
+    jsonSetFloat(alarm, "min", input->minValue);
+    jsonSetFloat(alarm, "max", input->maxValue);
 #endif
 
     // Flags — cast the 1-bit bitfields to bool explicitly. Assigned raw, ArduinoJson
@@ -538,7 +502,7 @@ FLASHMEM void exportSystemConfigToJSON(JsonObject& systemObj) {
 
     // Physical constants
     JsonObject constants = systemObj["constants"].to<JsonObject>();
-    constants["seaLevelPressure"] = systemConfig.seaLevelPressure;
+    jsonSetFloat(constants, "seaLevelPressure", systemConfig.seaLevelPressure);
 
     // Bus Configuration
     JsonObject buses = systemObj["buses"].to<JsonObject>();

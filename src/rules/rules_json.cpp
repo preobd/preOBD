@@ -7,6 +7,7 @@
 #if SUPPORTS_JSON_CONFIG && INCLUDE_RULES_ENGINE
 
 #include <string.h>
+#include "../config/json_float.h"  // 9-digit floats (#130)
 #include "rules_engine.h"  // rulesNormalizeWarn (warn tri-state import, #425)
 
 #ifndef FLASHMEM   // Teensy-only attribute: cold code in flash, not RAM1
@@ -62,7 +63,7 @@ bool valOf(const NameMap (&m)[N], const char* s, uint8_t& out) {
 // "warnLo"/"warnHi" applies.
 static FLASHMEM void exportWarnSide(JsonObject obj, const char* key, const Rule& r, bool hiSide, float value) {
     switch (ruleWarnMode(r, hiSide)) {
-        case RULE_WARN_SET:  obj[key] = value; break;
+        case RULE_WARN_SET:  jsonSetFloat(obj, key, value); break;
         case RULE_WARN_NONE: obj[key] = nullptr; break;
         case RULE_WARN_AUTO: default: /* key omitted */ break;
     }
@@ -73,9 +74,9 @@ FLASHMEM void rulesExportRule(JsonObject obj, const Rule& r) {
     obj["input"]      = r.sourceInput;
     obj["condition"]  = nameOf(CONDITIONS, r.condition);
     obj["severity"]   = nameOf(SEVERITIES, r.severity);
-    obj["limitLo"]    = r.limitLo;
-    obj["limitHi"]    = r.limitHi;
-    obj["hysteresis"] = r.hysteresis;
+    jsonSetFloat(obj, "limitLo", r.limitLo);
+    jsonSetFloat(obj, "limitHi", r.limitHi);
+    jsonSetFloat(obj, "hysteresis", r.hysteresis);
     obj["warmupMs"]   = r.warmupMs;
     obj["debounceMs"] = r.debounceMs;
     obj["enabled"]    = (r.flags & RULE_FLAG_ENABLED) != 0;

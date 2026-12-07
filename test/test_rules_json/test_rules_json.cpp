@@ -77,6 +77,27 @@ static Action roundTripAction(const Action& in, bool* ok = nullptr) {
 
 // --- Rule round-trips ---------------------------------------------------
 
+// #130: a limit that isn't a short decimal survives export bit for bit. 80 psi
+// is stored as 5.5157957 bar; at ArduinoJson's 6 digits it dumped as 5.51580,
+// and a client sending that back wrote a different float.
+static void test_rule_limits_keep_every_bit(void) {
+    Rule in{};
+    in.id = 3;
+    in.sourceInput = 14;
+    in.condition = RULE_OUTSIDE_BAND;
+    in.severity = RULE_SEV_ALARM;
+    in.limitLo = 1.0f / 3.0f;
+    in.limitHi = 80.0f / 14.5038f;
+    in.hysteresis = 0.1f;
+    in.flags = RULE_FLAG_ENABLED;
+    bool ok = false;
+    Rule out = roundTripRule(in, &ok);
+    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_EQUAL_MEMORY(&in.limitLo, &out.limitLo, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&in.limitHi, &out.limitHi, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&in.hysteresis, &out.hysteresis, sizeof(float));
+}
+
 static void test_rule_outside_band_roundtrip(void) {
     Rule in = makeRule(RULE_OUTSIDE_BAND, -1.0f, 100.0f, RULE_SEV_ALARM);
     bool ok = false;
@@ -584,5 +605,6 @@ int main(int, char**) {
     RUN_TEST(test_action_single_member_omits_rules_array);
     RUN_TEST(test_action_legacy_rule_key_still_imports);
     RUN_TEST(test_action_rules_array_edge_cases);
+    RUN_TEST(test_rule_limits_keep_every_bit);
     return UNITY_END();
 }
