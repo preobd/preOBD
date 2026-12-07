@@ -84,6 +84,34 @@ static int system_pins(int argc, const char* const* argv, int /*tokenIndex*/) {
     return 0;
 }
 
+#if INCLUDE_SD_LOGGING
+// The logger's own state plus the card's. Built here, not in the format, so
+// the format needs nothing from transports/ (#692). Never touches the card.
+static FLASHMEM void sdStatusSnapshot(SdStatusSnapshot& out) {
+    out.supported   = true;
+    out.mounted     = isSDInitialized();
+    out.enabled     = outputIsEnabled(outputFind(FMT_CSV, OTK_SD));
+    out.configMode  = isInConfigMode();
+    // sdMediaKnownGone() as well: re-enabling the output clears the logger's
+    // own latch, but the card is still gone (mounts happen at boot only).
+    out.cardRemoved = sdLogCardRemoved() || sdMediaKnownGone();
+    out.faulted     = sdLogIsFaulted();
+    out.fileOpen    = sdLogIsActive();
+    const char* name = sdLogFileName();
+    out.fileName    = strcmp(name, "(none)") ? name : nullptr;
+    out.rows        = sdLogRowsWritten();
+    out.errors      = sdLogWriteErrors();
+    // Estimate rather than re-read: see sdCapacityAtMount(). Undercounts by
+    // under one cluster per file, and misses anything else written to the card
+    // (a JSON config save), which is fine for "how much room is left".
+    uint64_t freeBytes = 0, totalBytes = 0;
+    out.capacityKnown = sdCapacityAtMount(freeBytes, totalBytes);
+    const uint64_t used = sdLogBytesWritten();
+    out.freeBytes  = freeBytes > used ? freeBytes - used : 0;
+    out.totalBytes = totalBytes;
+}
+#endif
+
 // SYSTEM SD [JSON] (#536): is the drive being logged? Read-only, RUN-legal,
 // never bumps configGeneration, never touches the card — the app polls it
 // while its System tab is open. SYSTEM DIAG HW is the probing version.
@@ -98,7 +126,7 @@ static FLASHMEM int system_sd(int argc, const char* const* argv, int /*tokenInde
     SdStatusSnapshot s;
     memset(&s, 0, sizeof(s));
 #if INCLUDE_SD_LOGGING
-    sdLogStatusSnapshot(s);
+    sdStatusSnapshot(s);
 #endif
     if (json) {
 #if SUPPORTS_JSON_EXPORT

@@ -26,6 +26,8 @@
 #include "buses/serial_manager.h"   // also HW_SERIAL<n>: port number -> core UART object
 #include "buses/pinctrl/pin_registry.h"
 #include "transports/sd_manager.h"
+#include "transports/sd_log_file.h"
+#include "outputs/formats/output_sdlog.h"   // sdLogSetSink (#692)
 #include "inputs/input.h"
 #include "inputs/input_manager.h"
 #include "inputs/pressure_reference.h"
@@ -648,6 +650,9 @@ void setup() {
 
     // Initialize SD card (shared by SD logging and JSON config)
     initSD();
+    #if INCLUDE_SD_LOGGING
+    sdLogSetSink(sdLogFile());   // the SD logger writes its files on the card (#692)
+    #endif
 
     // Initialize input manager (loads from EEPROM or config.h)
     bool eepromConfigLoaded = initInputManager();

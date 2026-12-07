@@ -118,7 +118,12 @@ public:
         return n;
     }
     size_t print(char c) { return write(static_cast<uint8_t>(c)); }
+    size_t print(const __FlashStringHelper* s) { return print(reinterpret_cast<const char*>(s)); }
+    size_t print(unsigned long v) {   // the SD logger's millis column (#692)
+        char b[24]; snprintf(b, sizeof(b), "%lu", v); return print(b);
+    }
     size_t println(const char* s) { return print(s) + print('\n'); }
+    size_t println(const __FlashStringHelper* s) { return print(s) + print('\n'); }
     size_t println() { return print('\n'); }
 };
 

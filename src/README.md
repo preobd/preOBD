@@ -19,7 +19,7 @@ outputs/      DESTINATIONS  table/      the output coordinator
    │                        annunciator/ built-in: buzzer, RGB LED
    │
 transports/   CARRY         what carries an output's or the console's bytes:
-   │                        framed nRF link, ESP32 Bluetooth, serial stream, SD mount
+   │                        framed nRF link, ESP32 Bluetooth, serial stream, SD mount + log files
    │
 buses/        SHARE         I2C, SPI, CAN, UARTs, each started once for everyone who
    │                        needs it; which buses the config needs; pin ownership (pinctrl/)

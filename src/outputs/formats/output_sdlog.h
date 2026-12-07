@@ -30,9 +30,10 @@ uint16_t    sdLogWriteErrors();
 uint64_t    sdLogBytesWritten();  // all files this session, for the free-space estimate
 
 #if INCLUDE_SD_LOGGING
-// SYSTEM SD / SYSTEM SD JSON (#536). Never touches the card.
-struct SdStatusSnapshot;
-void sdLogStatusSnapshot(SdStatusSnapshot& out);
+// Where the files go: main.cpp passes the SD card's (transports/sd_log_file.h).
+// Without one the logger behaves as with no card mounted (#692).
+class LogFileSink;
+void sdLogSetSink(LogFileSink* sink);
 #endif
 
 #endif // OUTPUT_SDLOG_H

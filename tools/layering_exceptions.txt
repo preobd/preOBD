@@ -316,5 +316,6 @@ transports -> core          # was storage -> core (4; now from sd_manager.cpp):
 # including that layer (the check prints a NOTE for a line that matches
 # nothing). Format: FORMATS <path under src/> -> <hal|transports>
 # ---------------------------------------------------------------------------
+# None left: the SD logger, the last one, writes through core/log_file_sink.h
+# since #692. A new line here is a §14.10 violation to justify, not a fix.
 
-FORMATS outputs/formats/output_sdlog.cpp -> transports       # #616: sd_fs.h, sd_manager.h, sd_status_json.h (the status report moved here from formats/ in #616).

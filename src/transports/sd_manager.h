@@ -9,16 +9,12 @@
 
 #include <Arduino.h>
 #include "../config.h"
+#include "../core/log_file_sink.h"   // SD_WDT_WINDOW_MS, SD_WDT_TAG
 
 #if SUPPORTS_SD
 
-// Watchdog scope for card I/O. A single SD operation on a marginal or absent
-// card blocks for seconds inside the library while it retries, and RUN holds a
-// 2 s watchdog (#243), so every blocking card access sits inside
-//     WatchdogScope wd(SD_WDT_WINDOW_MS, SD_WDT_TAG);
-// or the board resets (#331). Scopes nest; see core/watchdog.h (#541).
-#define SD_WDT_WINDOW_MS 20000
-#define SD_WDT_TAG       "SD"
+// SD_WDT_WINDOW_MS / SD_WDT_TAG, the watchdog scope for card I/O, live in
+// core/log_file_sink.h so the SD logger (a format) can use them too (#692).
 
 // Does this platform's SD library expose a cheap liveness probe? Teensy's SD
 // wrapper does (SDClass::mediaPresent(), an SDIO status read on the builtin

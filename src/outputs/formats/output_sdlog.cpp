@@ -28,23 +28,16 @@
 
 #if INCLUDE_SD_LOGGING
 
-#include "../../transports/sd_fs.h"   // SD library for this platform (STM32: SDIO)
-#include "../../transports/sd_manager.h"
 #include "../../config/system_config.h"
 #include "../../core/watchdog.h"
 #include "../../core/hash.h"
+#include "../../core/log_file_sink.h"   // the file half: transports/sd_log_file.cpp (#692)
 #include "../../inputs/input_manager.h"
 #include "output_format.h"
-#include "../../transports/sd_status_json.h"
 
 #ifndef FLASHMEM
 #define FLASHMEM
 #endif
-
-// SD object is provided globally by SD.h
-
-// Highest sequence number expressible as LOG####.CSV.
-#define SDLOG_MAX_FILE_INDEX 9999
 
 // Rows a reopened file must produce before the logger trusts the card again
 // and re-arms its single retry. Without this, a card that faults on every row
@@ -55,10 +48,8 @@
 // effectively flush-per-row; it bounds the loss window on an abrupt power cut.
 #define SDLOG_FLUSH_INTERVAL_MS 1000
 
-static File     logFile;
-static SdWriter logOut(logFile);         // all header/row output goes through it (#583)
+static LogFileSink* sink = nullptr;     // set by main.cpp (sdLogSetSink)
 static char     logFileName[13];        // 8.3 name + NUL
-static uint16_t logFileIndex   = 0;     // last sequence number handed out
 static uint32_t logRowsWritten = 0;
 static uint16_t logWriteErrors = 0;
 static bool     logFaulted     = false; // latched: stop touching the card
@@ -70,7 +61,8 @@ static uint32_t lastFlushMs    = 0;
 static bool     reopenUsed     = false;
 static uint16_t rowsSinceReopen = 0;
 static bool     wasInConfig    = false;
-static uint64_t closedFileBytes = 0;   // sizes of this session's closed files (#536)
+
+static inline bool fileOpen() { return sink && sink->isOpen(); }
 
 static void openLogFile();
 static void handleCardRemoved();
@@ -121,48 +113,9 @@ static uint32_t computeColumnSignature() {
     return sig;
 }
 
-static FLASHMEM void closeLogFile() {
-    if (logFile) {
-        // flush()/close() are card I/O and block for seconds on a card that has
-        // gone away — this is a closing path, so it is exactly when the card is
-        // most likely to be missing. Widen the watchdog around it (#331).
-        WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);
-        logFile.flush();
-        closedFileBytes += logFile.position();
-        logFile.close();
-    }
-}
-
-/**
- * Claim the next unused LOG####.CSV.
- *
- * Sequential rather than millis()-derived: millis() restarts at 0 every boot,
- * so the old scheme regenerated the same name after a power cycle and
- * FILE_WRITE appended, interleaving two drives in one file. It also produced a
- * 10-character basename once millis() reached 100000, which the SD library's
- * 8.3 short-name limit rejects outright — enabling logging more than ~100 s
- * after boot silently never started.
- *
- * logFileIndex persists across calls so a rotation or a re-enable resumes the
- * scan instead of restarting it.
- */
-static FLASHMEM bool claimNextFileName(char* name, size_t len) {
-    // A card holding thousands of logs makes this a long run of SD lookups;
-    // widen the watchdog for the scan the same way initSD() does for begin().
-    WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);
-
-    bool found = false;
-    for (uint16_t i = logFileIndex + 1; i <= SDLOG_MAX_FILE_INDEX; i++) {
-        snprintf(name, len, "LOG%04u.CSV", (unsigned)i);
-        if (!SD.exists(name)) {
-            logFileIndex = i;
-            found = true;
-            break;
-        }
-        watchdogReset();
-    }
-
-    return found;
+// Flush and close; the sink widens the watchdog around both (#331).
+static void closeLogFile() {
+    if (sink) sink->close(true);
 }
 
 static FLASHMEM void writeHeader() {
@@ -170,31 +123,31 @@ static FLASHMEM void writeHeader() {
     // byte-identical to what this module wrote before the wide format landed,
     // which is the whole point of keeping the mode available.
     if (openFileFormat == SDLOG_FORMAT_LONG) {
-        logOut.println(F(SDLOG_LONG_HEADER));
+        sink->println(F(SDLOG_LONG_HEADER));
         return;
     }
 
-    logOut.print(F("millis"));
+    sink->print(F("millis"));
 
     for (uint8_t i = 0; i < MAX_INPUTS; i++) {
         if (!logsThisInput(i)) continue;
 
-        logOut.print(',');
-        logOut.print(inputs[i].abbrName);
+        sink->print(',');
+        sink->print(inputs[i].abbrName);
 
         char unitBuf[UNIT_FIELD_LEN];
         formatUnitSymbol(unitBuf, sizeof(unitBuf), getUnitStringByIndex(inputs[i].unitsIndex));
         if (unitBuf[0] != '\0') {
-            logOut.print('_');
+            sink->print('_');
             // A symbol carrying a comma would split the column; none in the
             // registry does today, but the header must stay parseable.
             for (char* p = unitBuf; *p; p++) {
-                logOut.print(*p == ',' ? '_' : *p);
+                sink->print(*p == ',' ? '_' : *p);
             }
         }
     }
 
-    logOut.println();
+    sink->println();
 }
 
 static FLASHMEM void openLogFile() {
@@ -202,7 +155,7 @@ static FLASHMEM void openLogFile() {
 
     closeLogFile();   // never leak the previous handle over a re-init
 
-    if (!isSDInitialized()) {
+    if (!sink || !sink->mounted()) {
         // Latch rather than warn once per sample interval for the rest of the
         // drive. The card is only ever mounted by initSD() at boot, so it
         // cannot appear later; re-enabling the output resets this.
@@ -214,28 +167,24 @@ static FLASHMEM void openLogFile() {
     // Built locally and copied in only once the file exists, so a failed open
     // never leaves SYSTEM SD naming a file preOBD did not create (#536).
     char name[sizeof(logFileName)];
-    if (!claimNextFileName(name, sizeof(name))) {
-        msg.debug.error(TAG_SD, "SD log names exhausted (LOG%04u.CSV) - logging halted",
-                        (unsigned)SDLOG_MAX_FILE_INDEX);
-        logFaulted = true;
-        return;
-    }
-
-    logFile = SD.open(name, FILE_WRITE);
-    if (!logFile) {
-        msg.debug.error(TAG_SD, "Failed to create log file %s", name);
+    bool exhausted = false;
+    if (!sink->openNext(name, sizeof(name), exhausted)) {
+        if (exhausted) {
+            msg.debug.error(TAG_SD, "SD log names exhausted (LOG9999.CSV) - logging halted");
+        } else {
+            msg.debug.error(TAG_SD, "Failed to create log file %s", name);
+        }
         logFaulted = true;
         return;
     }
     memcpy(logFileName, name, sizeof(logFileName));
-    logOut.reset();
 
     // Latch the layout for this file's lifetime — writeHeader() branches on it,
     // and a file cannot hold both layouts.
     openFileFormat  = sdLogLayout();
     writeHeader();
     columnSignature = computeColumnSignature();
-    logFile.flush();
+    sink->sync();
     lastFlushMs = millis();
 
     msg.debug.info(TAG_SD, "Logging to: %s (%s)", logFileName,
@@ -252,13 +201,13 @@ static FLASHMEM void openLogFile() {
  */
 static FLASHMEM void handleWriteError() {
     logWriteErrors++;
-    logFile.clearWriteError();
+    sink->clearError();
     closeLogFile();
 
     // Tell "card yanked" apart from "write failed on a card that is still
     // here": a reopen needs a card to reopen onto, and burning a filename scan
     // on an empty slot is seconds of blocked loop() for nothing.
-    if (!sdMediaPresent()) {
+    if (!sink->mediaPresent()) {
         handleCardRemoved();
         return;
     }
@@ -275,7 +224,7 @@ static FLASHMEM void handleWriteError() {
     rowsSinceReopen = 0;
     openLogFile();
 
-    if (!logFile) {
+    if (!fileOpen()) {
         logFaulted = true;
         msg.debug.error(TAG_SD, "SD reopen failed - logging halted");
     }
@@ -295,18 +244,11 @@ static FLASHMEM void handleCardRemoved() {
                     logFileName[0] ? logFileName : "(no file)",
                     (unsigned long)logRowsWritten);
 
-    // close() rather than closeLogFile(): having just established the card is
-    // gone, the flush() closeLogFile() does first is both redundant (close()
-    // syncs anyway) and the single most dangerous call available — a cache
-    // flush to a dead card is what blocks past even the wide window. What makes
-    // the remaining close() survivable is that maybeFlush() runs at the end of
-    // every row, so the block cache is normally already clean when removal is
-    // detected; that is load-bearing, not incidental.
-    if (logFile) {
-        WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);
-        closedFileBytes += logFile.position();   // in the handle, no card I/O
-        logFile.close();
-    }
+    // No flush first: a cache flush to a dead card is what blocks longest (see
+    // LogFileSink::close). What makes the close survivable is that maybeFlush()
+    // runs at the end of every row, so the block cache is normally already
+    // clean when removal is detected; that is load-bearing, not incidental.
+    if (sink) sink->close(false);
 
     logFaulted     = true;
     logCardRemoved = true;
@@ -327,18 +269,18 @@ static void writeRow(uint32_t now) {
             char unitBuf[UNIT_FIELD_LEN];
             formatUnitSymbol(unitBuf, sizeof(unitBuf), getUnitStringByIndex(inputs[i].unitsIndex));
 
-            logOut.print((unsigned long)now);
-            logOut.print(',');
-            logOut.print(inputs[i].abbrName);
-            logOut.print(',');
-            logOut.print(valBuf);
-            logOut.print(',');
-            logOut.print(unitBuf);
-            logOut.println();
+            sink->print((unsigned long)now);
+            sink->print(',');
+            sink->print(inputs[i].abbrName);
+            sink->print(',');
+            sink->print(valBuf);
+            sink->print(',');
+            sink->print(unitBuf);
+            sink->println();
         }
         logRowsWritten++;   // counts samples, not lines, in both layouts
     } else {
-        logOut.print((unsigned long)now);
+        sink->print((unsigned long)now);
 
         for (uint8_t i = 0; i < MAX_INPUTS; i++) {
             if (!logsThisInput(i)) continue;
@@ -346,11 +288,11 @@ static void writeRow(uint32_t now) {
             char valBuf[VALUE_FIELD_LEN];
             formatValueField(valBuf, sizeof(valBuf),
                              convertFromBaseUnits(inputs[i].value, inputs[i].unitsIndex));
-            logOut.print(',');
-            logOut.print(valBuf);
+            sink->print(',');
+            sink->print(valBuf);
         }
 
-        logOut.println();
+        sink->println();
         logRowsWritten++;
     }
 
@@ -360,10 +302,9 @@ static void writeRow(uint32_t now) {
 }
 
 static void maybeFlush(uint32_t now) {
-    if (logFile && (now - lastFlushMs >= SDLOG_FLUSH_INTERVAL_MS)) {
-        WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);   // flush() blocks for seconds on a bad card
-        lastFlushMs = now;
-        if (!sdFlush(logFile)) handleWriteError();
+    if (fileOpen() && (now - lastFlushMs >= SDLOG_FLUSH_INTERVAL_MS)) {
+        lastFlushMs = now;   // the sink holds the watchdog window: a bad card blocks for seconds
+        if (!sink->sync()) handleWriteError();
     }
 }
 
@@ -385,7 +326,7 @@ FLASHMEM void initSDLog(uint8_t id) {
     // then roll to a second file the moment they add another input. Warn about
     // a missing card at enable time regardless, since that is when someone is
     // watching the console.
-    if (!isSDInitialized()) {
+    if (!sink || !sink->mounted()) {
         msg.debug.warn(TAG_SD, "SD logging enabled but no card mounted");
     }
 }
@@ -412,9 +353,8 @@ void updateSDLog() {
     // log. Flush on the way in so whatever was recorded in RUN is durable.
     if (isInConfigMode()) {
         if (!wasInConfig) {
-            if (logFile) {
-                WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);
-                logFile.flush();
+            if (fileOpen()) {
+                sink->sync();   // result ignored, as before: the next row's checks see a bad card
                 lastFlushMs = now;
             }
             wasInConfig = true;
@@ -442,7 +382,7 @@ void updateSDLog() {
     // Nothing routed to SD: a file of bare timestamps is not worth a filename.
     // Close any open one rather than rolling a new empty file every tick.
     if (countLoggedInputs() == 0) {
-        if (logFile) {
+        if (fileOpen()) {
             closeLogFile();
             msg.debug.info(TAG_SD, "No inputs routed to SD - stopped logging");
         }
@@ -465,12 +405,12 @@ void updateSDLog() {
     // is present and refusing writes (full, worn out). Platforms whose SD
     // library exposes no probe (SD_HAS_MEDIA_PROBE 0: ESP32 or any non-Teensy
     // board with an external card wired in) keep the old exposure.
-    if (isSDInitialized() && !sdMediaPresent()) {
+    if (sink && sink->mounted() && !sink->mediaPresent()) {
         handleCardRemoved();
         return;
     }
 
-    if (!logFile) {
+    if (!fileOpen()) {
         openLogFile();                      // first row of the session
     } else if (sdLogLayout() != openFileFormat) {
         msg.debug.info(TAG_SD, "Log format changed - starting new file");
@@ -483,11 +423,11 @@ void updateSDLog() {
         msg.debug.info(TAG_SD, "Logged input set changed - starting new file");
         openLogFile();
     }
-    if (!logFile) return;
+    if (!fileOpen()) return;
 
     writeRow(now);
 
-    if (sdWriteFailed(logFile) || logOut.shortWrite()) {
+    if (sink->writeFailed()) {
         handleWriteError();
         return;
     }
@@ -496,7 +436,7 @@ void updateSDLog() {
 }
 
 FLASHMEM void closeSDLog() {
-    if (logFile) {
+    if (fileOpen()) {
         closeLogFile();
         msg.debug.info(TAG_SD, "Log file closed: %s (%lu rows)",
                        logFileName, (unsigned long)logRowsWritten);
@@ -505,39 +445,15 @@ FLASHMEM void closeSDLog() {
 
 // ===== Status reporting (SYSTEM DIAG HW) =====
 
-bool sdLogIsActive()          { return (bool)logFile && !logFaulted; }
+bool sdLogIsActive()          { return fileOpen() && !logFaulted; }
 bool sdLogIsFaulted()         { return logFaulted; }
 bool sdLogCardRemoved()       { return logCardRemoved; }
 const char* sdLogFileName()   { return logFileName[0] ? logFileName : "(none)"; }
 uint32_t sdLogRowsWritten()   { return logRowsWritten; }
 uint16_t sdLogWriteErrors()   { return logWriteErrors; }
-// position(), not size(): every log file is new and written sequentially, so
-// they agree, but on ESP32 size() stat()s the card after a write and position()
-// is in memory on both platforms. The status poll must not touch the card.
-uint64_t sdLogBytesWritten()  { return closedFileBytes + (logFile ? (uint64_t)logFile.position() : 0); }
+uint64_t sdLogBytesWritten()  { return sink ? sink->bytesWritten() : 0; }
 
-FLASHMEM void sdLogStatusSnapshot(SdStatusSnapshot& out) {
-    out.mounted     = isSDInitialized();
-    out.enabled     = outputIsEnabled(outputFind(FMT_CSV, OTK_SD));
-    out.configMode  = isInConfigMode();
-    // sdMediaKnownGone() as well: re-enabling the output clears the logger's
-    // own latch, but the card is still gone (mounts happen at boot only).
-    out.supported   = true;
-    out.cardRemoved = logCardRemoved || sdMediaKnownGone();
-    out.faulted     = logFaulted;
-    out.fileOpen    = sdLogIsActive();
-    out.fileName    = logFileName[0] ? logFileName : nullptr;
-    out.rows        = logRowsWritten;
-    out.errors      = logWriteErrors;
-    // Estimate rather than re-read: see sdCapacityAtMount(). Undercounts by
-    // under one cluster per file, and misses anything else written to the card
-    // (a JSON config save), which is fine for "how much room is left".
-    uint64_t freeBytes = 0, totalBytes = 0;
-    out.capacityKnown = sdCapacityAtMount(freeBytes, totalBytes);
-    const uint64_t used = sdLogBytesWritten();
-    out.freeBytes  = freeBytes > used ? freeBytes - used : 0;
-    out.totalBytes = totalBytes;
-}
+void sdLogSetSink(LogFileSink* s) { sink = s; }
 
 #else
 
