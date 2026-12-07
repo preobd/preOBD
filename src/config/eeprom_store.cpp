@@ -65,6 +65,20 @@ FLASHMEM bool FlashEeprom::commit() {
     return ok;
 }
 
+#endif // ARDUINO_ARCH_STM32
+
+#if defined(ESP32)
+
+FLASHMEM bool eepromStoreBegin() {
+    if (EEPROM.begin(EEPROM_TOTAL_BYTES)) return true;
+    msg.control.println(F("ERROR: EEPROM store failed to start, configuration will not load or save"));
+    return false;
+}
+
+#endif // ESP32
+
+#if EEPROM_STORE_COMMITS
+
 static uint8_t s_batchDepth = 0;
 static bool s_commitFailed = false;
 
@@ -73,7 +87,13 @@ EepromBatch::EepromBatch() {
 }
 
 EepromBatch::~EepromBatch() {
-    if (--s_batchDepth == 0 && !EEPROM.commit()) {
+    if (--s_batchDepth != 0) return;
+#if defined(ESP32)
+    // ESP32's commit() writes the buffer to flash: not instant, and it
+    // stalls the core's flash cache like the STM32 erase above.
+    WatchdogScope wd(EEPROM_WDT_WINDOW_MS, "FLASH");
+#endif
+    if (!EEPROM.commit()) {
         s_commitFailed = true;
         msg.control.println(F("ERROR: flash write failed, configuration NOT saved"));
     }
@@ -81,4 +101,4 @@ EepromBatch::~EepromBatch() {
 
 bool eepromCommitFailed() { return s_commitFailed; }
 
-#endif
+#endif // EEPROM_STORE_COMMITS

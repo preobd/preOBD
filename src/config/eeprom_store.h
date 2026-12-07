@@ -3,6 +3,12 @@
  *
  * On AVR, Teensy and ESP32 this is the core's EEPROM library, unchanged.
  *
+ * ESP32's library keeps the store in a RAM buffer that begin() allocates and
+ * loads from flash; until begin() runs, get() and put() do nothing at all.
+ * put() edits the buffer only, and commit() writes it to flash. So on ESP32
+ * eepromStoreBegin() must run before the first read, and a save is durable
+ * only once its batch commits (#704).
+ *
  * STM32 has no EEPROM. The STM32duino library emulates one in a flash
  * sector, but its EEPROM.put() erases and rewrites that whole sector for
  * every byte (a 128 KB sector on the F405, ~1-2 s each), and every byte read
@@ -13,7 +19,7 @@
  *
  * Writers wrap a save in an EepromBatch. The outermost batch to close
  * commits, so `SAVE` (inputs + system config) costs one erase, not two.
- * On every other platform a batch does nothing: their put() is durable.
+ * On AVR and Teensy a batch does nothing: their put() is durable.
  */
 
 #ifndef EEPROM_STORE_H
@@ -68,13 +74,29 @@ extern FlashEeprom EEPROM;
 #include <EEPROM.h>
 #endif
 
+// Stores whose put() isn't durable until a commit (see the top of this file).
+#if defined(ARDUINO_ARCH_STM32) || defined(ESP32)
+#define EEPROM_STORE_COMMITS 1
+#else
+#define EEPROM_STORE_COMMITS 0
+#endif
+
+// Readies the store before the first read: allocates and loads ESP32's
+// buffer. False (and says so) if that failed; then nothing loads or saves.
+// Does nothing elsewhere.
+#if defined(ESP32)
+bool eepromStoreBegin();
+#else
+inline bool eepromStoreBegin() { return true; }
+#endif
+
 // Groups EEPROM writes into one commit (see the top of this file).
 // The commit happens when the outermost batch closes, after the save
 // functions inside it have returned, so whoever opened that batch checks
 // eepromCommitFailed() before reporting success.
 class EepromBatch {
 public:
-#if defined(ARDUINO_ARCH_STM32)
+#if EEPROM_STORE_COMMITS
     EepromBatch();
     ~EepromBatch();
 #else
@@ -87,7 +109,7 @@ private:
 
 // True if the last outermost EepromBatch failed to write flash. Always false
 // where put() is durable.
-#if defined(ARDUINO_ARCH_STM32)
+#if EEPROM_STORE_COMMITS
 bool eepromCommitFailed();
 #else
 inline bool eepromCommitFailed() { return false; }

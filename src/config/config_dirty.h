@@ -27,8 +27,7 @@
  * JSON): a call between the bump and the mutation would cache the old answer.
  *
  * Off without the framed transport (nothing to report it to; mega2560 costs
- * nothing) and on ESP32 until #704: SAVE doesn't persist there, so the bit
- * would read clean after a save that wrote nothing.
+ * nothing).
  */
 
 #ifndef CONFIG_DIRTY_H
@@ -38,7 +37,7 @@
 #include <stddef.h>
 
 #ifndef INCLUDE_CONFIG_DIRTY
-#if INCLUDE_FRAMED_TRANSPORT && !defined(ESP32)
+#if INCLUDE_FRAMED_TRANSPORT
 #define INCLUDE_CONFIG_DIRTY 1
 #else
 #define INCLUDE_CONFIG_DIRTY 0

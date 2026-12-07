@@ -8,13 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `SYSTEM STATUS` says whether there are unsaved changes (`Unsaved changes: yes|no`): it compares the configuration with what the next boot would load, so changing a setting and changing it back reads as saved; Bluetooth clients get the same answer from the status frame and `SYSTEM DUMP JSON` (not yet on the Mega or the ESP32-S3)
+- `SYSTEM STATUS` says whether there are unsaved changes (`Unsaved changes: yes|no`): it compares the configuration with what the next boot would load, so changing a setting and changing it back reads as saved; Bluetooth clients get the same answer from the status frame and `SYSTEM DUMP JSON` (not on the Mega)
 
 ### Changed
 - `RULE LIST`, `RULE <id>` and `INFO <pin> ALARM` show limits, hysteresis, warning edges and the live reading in base units (°C, bar, ...) with the base unit's label, the same units the commands take, so a row can be typed back in as it reads
 - Console text no longer uses the memory the Mega and the Teensy 4 are short of: on the Mega the 64 KB of flash that tables and strings must fit in goes from 34 B to 34.8 KB free, and on Teensy 4 the stack gains about 40 KB (teensy41 44 KB → 85 KB, teensy40 83 KB → 123 KB)
 
 ### Fixed
+- ESP32-S3: `SAVE` keeps the configuration across a reboot; before, it reported success but wrote nothing, so every boot started from defaults
 - `SYSTEM DUMP JSON` writes rule limits, hysteresis, alarm and warning values and the sea-level pressure with every digit they need, so a value read from it and sent back sets exactly what was there; before, 80 psi (5.5157957 bar) came back as 5.51580 and the configuration then read as changed
 - A long console reply over Bluetooth no longer stops the outputs while it is sent: the `SYSTEM DUMP JSON` the app sends on connect used to leave a gap of about 2 seconds in every output (CAN, OBD answers, SD log); measured on the bench, a PREOBD output at 50 ms kept the same spacing during the dump as at rest (`BUS SERIAL 1` shows the reply queue's use)
 - SD logging on the Feather STM32F405 no longer overwrites earlier log files or drops values from rows: the card now runs at 6 MHz, a card read or write that fails is repeated (`SYSTEM SD` shows the count as `retries`), and on every board a new log never replaces an existing file, even when the card can't be read; measured on the bench, 9 of 20 restarts damaged a log before and none after

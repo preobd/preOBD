@@ -332,6 +332,9 @@ void setup() {
     Serial.begin(115200);
     while (!Serial && millis() < 3000) {};  // Wait up to 3 seconds for serial
 
+    // ESP32's EEPROM reads nothing until its buffer exists (#704).
+    eepromStoreBegin();
+
     // Initialize system config (loads from EEPROM or uses defaults from config.h)
     // MUST happen before routingApplyConfig() so it applies the stored transports
     initSystemConfig();
