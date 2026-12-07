@@ -46,6 +46,7 @@ struct SdStatusSnapshot {
     const char* fileName;       // nullptr when no file has been opened
     uint32_t    rows;
     uint16_t    errors;
+    uint32_t    retries;        // sector transfers repeated since boot (#700): sdTransferRetries()
     bool        capacityKnown;  // false: no card, or no capacity call on this platform
     uint64_t    freeBytes;      // at mount, minus what the logger wrote since
     uint64_t    totalBytes;

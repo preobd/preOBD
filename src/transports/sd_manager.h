@@ -66,6 +66,11 @@ bool sdMediaPresent();
 // never the card, so a status poll can call it.
 bool sdMediaKnownGone();
 
+// Sector transfers that failed and were repeated since boot (#700). Nonzero
+// only on boards that retry (STM32 SDIO: SD_DISK_RETRY); a rising count means
+// the SDIO link is losing data to interrupts. Reads a counter, never the card.
+uint32_t sdTransferRetries();
+
 #else
 
 // Stub functions when SD is not available on this board. sdMediaPresent() is
@@ -77,6 +82,7 @@ inline bool isSDInitialized() { return false; }
 inline bool sdCapacityAtMount(uint64_t&, uint64_t&) { return false; }
 inline bool sdMediaPresent() { return false; }
 inline bool sdMediaKnownGone() { return false; }
+inline uint32_t sdTransferRetries() { return 0; }
 
 #endif
 

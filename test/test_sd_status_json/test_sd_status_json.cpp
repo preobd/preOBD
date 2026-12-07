@@ -47,7 +47,7 @@ static void test_build_without_sd_logging(void) {
     serializeJson(doc, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING(
         "{\"sd\":{\"state\":\"none\",\"file\":null,\"rows\":0,"
-        "\"errors\":0,\"freeMB\":null,\"totalMB\":null}}", buf);
+        "\"errors\":0,\"retries\":0,\"freeMB\":null,\"totalMB\":null}}", buf);
 }
 
 static void test_no_card_wins_over_everything(void) {
@@ -106,7 +106,20 @@ static void test_json_logging(void) {
     serializeJson(doc, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING(
         "{\"sd\":{\"state\":\"logging\",\"file\":\"LOG0042.CSV\",\"rows\":12400,"
-        "\"errors\":0,\"freeMB\":14532,\"totalMB\":15931}}", buf);
+        "\"errors\":0,\"retries\":0,\"freeMB\":14532,\"totalMB\":15931}}", buf);
+}
+
+// Retries are a link-health count, reported whatever the state (#700)
+static void test_json_reports_retries(void) {
+    SdStatusSnapshot s = logging();
+    s.retries = 7;
+    JsonDocument doc;
+    sdStatusToJson(s, doc.to<JsonObject>());
+    TEST_ASSERT_EQUAL_UINT32(7, doc["sd"]["retries"].as<uint32_t>());
+    s.faulted = true;
+    doc.clear();
+    sdStatusToJson(s, doc.to<JsonObject>());
+    TEST_ASSERT_EQUAL_UINT32(7, doc["sd"]["retries"].as<uint32_t>());
 }
 
 static void test_json_removed_has_null_sizes(void) {
@@ -158,6 +171,7 @@ int main(int, char**) {
     RUN_TEST(test_config_mode_is_idle_with_file_open);
     RUN_TEST(test_enabled_without_file_is_idle);
     RUN_TEST(test_json_logging);
+    RUN_TEST(test_json_reports_retries);
     RUN_TEST(test_json_removed_has_null_sizes);
     RUN_TEST(test_json_unknown_capacity_and_no_file);
     RUN_TEST(test_state_names);

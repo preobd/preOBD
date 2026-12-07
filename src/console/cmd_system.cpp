@@ -101,6 +101,7 @@ static FLASHMEM void sdStatusSnapshot(SdStatusSnapshot& out) {
     out.fileName    = strcmp(name, "(none)") ? name : nullptr;
     out.rows        = sdLogRowsWritten();
     out.errors      = sdLogWriteErrors();
+    out.retries     = sdTransferRetries();
     // Estimate rather than re-read: see sdCapacityAtMount(). Undercounts by
     // under one cluster per file, and misses anything else written to the card
     // (a JSON config save), which is fine for "how much room is left".
@@ -158,6 +159,11 @@ static FLASHMEM int system_sd(int argc, const char* const* argv, int /*tokenInde
     msg.control.print(FTXT(" rows, "));
     msg.control.print(s.errors);
     msg.control.print(FTXT(" errors"));
+    if (s.retries) {   // only when the SDIO link has had to repeat a transfer (#700)
+        msg.control.print(FTXT(", "));
+        msg.control.print((unsigned long)s.retries);
+        msg.control.print(FTXT(" retries"));
+    }
     if (s.capacityKnown && state != SD_STATE_NOCARD && state != SD_STATE_REMOVED) {
         msg.control.print(FTXT(", "));
         msg.control.print((unsigned long)(s.freeBytes / 1000000ULL));

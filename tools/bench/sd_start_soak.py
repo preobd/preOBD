@@ -50,7 +50,7 @@ for c in range(1, cycles + 1):
     time.sleep(3.0)
     lines = talk(s, "RUN", secs)
     sd = [l for l in talk(s, "SYSTEM SD", 1.5) if l.startswith("SD:")]
-    errs = [l.strip() for l in lines if "[ERROR][SD]" in l]
+    errs = [l.strip() for l in lines if "[ERROR][SD]" in l]   # TRACE lines from an instrumented build too
     status = sd[0] if sd else "SD: (no reply)"
     if not status.startswith("SD: logging") and not errs:
         # Nothing was logged, so this cycle says nothing about failures

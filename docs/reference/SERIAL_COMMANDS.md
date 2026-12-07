@@ -712,7 +712,7 @@ SYSTEM SD
 SD: logging, LOG0042.CSV, 12400 rows, 0 errors, 15660 of 15699 MB free
 
 SYSTEM SD JSON
-{"sd":{"state":"logging","file":"LOG0042.CSV","rows":12400,"errors":0,"freeMB":15660,"totalMB":15699}}
+{"sd":{"state":"logging","file":"LOG0042.CSV","rows":12400,"errors":0,"retries":0,"freeMB":15660,"totalMB":15699}}
 ```
 
 - `state` is one of:
@@ -724,6 +724,7 @@ SYSTEM SD JSON
   - `idle`: enabled but not writing, because preOBD is in CONFIG mode or no input is routed to SD.
   - `logging`: writing rows.
 - `file` is the current or last log file (`null` before the first one). `rows` and `errors` count since logging was last enabled.
+- `retries` counts card reads and writes that failed and were repeated since boot. On the Feather STM32F405 the card's data transfers can be interrupted; preOBD repeats them, and a rising count means the card link is struggling. The text form shows it only when it isn't 0. It's always 0 on other boards.
 - `freeMB` and `totalMB` are decimal megabytes, as printed on the card. Free space is measured once at boot and then reduced by what preOBD writes, so it's an estimate. Both are `null` with no card, or after a removal.
 - Both forms are read-only: they work in RUN mode, never touch the card and don't count as configuration changes. A removal is noticed by the logger before its next write, so it shows up only while logging. `SYSTEM DIAG HW` checks the slot directly.
 - `SYSTEM SD JSON` is not available on the Arduino Mega (JSON is compiled out there), and the Mega has no SD logging, so `SYSTEM SD` answers `none`.

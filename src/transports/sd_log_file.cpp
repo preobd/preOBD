@@ -13,6 +13,8 @@
 #include "sd_fs.h"   // SD library for this platform (STM32: SDIO)
 #include "sd_manager.h"
 #include "../core/watchdog.h"
+#include "../core/message_api.h"
+#include "../core/log_tags.h"
 
 #ifndef FLASHMEM
 #define FLASHMEM
@@ -83,12 +85,19 @@ public:
         WatchdogScope window(SD_WDT_WINDOW_MS, SD_WDT_TAG);   // name scan + create are card I/O
         exhausted = false;
         char next[13];   // 8.3 + NUL
-        if (!claimNextName(next, sizeof(next))) { exhausted = true; return false; }
+        const NameScan scan = claimNextName(next, sizeof(next));
         if (len) {
             strncpy(name, next, len);
             name[len - 1] = '\0';
         }
-        file_ = SD.open(next, FILE_WRITE);
+        if (scan == NAME_EXHAUSTED) { exhausted = true; return false; }
+        if (scan == NAME_READ_ERROR) {
+            // Not "free": the card couldn't be read. Creating the file now could
+            // overwrite an existing log (#700), so fail and let the logger stop.
+            msg.debug.error(TAG_SD, "SD read failed checking %s - not creating a log", next);
+            return false;
+        }
+        file_ = openNew(next);
         short_ = false;
         return (bool)file_;
     }
@@ -139,16 +148,53 @@ private:
      * scan instead of restarting it. A card holding thousands of logs makes
      * this a long run of lookups, inside openNext()'s watchdog window.
      */
-    bool claimNextName(char* name, size_t len) {
+    enum NameScan : uint8_t { NAME_FREE, NAME_TAKEN, NAME_EXHAUSTED, NAME_READ_ERROR };
+
+    NameScan claimNextName(char* name, size_t len) {
         for (uint16_t i = index_ + 1; i <= SDLOG_MAX_FILE_INDEX; i++) {
             snprintf(name, len, "LOG%04u.CSV", (unsigned)i);
-            if (!SD.exists(name)) {
-                index_ = i;
-                return true;
+            switch (nameState(name)) {
+                case NAME_FREE:       index_ = i; return NAME_FREE;
+                case NAME_READ_ERROR: return NAME_READ_ERROR;
+                default:              break;   // NAME_TAKEN: try the next one
             }
             watchdogReset();
         }
-        return false;
+        return NAME_EXHAUSTED;
+    }
+
+    // Free, taken, or unreadable.
+    // STM32SD's SD.exists() returns false on ANY error, so a failed read of a
+    // directory sector looked like a free name, and the logger overwrote that
+    // log (#700). Ask FatFs directly and keep "no such file" apart from errors.
+    // Elsewhere SD.exists() is the only call, so openNew() never truncates:
+    // a false "free" there appends to a log instead of destroying it.
+    static NameScan nameState(const char* name) {
+#if defined(ARDUINO_ARCH_STM32)
+        FILINFO fi;
+        const FRESULT r = f_stat(name, &fi);
+        if (r == FR_NO_FILE) return NAME_FREE;
+        if (r == FR_OK)      return NAME_TAKEN;
+        return NAME_READ_ERROR;
+#else
+        return SD.exists(name) ? NAME_TAKEN : NAME_FREE;
+#endif
+    }
+
+    // Create a new, empty file without ever truncating one that exists (#700).
+    // STM32: FA_CREATE_NEW, so FatFs refuses an existing name; passing a mode
+    // other than FILE_WRITE also skips STM32SD's own exists() check, the one
+    // that turned a read error into FA_CREATE_ALWAYS. ESP32: its FILE_WRITE is
+    // "w", which truncates; FILE_APPEND creates a missing file the same way.
+    // Teensy: FILE_WRITE already appends.
+    static File openNew(const char* name) {
+#if defined(ARDUINO_ARCH_STM32)
+        return SD.open(name, FA_WRITE | FA_CREATE_NEW);
+#elif defined(ESP32)
+        return SD.open(name, FILE_APPEND);
+#else
+        return SD.open(name, FILE_WRITE);
+#endif
     }
 
     File     file_;

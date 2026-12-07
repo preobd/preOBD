@@ -67,6 +67,71 @@ static bool     sdCapacityKnown = false;
 static uint64_t sdFreeAtMount   = 0;
 static uint64_t sdTotalAtMount  = 0;
 
+#if defined(ARDUINO_ARCH_STM32) && defined(ARDUINO_FEATHER_F405)
+// SDIO CMD pull-up (#700). The SD spec requires one: CMD is undriven while the
+// bus turns around between a command and the card's response. The Feather F405
+// has no resistor on it and the core's pin map leaves PD2 floating
+// (LL_GPIO_PULL_NO). It was not the cause of #700 (that was FIFO overruns, see
+// below), but it is what the spec asks for and costs nothing. The core declares
+// this table WEAK; this one adds the internal pull-up.
+const PinMap PinMap_SD_CMD[] = {   // declared extern in the core's PeripheralPins.h
+    {PD_2, SDIO, STM_PIN_DATA(STM_MODE_AF_PP, LL_GPIO_PULL_UP, GPIO_AF12_SDIO)},
+    {NC,   NP,   0}
+};
+#endif
+
+// Transfers that failed and were repeated, since boot (#700). SYSTEM SD shows it.
+static uint32_t sdRetries = 0;
+
+#if defined(ARDUINO_ARCH_STM32) && defined(SD_DISK_RETRY)
+// Retry a failed sector transfer (#700). STM32SD moves SDIO data by polling,
+// without DMA, so an interrupt that outlasts the FIFO loses data: the HAL
+// reports RX_OVERRUN on a read or TX_UNDERRUN on a write, and FatFs fails the
+// call. A failed directory read made SD.exists() report a log as absent, and
+// the logger then overwrote it. A slower SDIO clock (SD_CLK_DIV in board.ini)
+// makes this rare; this makes the rest recoverable. Rewriting or rereading the
+// same sector is safe. The board.ini that sets SD_DISK_RETRY also passes
+// -Wl,--wrap=disk_read -Wl,--wrap=disk_write, so FatFs calls these.
+#include "bsp_sd.h"
+#include "diskio.h"
+
+#ifndef SD_DISK_RETRIES
+#define SD_DISK_RETRIES 3
+#endif
+
+extern "C" DRESULT __real_disk_read(BYTE pdrv, BYTE* buff, LBA_t sector, UINT count);
+extern "C" DRESULT __real_disk_write(BYTE pdrv, const BYTE* buff, LBA_t sector, UINT count);
+
+// After a failed transfer the card may still be finishing it; wait (bounded)
+// until it is back in the transfer state before trying again.
+static void sdWaitCardReady() {
+    const uint32_t t0 = millis();
+    while (BSP_SD_GetCardState() != MSD_OK && millis() - t0 < 250) {}
+}
+
+extern "C" DRESULT __wrap_disk_read(BYTE pdrv, BYTE* buff, LBA_t sector, UINT count) {
+    DRESULT r = __real_disk_read(pdrv, buff, sector, count);
+    for (int i = 0; r == RES_ERROR && i < SD_DISK_RETRIES; i++) {
+        sdRetries++;
+        sdWaitCardReady();
+        r = __real_disk_read(pdrv, buff, sector, count);
+    }
+    return r;
+}
+
+extern "C" DRESULT __wrap_disk_write(BYTE pdrv, const BYTE* buff, LBA_t sector, UINT count) {
+    DRESULT r = __real_disk_write(pdrv, buff, sector, count);
+    for (int i = 0; r == RES_ERROR && i < SD_DISK_RETRIES; i++) {
+        sdRetries++;
+        sdWaitCardReady();
+        r = __real_disk_write(pdrv, buff, sector, count);
+    }
+    return r;
+}
+#endif
+
+uint32_t sdTransferRetries() { return sdRetries; }
+
 #if defined(ARDUINO_ARCH_STM32)
 // ---------------------------------------------------------------------------
 // Bounded card handshake before SD.begin() (STM32 SDIO)

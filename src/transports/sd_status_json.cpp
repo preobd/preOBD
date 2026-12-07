@@ -33,6 +33,7 @@ FLASHMEM void sdStatusToJson(const SdStatusSnapshot& s, JsonObject out) {
     else                             sd["file"] = nullptr;
     sd["rows"] = s.rows;
     sd["errors"] = s.errors;
+    sd["retries"] = s.retries;
     // A pulled card's mount-time figure describes a card that is not there.
     const bool sized = s.capacityKnown && state != SD_STATE_NONE &&
                        state != SD_STATE_NOCARD && state != SD_STATE_REMOVED;
