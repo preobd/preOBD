@@ -4629,6 +4629,7 @@ const UPD_FATAL = {
 };
 const UPD_BUSY = 'Another device is sending an update to this board. Try again in a minute.';
 const UPD_RELINK_MS = 180000;             // give up reconnecting after this long
+const UPD_NO_LINK_MS = 12000;
 const UPD_INSTALL_MS = 300000;            // three test boots and a rollback fit in this
 
 const upd = {
@@ -4851,11 +4852,18 @@ async function updInstall() {
     }
     clearTimeout(restartTimer);   // commands wait until the outcome is known, not 15 s
     updShow('Installing. Outputs and relays are off until the new firmware runs…');
+    let noLink = 0;
     for (const end = Date.now() + UPD_INSTALL_MS; ; ) {
       if (Date.now() > end) throw new Error('The device has not come back. Check its power, then connect again.');
       try {
         await updEnsureLink(job);
+        if (upd.text.startsWith('Connection lost')) updShow('Installing. Outputs and relays are off until the new firmware runs…');
         const s = await updAsk(job, UPD_OP.QUERY, null, 2000);
+        // The nRF looks for the board only in the first 10 s of a connection.
+        // Connected while the board was off, it stays without it (#777): reconnect.
+        if (!s || s.code !== UPD_CODE.NO_LINK || s.state !== 0xFF) noLink = 0;
+        else if (!noLink) noLink = Date.now();
+        else if (Date.now() - noLink > UPD_NO_LINK_MS) { noLink = 0; device.gatt.disconnect(); }
         if (s && s.state !== 0xFF) {
           if (s.state >= UPD_STATE.INSTALL_REQUESTED && s.state <= UPD_STATE.ROLLBACK) {
             if (upd.rebooted) updShow('The new firmware is running. Checking it for 30 seconds…');

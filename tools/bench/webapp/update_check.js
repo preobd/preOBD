@@ -2,6 +2,9 @@
 // dropped connection that resumes, declining the install; then the install.
 //   NODE_PATH=<dir with playwright-core> node update_check.js <ble name> <firmware.ota> send
 //   NODE_PATH=... node update_check.js <ble name> <firmware.ota> install [shot.png]
+//   NODE_PATH=... node update_check.js <ble name> <firmware.ota> install-drop
+// `install-drop` sends and installs, dropping the link while the board is off
+// and again while the new firmware is being checked.
 // `send` leaves the firmware staged for `install`, which REPLACES the board's
 // firmware: use a build of the env the board runs. Never SAVEs.
 const fs = require('fs');
@@ -48,6 +51,8 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     ok('the question names the outage', /[Rr]elays/.test(b.dialogs.at(-1)) && /Install [\d.]+ \(build/.test(b.dialogs.at(-1)), b.dialogs.at(-1));
     console.log('     ' + b.dialogs.at(-1).replace(/\n/g, '\n     '));
   } else {
+    const drops = [];
+    if (what === 'install-drop') { await send(img); await done(110000); }
     ok('a staged firmware is offered after a fresh connect', await p.isVisible('#btnUpdInstall'), await text());
     if (shot) await p.locator('#updatePanel').screenshot({ path: shot });
     const cfg = () => p.evaluate(() => JSON.stringify([originalConfig.system, originalConfig.inputs, originalConfig.rules, originalConfig.actions]));
@@ -56,11 +61,24 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     let last = '';
     while (await p.evaluate(() => !!upd.job)) {
       const t = await text(); if (t !== last) { last = t; console.log('     ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s: ' + t); }
+      if (what === 'install-drop') {
+        const n = /^Installing/.test(t) && Date.now() - t0 > 6000 ? 0 : /Checking it/.test(t) ? 1 : -1;
+        if (n >= 0 && !drops[n] && await p.evaluate(() => !!upd.ctrl)) {
+          drops[n] = true;
+          await p.evaluate(() => device.gatt.disconnect());
+          console.log('     ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s: link dropped');
+        }
+      }
       await p.waitForTimeout(200);
       if (Date.now() - t0 > 200000) break;
     }
     ok('updated', (await text()).startsWith('Updated to ' + want), [await text(), await notice()]);
     ok('confirmed', await p.evaluate(() => upd.info?.state === 'CONFIRMED' && !upd.info.staged), await p.evaluate(() => upd.info));
+    if (what === 'install-drop') {
+      ok('both drops happened', drops[0] && drops[1], drops);
+      await p.waitForFunction(() => !cmdPending && !cmdQueue.length, null, { timeout: 20000 });
+      ok('commands work again', /Firmware:/.test(await p.evaluate(() => sendQueued('VERSION'))));
+    }
     ok('the configuration is the same', await cfg() === before);
     if (shot) await p.locator('#updatePanel').screenshot({ path: shot.replace('.png', '_done.png') });
   }
