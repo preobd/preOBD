@@ -35,7 +35,7 @@ Feather STM32F405, ESP32-S3 or Arduino Mega and is configured by typing commands
 **What it does:**
 - Reads temperature (thermocouples, VDO/Smiths/Stewart-Warner/AC Delco/Bosch/Jeep senders, NTC thermistors, 0.5–4.5V sensors)
 - Reads pressure (resistive senders, 0.5–4.5V sensors, MAP sensors), fuel level and throttle position
-- Reads battery voltage, engine RPM (from the alternator W terminal) and vehicle speed (hall-effect sensors)
+- Reads battery voltage, engine RPM (from the alternator W terminal or a 12 V tach output) and vehicle speed (hall-effect sensors)
 - Reads ambient temperature, pressure and humidity (BME280)
 - Imports OBD-II PIDs from a modern ECU on the CAN bus — mix classic gauges with an engine swap's data
 - Shows readings on a 20×4 LCD, or on the Adafruit FeatherWing OLED 128×64 on the Feather STM32F405

@@ -55,6 +55,7 @@
 
 // RPM sensors
 #include "drivers/rpm/w_phase.cpp"
+#include "drivers/rpm/coil.cpp"   // after w_phase.cpp: uses its readRpmPulses()
 
 // Speed sensors
 #include "drivers/speed/hall_speed.cpp"

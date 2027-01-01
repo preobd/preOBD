@@ -193,6 +193,23 @@ CalApplyStatus applyCalRpm(Input* input, uint8_t poles, float pulley_ratio,
     return CAL_APPLY_OK;
 }
 
+CalApplyStatus applyCalCoil(Input* input, uint8_t sparks, uint16_t timeout_ms,
+                            uint16_t min_rpm, uint16_t max_rpm) {
+    if (input == nullptr) return CAL_APPLY_ERR_NO_INPUT;
+    if (input->calibrationType != CAL_COIL) return CAL_APPLY_ERR_SENSOR_TYPE;
+    if (sparks < 1 || sparks > 16) return CAL_APPLY_ERR_SPARKS;
+    if (timeout_ms < 100 || timeout_ms > 10000) return CAL_APPLY_ERR_TIMEOUT;
+    if (min_rpm >= max_rpm) return CAL_APPLY_ERR_RPM_ORDER;
+
+    input->flags.useCustomCalibration = true;
+    input->calibrationType = CAL_COIL;
+    input->customCalibration.coil.sparks = sparks;
+    input->customCalibration.coil.timeout_ms = timeout_ms;
+    input->customCalibration.coil.min_rpm = min_rpm;
+    input->customCalibration.coil.max_rpm = max_rpm;
+    return CAL_APPLY_OK;
+}
+
 CalApplyStatus applyCalVoltageDivider(Input* input, float r1, float r2,
                                       float correction, float offset) {
     if (input == nullptr) return CAL_APPLY_ERR_NO_INPUT;

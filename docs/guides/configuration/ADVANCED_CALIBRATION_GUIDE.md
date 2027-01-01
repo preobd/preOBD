@@ -223,6 +223,28 @@ SET 5 CAL RPM 12 3.0 1.02 2000 100 8000
 SAVE
 ```
 
+### COIL - Tach Output RPM Calibration
+
+```
+SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]
+```
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `sparks` | Pulses in two engine turns: the cylinder count on most cars (1-16) | 4 |
+| `timeout` | Zero RPM timeout (ms) | 2000 |
+| `min` | Minimum valid RPM | 100 |
+| `max` | Maximum valid RPM | 8000 |
+
+**Example:** a tach output on a 6-cylinder engine:
+```
+SET 5 ENGINE_RPM COIL_RPM
+SET 5 CAL COIL 6
+SAVE
+```
+
+See the [Tach Output RPM Guide](../sensor-types/COIL_RPM_GUIDE.md).
+
 ### BIAS - Change Bias Resistor Only
 
 ```

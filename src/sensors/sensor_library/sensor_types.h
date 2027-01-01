@@ -53,6 +53,7 @@ extern void readPressureTableDescending(Input*);
 extern void readLinearSensor(Input*);
 extern void readVoltageDivider(Input*);
 extern void readWPhaseRPM(Input*);
+extern void readCoilRPM(Input*);
 extern void readBME280Temp(Input*);
 extern void readBME280Pressure(Input*);
 extern void readBME280Humidity(Input*);

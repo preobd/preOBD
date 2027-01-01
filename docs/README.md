@@ -45,6 +45,7 @@ lists every command.
 | [Pressure](guides/sensor-types/PRESSURE_SENSOR_GUIDE.md) | Resistive senders, 0.5–4.5V sensors, MAP |
 | [Voltage](guides/sensor-types/VOLTAGE_SENSOR_GUIDE.md) | Battery monitoring |
 | [W-Phase RPM](guides/sensor-types/W_PHASE_RPM_GUIDE.md) | RPM from the alternator |
+| [Tach Output RPM](guides/sensor-types/COIL_RPM_GUIDE.md) | RPM from a 12V tach output |
 | [Hall-Effect Speed](guides/sensor-types/HALL_SPEED_GUIDE.md) | Vehicle speed |
 | [Digital Inputs](guides/sensor-types/DIGITAL_SENSOR_GUIDE.md) | Float switches |
 | [BME280](guides/sensor-types/BME280_GUIDE.md) | Ambient temperature, pressure, humidity |

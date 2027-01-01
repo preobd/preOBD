@@ -36,4 +36,12 @@ static const PROGMEM RPMCalibration rpm_12p_2to1_cal = {
     .max_rpm = 10000         // Maximum valid RPM (reject spikes)
 };
 
+// Ignition pulses (#816): one coil or tach output on a 4-cylinder 4-stroke
+static const PROGMEM CoilCalibration default_coil_cal = {
+    .sparks = 4,
+    .timeout_ms = 2000,
+    .min_rpm = 100,
+    .max_rpm = 8000
+};
+
 #endif // SYSTEM_CALIBRATIONS_H

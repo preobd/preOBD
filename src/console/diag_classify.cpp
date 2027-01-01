@@ -28,6 +28,7 @@ FLASHMEM DiagClass diagClassifySensor(uint8_t sensorIndex, CalibrationType cal, 
         case CAL_VOLTAGE_DIVIDER:
         case CAL_LINEAR:           return DC_VOLTAGE;
         case CAL_RPM:
+        case CAL_COIL:
         case CAL_SPEED:            return DC_FREQUENCY;
         case CAL_CAN_IMPORT:       return DC_CAN;
         case CAL_NONE:

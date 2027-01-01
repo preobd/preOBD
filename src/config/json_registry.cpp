@@ -72,6 +72,7 @@ static const CalTypeEntry CAL_TYPE_TABLE[] = {
     {CAL_SPEED,                "CAL_SPEED"},
     {CAL_CAN_IMPORT,           "CAL_CAN_IMPORT"},
     {CAL_LEVEL_TABLE,          "CAL_LEVEL_TABLE"},
+    {CAL_COIL,                 "CAL_COIL"},
 };
 static const uint8_t CAL_TYPE_COUNT = sizeof(CAL_TYPE_TABLE) / sizeof(CAL_TYPE_TABLE[0]);
 

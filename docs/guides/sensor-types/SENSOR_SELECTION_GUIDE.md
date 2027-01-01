@@ -214,6 +214,7 @@ Junction → Lower resistor → GND
 | Sensor ID | Description | Notes |
 |-----------|-------------|-------|
 | `W_PHASE_RPM` | W-phase alternator RPM | Requires voltage protection circuit |
+| `COIL_RPM` | Engine RPM from a 12V tach output | Requires voltage protection circuit; see [COIL_RPM_GUIDE.md](COIL_RPM_GUIDE.md) |
 | `HALL_SPEED` | Hall-effect vehicle speed sensor | See [HALL_SPEED_GUIDE.md](HALL_SPEED_GUIDE.md) |
 
 **⚠️ CRITICAL:** See [W_PHASE_RPM_GUIDE.md](W_PHASE_RPM_GUIDE.md) for required voltage protection. 3.3V boards require zener protection!
@@ -431,6 +432,7 @@ Every sensor in the firmware library, by category (`LIST SENSORS <category>` sho
 | Sensor | Description | Measures |
 |---|---|---|
 | `W_PHASE_RPM` | W-phase alternator RPM | RPM |
+| `COIL_RPM` | Tach output / ignition coil RPM | RPM |
 | `HALL_SPEED` | Hall Effect Speed Sensor | Speed |
 
 **ENVIRONMENTAL**
@@ -472,6 +474,7 @@ CAN-imported inputs use `CAN_IMPORT` automatically (see the [CAN Sensor Import G
 - [THERMISTOR_GUIDE.md](THERMISTOR_GUIDE.md) - Resistive temperature sensors (NTC, VDO senders)
 - [PRESSURE_SENSOR_GUIDE.md](PRESSURE_SENSOR_GUIDE.md) - Pressure sensor setup
 - [W_PHASE_RPM_GUIDE.md](W_PHASE_RPM_GUIDE.md) - RPM from alternator
+- [COIL_RPM_GUIDE.md](COIL_RPM_GUIDE.md) - RPM from a tach output
 - [BME280_GUIDE.md](BME280_GUIDE.md) - Environmental sensor
 - [ADVANCED_CALIBRATION_GUIDE.md](../configuration/ADVANCED_CALIBRATION_GUIDE.md) - Custom calibrations
 

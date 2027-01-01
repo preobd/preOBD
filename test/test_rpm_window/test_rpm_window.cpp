@@ -1,9 +1,11 @@
-// Native unit test: W-phase RPM measured over two crank turns (#733).
+// Native unit test: pulse RPM measured over two crank turns (#733), and the
+// holdoff that ignores an ignition coil's ringing (#816).
 //
 // Drives the real window with the pulses an engine would make and reads it
 // every 50 ms, as loop() does, beside the reading it replaced (one pulse
 // interval, blended 80/20).
 #include <unity.h>
+#include <initializer_list>
 #include <math.h>
 #include <stdio.h>
 
@@ -21,6 +23,9 @@ struct Rig {
     uint32_t timeoutUs = 2000000, t0 = 0;
     float minRpm = 100, maxRpm = 10000;
     int dropEvery = 0;
+    int sparks = 0;          // > 0: ignition, sparks in two turns
+    double ringUs = 0;       // the coil rings this long after each spark
+    double ringEnd = -1, nextRing = 0;
     float value = 0, old = 0;
     // stand-in for the replaced code
     uint32_t oldLast = 0, oldInterval = 0;
@@ -31,15 +36,19 @@ struct Rig {
     double firstAt = -1;
     int nans = 0;
 
-    Rig() { rpmWindowReset(w, 18, 0); }
+    Rig() { rpmWindowReset(w, shape(), 0); }
+    explicit Rig(int s, float maxR = 8000) : ppr(s / 2.0), factor(s / 2.0f), maxRpm(maxR), sparks(s) {
+        rpmWindowReset(w, shape(), 0);
+    }
+    RpmShape shape() const { return sparks ? rpmSparkShape(sparks, (uint16_t)maxRpm) : rpmTurnShape(factor); }
 
     void edge(uint32_t us) {
         rpmWindowEdge(w, us);
         if (us - oldLast > 100) { oldInterval = us - oldLast; oldLast = us; }
     }
-    void read(uint32_t us) {   // what readWPhaseRPM() does
-        uint16_t p = rpmPulsesPerTurn(factor);
-        if (w.pulsesPerTurn != p) rpmWindowReset(w, p, us);
+    void read(uint32_t us) {   // what readRpmPulses() does
+        RpmShape p = shape();
+        if (!rpmShapeEqual(w.shape, p)) rpmWindowReset(w, p, us);
         uint32_t gap = us - w.lastEdge;
         if (gap > timeoutUs) { if (w.running) rpmWindowReset(w, p, us); value = 0; }
         else if (w.running) {
@@ -61,7 +70,9 @@ struct Rig {
             if (theta * ppr >= pulse + 1) {
                 pulse++;
                 if (!dropEvery || pulse % dropEvery) edge(t0 + (uint32_t)(t * 1e6));
+                ringEnd = t + ringUs / 1e6; nextRing = t + 137e-6;
             }
+            if (t >= nextRing && t < ringEnd) { nextRing += 137e-6; edge(t0 + (uint32_t)(t * 1e6)); }
             if (t >= nextRead) {
                 nextRead += 0.0513;
                 read(t0 + (uint32_t)(t * 1e6));
@@ -209,7 +220,7 @@ static void test_restart_after_a_stop_begins_clean(void) {
 }
 
 static void test_micros_rollover(void) {
-    Rig r; r.t0 = 0xFFFFFFFFu - 3000000u; rpmWindowReset(r.w, 18, r.t0); r.from = 1;   // wraps at 3 s
+    Rig r; r.t0 = 0xFFFFFFFFu - 3000000u; rpmWindowReset(r.w, r.shape(), r.t0); r.from = 1;   // wraps at 3 s
     r.run(6, engine(650, 60, 4, 10));
     TEST_ASSERT_TRUE(r.sd() < 1.0);
     TEST_ASSERT_EQUAL_INT(0, r.nans);
@@ -261,8 +272,141 @@ static void test_boot_reading_is_unknown_until_pulse_or_timeout(void) {
     TEST_ASSERT_TRUE(hot.value > 500);
 }
 
+// ---- Ignition pulses (#816) ----
+
+static const int SPARKS[] = {1, 2, 3, 4, 5, 6, 8, 10, 12};
+
+static void test_coil_steady_speeds_are_exact(void) {
+    for (int s : SPARKS) for (double v : {150.0, 700.0, 3000.0, 7900.0}) {
+        Rig r(s); r.from = 2.5; r.ringUs = fmin(2500, 0.25 * 120e6 / s / v);
+        r.run(5, engine(v, 0, 4, 0));
+        char m[60]; snprintf(m, sizeof m, "%d sparks at %.0f: %.1f sd %.2f", s, v, r.mean(), r.sd());
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(v * 0.002, v, r.mean(), m);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, r.nans, m);
+    }
+}
+
+static void test_coil_idle_is_steady(void) {
+    for (int s : SPARKS) {
+        Rig r(s); r.from = 2; r.ringUs = 2500;
+        r.run(20, engine(700, 60, s, 20));
+        char m[60]; snprintf(m, sizeof m, "%d sparks: sd %.2f, was %.2f", s, r.sd(), r.oldSd());
+        TEST_MESSAGE(m);
+        TEST_ASSERT_TRUE_MESSAGE(r.sd() < 1.5, m);
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(8, 700, r.mean(), m);
+    }
+}
+
+// From a stop, over every phase of the read: never a reading the ringing made up.
+static void test_coil_cranking_with_ringing(void) {
+    for (int s : SPARKS) for (int k = 0; k < 12; k++) {
+        Rig r(s); r.ringUs = 3000;
+        double start = 3.0 + k * 0.0043;
+        r.run(start + 2.2, [&](double t, double) { return t < start ? 0.0 : 150.0; }, [&](double t, double) {
+            char m[60]; snprintf(m, sizeof m, "%d sparks t+%.2f: %.0f", s, t - start, r.value);
+            if (t > start) TEST_ASSERT_TRUE_MESSAGE(r.value < 160, m);
+        });
+        TEST_ASSERT_FLOAT_WITHIN(2, 150, r.value);
+        TEST_ASSERT_EQUAL_INT(0, r.nans);
+    }
+}
+
+// A stall shorter than the timeout: the restart's first sparks still count.
+static void test_coil_restart_after_a_short_stall(void) {
+    Rig r(4); r.ringUs = 2500;
+    r.run(5, [](double t, double) { return t < 2 ? 700.0 : t < 3.5 ? 0.0 : 200.0; }, [&](double t, double) {
+        if (t > 3.9) TEST_ASSERT_FLOAT_WITHIN(3, 200, r.value);
+    });
+}
+
+static void test_coil_follows_revs(void) {
+    for (int s : SPARKS) {
+        Rig r(s); r.ringUs = 350;    // stays under 0.31 of the gap at 7500 with 12 sparks
+        r.run(6, [](double t, double) {
+            return t < 2 ? 700 : t < 4 ? fmin(7500, 700 + 13600 * (t - 2)) : fmax(700, 7500 - 6800 * (t - 4));
+        }, [&](double t, double v) {
+            char m[70]; snprintf(m, sizeof m, "%d sparks t=%.2f true %.0f read %.0f", s, t, v, r.value);
+            if (t > 1) TEST_ASSERT_TRUE_MESSAGE(r.value < v * 1.05 + 1300, m);
+            if (t > 2.9 && t < 4) TEST_ASSERT_FLOAT_WITHIN_MESSAGE(10, 7500, r.value, m);
+        });
+        TEST_ASSERT_FLOAT_WITHIN(5, 700, r.value);
+        TEST_ASSERT_EQUAL_INT(0, r.nans);
+    }
+}
+
+// The board restarts with the engine already running fast: low for a moment at
+// most, never high or 0, and right within 0.2 s.
+static void test_coil_boot_at_speed(void) {
+    for (int s : SPARKS) {
+        Rig r(s); r.value = NAN; r.ringUs = 300;
+        r.run(1, engine(6000, 0, 4, 0), [&](double t, double) {
+            char m[60]; snprintf(m, sizeof m, "%d sparks t=%.2f: %.0f", s, t, r.value);
+            if (!isnan(r.value)) TEST_ASSERT_TRUE_MESSAGE(r.value > 1000 && r.value < 6050, m);
+            if (t > 0.2) TEST_ASSERT_FLOAT_WITHIN_MESSAGE(10, 6000, r.value, m);
+        });
+    }
+}
+
+// Sparks 90 and 150 degrees apart (odd-fire V6), and one in 20 missing.
+static void test_coil_uneven_and_missing_sparks(void) {
+    RpmWindow w; const RpmShape sh = rpmSparkShape(6, 6000);
+    rpmWindowReset(w, sh, 0);
+    double t = 0, deg = 60e6 / 5500 / 360;
+    for (int i = 0; i < 600; i++) { t += (i & 1 ? 150 : 90) * deg; rpmWindowEdge(w, (uint32_t)t); }
+    TEST_ASSERT_FLOAT_WITHIN(10, 5500, rpmWindowRead(w, 0, 120e6f / 6, 100, 6000, 0));
+    Rig r(4); r.dropEvery = 20; r.from = 2; r.ringUs = 1500;
+    r.run(12, engine(3000, 0, 4, 0));
+    TEST_ASSERT_FLOAT_WITHIN(3000 * 0.06, 3000, r.mean());
+    TEST_ASSERT_EQUAL_INT(0, r.nans);
+}
+
+static void test_coil_cut_signal_reads_zero(void) {
+    for (int s : SPARKS) {
+        Rig r(s); r.ringUs = 2000;
+        r.run(6, [](double t, double) { return t < 3 ? 700.0 : 0.0; });
+        TEST_ASSERT_EQUAL_FLOAT(0, r.value);
+        TEST_ASSERT_EQUAL_INT(0, r.nans);
+    }
+}
+
+// One stray pulse that rings too: only the stray counts, not its ringing.
+static void test_coil_stray_pulse_costs_one_count(void) {
+    RpmWindow w; rpmWindowReset(w, rpmSparkShape(12, 8000), 0);
+    for (uint32_t t = 40000; t <= 160000; t += 40000) rpmWindowEdge(w, t);
+    const uint16_t before = w.count;
+    for (uint32_t t = 172000; t < 180000; t += 137) rpmWindowEdge(w, t);
+    TEST_ASSERT_EQUAL_UINT16(before + 1, w.count);
+}
+
+// The limit: ringing past the holdoff counts. Documented, not a promise.
+static void test_coil_holdoff_values(void) {
+    RpmShape s = rpmSparkShape(8, 8000);
+    TEST_ASSERT_EQUAL_UINT32(937, s.holdMin);    // half of 1.875 ms
+    TEST_ASSERT_EQUAL_UINT16(4, s.pulses); TEST_ASSERT_EQUAL_UINT8(2, s.blocks);
+    s = rpmSparkShape(5, 8000);
+    TEST_ASSERT_EQUAL_UINT16(5, s.pulses); TEST_ASSERT_EQUAL_UINT8(1, s.blocks);
+    TEST_ASSERT_EQUAL_UINT32(RPM_HOLD_MAX_US, rpmSparkShape(1, 300).holdMin);
+    TEST_ASSERT_EQUAL_UINT32(RPM_DEBOUNCE_US, rpmSparkShape(16, 65535).holdMin);
+    RpmWindow w; rpmWindowReset(w, rpmSparkShape(4, 8000), 0);
+    for (uint32_t t = 10000; t <= 100000; t += 10000) rpmWindowEdge(w, t);
+    TEST_ASSERT_EQUAL_UINT32(3125, w.holdoff);
+    rpmWindowReset(w, rpmTurnShape(18), 0);
+    for (uint32_t t = 10000; t <= 100000; t += 10000) rpmWindowEdge(w, t);
+    TEST_ASSERT_EQUAL_UINT32(RPM_DEBOUNCE_US, w.holdoff);   // W-phase: fixed
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_coil_steady_speeds_are_exact);
+    RUN_TEST(test_coil_idle_is_steady);
+    RUN_TEST(test_coil_cranking_with_ringing);
+    RUN_TEST(test_coil_restart_after_a_short_stall);
+    RUN_TEST(test_coil_follows_revs);
+    RUN_TEST(test_coil_boot_at_speed);
+    RUN_TEST(test_coil_uneven_and_missing_sparks);
+    RUN_TEST(test_coil_cut_signal_reads_zero);
+    RUN_TEST(test_coil_stray_pulse_costs_one_count);
+    RUN_TEST(test_coil_holdoff_values);
     RUN_TEST(test_steady_speeds_are_exact);
     RUN_TEST(test_idle_is_steady_whatever_the_engine);
     RUN_TEST(test_wrong_pulley_ratio_still_beats_the_old_reading);

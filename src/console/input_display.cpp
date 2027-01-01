@@ -226,6 +226,17 @@ FLASHMEM void printInputCalibration(uint8_t pin) {
         msg.control.print(input->customCalibration.rpm.min_rpm);
         msg.control.print(FTXT("-"));
         msg.control.println(input->customCalibration.rpm.max_rpm);
+    } else if (input->calibrationType == CAL_COIL) {
+        msg.control.println(FTXT("Coil Custom"));
+        msg.control.print(FTXT("  Sparks per 2 turns: "));
+        msg.control.println(input->customCalibration.coil.sparks);
+        msg.control.print(FTXT("  Timeout: "));
+        msg.control.print(input->customCalibration.coil.timeout_ms);
+        msg.control.println(FTXT(" ms"));
+        msg.control.print(FTXT("  RPM Range: "));
+        msg.control.print(input->customCalibration.coil.min_rpm);
+        msg.control.print(FTXT("-"));
+        msg.control.println(input->customCalibration.coil.max_rpm);
     } else if (input->calibrationType == CAL_SPEED) {
         msg.control.println(FTXT("Speed Custom"));
         msg.control.print(FTXT("  Pulses/Rev: "));

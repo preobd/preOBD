@@ -323,6 +323,7 @@ SET <pin> CAL VOLTAGE_DIVIDER <r1> <r2> [<corr> [<offset>]]  # Battery divider r
 SET <pin> DIVIDER <ratio>        # Voltage divider ratio for linear sensors (0 < ratio ≤ 1.0; refused on others except 1.0)
 SET <pin> CAL RPM <poles> <ratio> <timeout> <min> <max>  # RPM (5 params)
 SET <pin> CAL RPM <poles> <ratio> <mult> <timeout> <min> <max>  # RPM (6 params)
+SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]  # RPM from a tach output: sparks in two engine turns
 SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <timeout> <max>  # Speed (5 params)
 SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> <mult> <timeout> <max>  # Speed (6 params)
 ```

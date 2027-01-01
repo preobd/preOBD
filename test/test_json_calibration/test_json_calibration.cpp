@@ -226,6 +226,17 @@ static void test_roundtrip_rpm(void) {
     assertRoundTrips(in);
 }
 
+static void test_roundtrip_coil(void) {
+    Input* in = buildInput(CAL_COIL);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalCoil(in, 5, 2500, 250, 7500));
+    assertRoundTrips(in);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SPARKS, applyCalCoil(in, 0, 2500, 250, 7500));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SPARKS, applyCalCoil(in, 17, 2500, 250, 7500));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_TIMEOUT, applyCalCoil(in, 4, 99, 250, 7500));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_RPM_ORDER, applyCalCoil(in, 4, 2000, 7500, 7500));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SENSOR_TYPE, applyCalRpm(in, 12, 3.0f, 1.0f, 2000, 100, 8000));
+}
+
 // #382: CAL_SPEED used to fall to getCalibrationType()'s "UNKNOWN" default and
 // exportCalibration()'s no-params default, so this round trip lost the input
 // entirely (importCalibration() refused the resulting self-contradictory
@@ -727,6 +738,7 @@ int main(int, char**) {
     RUN_TEST(test_roundtrip_linear);
     RUN_TEST(test_roundtrip_voltage_divider);
     RUN_TEST(test_roundtrip_rpm);
+    RUN_TEST(test_roundtrip_coil);
     RUN_TEST(test_roundtrip_speed);
     RUN_TEST(test_roundtrip_can_import);
     RUN_TEST(test_roundtrip_thermistor_table_bias);

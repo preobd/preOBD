@@ -769,6 +769,62 @@ static int set_cal_rpm(uint8_t pin, int argc, const char* const* argv,
     return 0;
 }
 
+// SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]   (#816)
+static int set_cal_coil(uint8_t pin, int argc, const char* const* argv,
+                        int argStart) {
+    if (argc != argStart + 1 && argc != argStart + 4) {
+        msg.control.println(FTXT("ERROR: COIL requires 1 or 4 parameters"));
+        msg.control.println(FTXT("  Usage: SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]"));
+        msg.control.println(FTXT("  <sparks> in two engine turns: the cylinder count, for one coil or a tach output"));
+        msg.control.println(FTXT("  Example: SET 5 CAL COIL 4"));
+        return 1;
+    }
+
+    Input* input = requireInput(pin);
+    if (!input) return 1;
+
+    uint32_t v[4];
+    SensorInfo info;
+    CoilCalibration def;
+    loadSensorInfo(getSensorByIndex(input->sensorIndex), &info);  // set_cal() checked it is a coil sensor
+    memcpy_P(&def, info.defaultCalibration, sizeof(def));
+    v[1] = def.timeout_ms;
+    v[2] = def.min_rpm;
+    v[3] = def.max_rpm;
+    for (uint8_t i = 0; i < argc - argStart; i++) {
+        if (!readWhole(argv[argStart + i], i ? 0xFFFF : 255, &v[i])) return 1;
+    }
+
+    switch (applyCalCoil(input, (uint8_t)v[0], (uint16_t)v[1], (uint16_t)v[2], (uint16_t)v[3])) {
+        case CAL_APPLY_OK:
+            break;
+        case CAL_APPLY_ERR_SPARKS:
+            msg.control.println(FTXT("ERROR: Sparks per two turns must be between 1 and 16"));
+            return 1;
+        case CAL_APPLY_ERR_TIMEOUT:
+            msg.control.println(FTXT("ERROR: Timeout must be between 100 and 10000 ms"));
+            return 1;
+        default:
+            msg.control.println(FTXT("ERROR: min_rpm must be less than max_rpm"));
+            return 1;
+    }
+
+    msg.control.print(FTXT("Coil RPM calibration set for pin "));
+    msg.control.println(argv[1]);
+    msg.control.print(FTXT("  Sparks per 2 turns: "));
+    msg.control.println(v[0]);
+    msg.control.print(FTXT("  Timeout: "));
+    msg.control.print(v[1]);
+    msg.control.println(FTXT(" ms"));
+    msg.control.print(FTXT("  Valid Range: "));
+    msg.control.print(v[2]);
+    msg.control.print(FTXT("-"));
+    msg.control.print(v[3]);
+    msg.control.println(FTXT(" RPM"));
+    printSaveReminder();
+    return 0;
+}
+
 // SET <pin> CAL SPEED <ppr> <tire_circ_mm> <ratio> [<mult>] <timeout> <max_speed>
 static int set_cal_speed(uint8_t pin, int argc, const char* const* argv,
                          int argStart) {
@@ -1290,6 +1346,7 @@ static const char PSTR_CAL_BETA[]            PROGMEM = "BETA";
 static const char PSTR_CAL_PRESSURE_LINEAR[] PROGMEM = "PRESSURE_LINEAR";
 static const char PSTR_CAL_PRESSURE_POLY[]   PROGMEM = "PRESSURE_POLY";
 static const char PSTR_CAL_RPM[]             PROGMEM = "RPM";
+static const char PSTR_CAL_COIL[]            PROGMEM = "COIL";
 static const char PSTR_CAL_SPEED[]           PROGMEM = "SPEED";
 static const char PSTR_CAL_VOLTAGE_DIVIDER[] PROGMEM = "VOLTAGE_DIVIDER";
 static const char PSTR_CAL_BIAS[]            PROGMEM = "BIAS";
@@ -1305,6 +1362,8 @@ static const char PSTR_HELP_CAL_PRESSURE_POLY[] PROGMEM =
     "  SET <pin> CAL PRESSURE_POLY <bias> <a> <b> <c>  VDO polynomial pressure";
 static const char PSTR_HELP_CAL_RPM[] PROGMEM =
     "  SET <pin> CAL RPM <poles> <ratio> [<mult>] <timeout> <min> <max>";
+static const char PSTR_HELP_CAL_COIL[] PROGMEM =
+    "  SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]  sparks per 2 turns = cylinders";
 static const char PSTR_HELP_CAL_SPEED[] PROGMEM =
     "  SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> [<mult>] <timeout> <max>";
 static const char PSTR_HELP_CAL_VOLTAGE_DIVIDER[] PROGMEM =
@@ -1320,6 +1379,7 @@ static const CalProfile CAL_PROFILES[] PROGMEM = {
     { PSTR_CAL_PRESSURE_LINEAR, set_cal_pressure_linear, PSTR_HELP_CAL_PRESSURE_LINEAR, CAL_LINEAR },
     { PSTR_CAL_PRESSURE_POLY,   set_cal_pressure_poly,   PSTR_HELP_CAL_PRESSURE_POLY, CAL_PRESSURE_POLYNOMIAL },
     { PSTR_CAL_RPM,             set_cal_rpm,             PSTR_HELP_CAL_RPM, CAL_RPM },
+    { PSTR_CAL_COIL,            set_cal_coil,            PSTR_HELP_CAL_COIL, CAL_COIL },
     { PSTR_CAL_SPEED,           set_cal_speed,           PSTR_HELP_CAL_SPEED, CAL_SPEED },
     { PSTR_CAL_VOLTAGE_DIVIDER, set_cal_voltage_divider, PSTR_HELP_CAL_VOLTAGE_DIVIDER, CAL_VOLTAGE_DIVIDER },
     { PSTR_CAL_BIAS,            set_cal_bias,            PSTR_HELP_CAL_BIAS, CAL_NONE },
@@ -1335,7 +1395,7 @@ static int set_cal(uint8_t pin, int argc, const char* const* argv) {
         msg.control.println(FTXT("ERROR: CAL requires a profile keyword"));
         msg.control.println(FTXT("  Usage: SET <pin> CAL <profile> [<args>]"));
         msg.control.println(FTXT("  Profiles: STEINHART, BETA, PRESSURE_LINEAR, PRESSURE_POLY,"));
-        msg.control.println(FTXT("            RPM, SPEED, VOLTAGE_DIVIDER, BIAS, PRESET"));
+        msg.control.println(FTXT("            RPM, COIL, SPEED, VOLTAGE_DIVIDER, BIAS, PRESET"));
         return 1;
     }
     const char* profile = argv[3];

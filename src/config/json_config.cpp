@@ -92,7 +92,7 @@ static FLASHMEM uint32_t getCurrentTimestamp() {
 // to "UNKNOWN" at runtime, which exportCalibration() below cannot pair with a
 // re-importable "source":"CUSTOM" block (#382) -- so a 13th value must fail
 // the BUILD, not silently export an unimportable record.
-static_assert(NUM_CALIBRATION_TYPES == 12,
+static_assert(NUM_CALIBRATION_TYPES == 13,
               "CalibrationType grew -- add the new value to getCalibrationType() "
               "and exportCalibration() below, then update this count");
 static FLASHMEM const char* getCalibrationType(const Input* input) {
@@ -109,6 +109,7 @@ static FLASHMEM const char* getCalibrationType(const Input* input) {
         case CAL_SPEED: return "SPEED";
         case CAL_CAN_IMPORT: return "CAN_IMPORT";
         case CAL_LEVEL_TABLE: return "LEVEL_TABLE";
+        case CAL_COIL: return "COIL";
         default: return "UNKNOWN";
     }
 }
@@ -122,7 +123,7 @@ static FLASHMEM void addFloatParam(JsonObject& params, const char* key, float va
 //
 // static_assert next to the switch: see getCalibrationType() above -- a new
 // CalibrationType must be added to BOTH switches or the build fails (#382).
-static_assert(NUM_CALIBRATION_TYPES == 12,
+static_assert(NUM_CALIBRATION_TYPES == 13,
               "CalibrationType grew -- add the new value to exportCalibration() "
               "and getCalibrationType() above, then update this count");
 static FLASHMEM void exportCalibration(JsonObject& calObj, const Input* input) {
@@ -202,6 +203,13 @@ static FLASHMEM void exportCalibration(JsonObject& calObj, const Input* input) {
             params["timeoutMs"] = input->customCalibration.rpm.timeout_ms;
             params["minRPM"] = input->customCalibration.rpm.min_rpm;
             params["maxRPM"] = input->customCalibration.rpm.max_rpm;
+            break;
+
+        case CAL_COIL:
+            params["sparks"] = input->customCalibration.coil.sparks;
+            params["timeoutMs"] = input->customCalibration.coil.timeout_ms;
+            params["minRPM"] = input->customCalibration.coil.min_rpm;
+            params["maxRPM"] = input->customCalibration.coil.max_rpm;
             break;
 
         case CAL_SPEED:
@@ -746,6 +754,10 @@ static FLASHMEM bool importCalibration(Input* input, JsonObject& calObj, uint8_t
                          (uint16_t)(p["timeoutMs"] | 0),
                          (uint16_t)(p["minRPM"] | 0),
                          (uint16_t)(p["maxRPM"] | 0));
+    } else if (strcmp(type, "COIL") == 0) {
+        // Typed defaults: a value that doesn't fit reads as 0 and is refused.
+        st = applyCalCoil(input, p["sparks"] | (uint8_t)0, p["timeoutMs"] | (uint16_t)0,
+                          p["minRPM"] | (uint16_t)0, p["maxRPM"] | (uint16_t)0);
     } else if (strcmp(type, "THERMISTOR_TABLE") == 0) {
         // Bias resistor is the only overridable field for a table sensor; the
         // input keeps the calibration type its sensor gave it.

@@ -725,6 +725,7 @@ void printHelpExamples() {
     msg.control.println(FTXT("Advanced sensor setup:"));
     msg.control.println(FTXT("  SET 2 CAL SPEED 100 2008 3.73 2000 300  (Hall sensor speed)"));
     msg.control.println(FTXT("  SET 3 ENGINE_RPM W_PHASE_RPM  (alternator RPM)"));
+    msg.control.println(FTXT("  SET 3 ENGINE_RPM COIL_RPM  (tach output RPM; then SET 3 CAL COIL <cylinders>)"));
     msg.control.println(FTXT("  SET A1 CAL PRESSURE_LINEAR 0.5 4.5 0 7  (custom pressure)"));
     msg.control.println(FTXT("  SET A0 CAL BIAS 4700  (change bias resistor)"));
     msg.control.println();

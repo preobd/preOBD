@@ -55,7 +55,8 @@ enum CalApplyStatus : uint8_t {
     CAL_APPLY_ERR_CAN_LENGTH,        // data length outside 1..4 bytes
     CAL_APPLY_ERR_CAN_OFFSET,        // data offset + length past CAN_FRAME_DATA_MAX
     CAL_APPLY_ERR_CAN_TIMEOUT,       // timeout nonzero and outside 100..30000 ms
-    CAL_APPLY_ERR_SENSOR_TYPE        // profile is not the type the input's sensor reads (#460)
+    CAL_APPLY_ERR_SENSOR_TYPE,       // profile is not the type the input's sensor reads (#460)
+    CAL_APPLY_ERR_SPARKS             // sparks per two crank turns outside 1..16
 };
 
 // Thermistor, Steinhart-Hart. Sets calibrationType = CAL_THERMISTOR_STEINHART.
@@ -91,6 +92,10 @@ CalApplyStatus applyCalBias(Input* input, float bias_r);
 CalApplyStatus applyCalRpm(Input* input, uint8_t poles, float pulley_ratio,
                            float calibration_mult, uint16_t timeout_ms,
                            uint16_t min_rpm, uint16_t max_rpm);
+
+// Ignition-pulse RPM (#816). Sets calibrationType = CAL_COIL.
+CalApplyStatus applyCalCoil(Input* input, uint8_t sparks, uint16_t timeout_ms,
+                            uint16_t min_rpm, uint16_t max_rpm);
 
 // Voltage divider. Sets calibrationType = CAL_VOLTAGE_DIVIDER.
 // No CLI leaf writes this today (the divider override is reachable only from a

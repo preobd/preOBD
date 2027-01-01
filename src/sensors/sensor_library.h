@@ -52,9 +52,9 @@
 // static_assert tying it to the array's real extent so the two cannot
 // silently drift.
 #if INCLUDE_CAN
-#define NUM_SENSORS 57
+#define NUM_SENSORS 58
 #else
-#define NUM_SENSORS 56
+#define NUM_SENSORS 57
 #endif
 
 extern const PROGMEM SensorInfo SENSOR_LIBRARY[];

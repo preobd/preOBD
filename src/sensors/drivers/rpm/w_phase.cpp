@@ -3,7 +3,8 @@
  *
  * Implements engine RPM measurement using the W-phase output from an alternator.
  * Uses interrupt-based pulse counting to calculate RPM based on alternator
- * characteristics (poles, pulley ratio).
+ * characteristics (poles, pulley ratio). COIL_RPM (coil.cpp) shares the pin
+ * setup, the ISR and the window, so a board has one pulse RPM input at a time.
  */
 
 #include "../../../config.h"
@@ -17,16 +18,17 @@
 
 // ===== PULSE WINDOW =====
 
-// Shared by the ISR and readWPhaseRPM(), which takes it with interrupts off.
+// Shared by the ISR and readRpmPulses(), which takes it with interrupts off.
 // Not volatile: only touched inside the ISR or between noInterrupts() and
 // interrupts(), which are compiler barriers.
-static RpmWindow rpmWindow = {0, 0, {0, 0}, RPM_NO_GAP_LIMIT, 0, 1, 0, false};
+static RpmWindow rpmWindow = {0, 0, {0, 0}, RPM_NO_GAP_LIMIT, RPM_DEBOUNCE_US, 0,
+                              {1, 2, RPM_DEBOUNCE_US, RPM_DEBOUNCE_US}, 0, 0, false};
 
 // ===== INTERRUPT SERVICE ROUTINE =====
 
 /**
- * RPM pulse interrupt service routine, on each rising edge of the W-phase
- * signal. Debounces, counts, and times whole crank turns (rpm_window.h).
+ * RPM pulse interrupt service routine, on each rising edge of the
+ * signal. Debounces, counts, and times whole blocks of pulses (rpm_window.h).
  */
 void rpmPulseISR() {
     rpmWindowEdge(rpmWindow, micros());
@@ -35,7 +37,7 @@ void rpmPulseISR() {
 // ===== INITIALIZATION =====
 
 /**
- * Initialize W-Phase RPM sensing
+ * Initialize pulse RPM sensing (W_PHASE_RPM and COIL_RPM)
  *
  * Sets up interrupt-based pulse counting on the specified pin.
  *
@@ -44,7 +46,7 @@ void rpmPulseISR() {
 void initWPhaseRPM(Input* ptr) {
     pinMode(ptr->pin, INPUT);
     noInterrupts();
-    rpmWindowReset(rpmWindow, rpmWindow.pulsesPerTurn, micros());
+    rpmWindowReset(rpmWindow, rpmWindow.shape, micros());
     interrupts();
     attachInterrupt(digitalPinToInterrupt(ptr->pin), rpmPulseISR, RISING);
     msg.debug.info(TAG_SENSOR, "RPM sensing on pin %d for %s", ptr->pin, ptr->abbrName);
@@ -62,6 +64,50 @@ void releaseWPhaseRPM(Input* ptr) {
 }
 
 // ===== READING =====
+
+/**
+ * The reading both sensors share: snapshot the window, handle the timeout and
+ * turn the average pulse interval into RPM.
+ *
+ * @param shape  how the pulses make up two crank turns, and the holdoff
+ * @param usRpm  interval in µs x RPM: 60e6 / pulses per crank turn x multiplier
+ */
+static void readRpmPulses(Input* ptr, const RpmShape& shape, float usRpm,
+                          uint16_t timeout_ms, uint16_t min_rpm, uint16_t max_rpm) {
+    // Snapshot the window. It has several fields, so every board needs the guard.
+    noInterrupts();
+    if (!rpmShapeEqual(rpmWindow.shape, shape)) {
+        rpmWindowReset(rpmWindow, shape, micros());  // calibration changed
+    }
+    RpmWindow window = rpmWindow;
+    interrupts();
+
+    // micros() after the snapshot, so the gap can't underflow (#275).
+    uint32_t gap = micros() - window.lastEdge;
+
+    if (gap > (unsigned long)timeout_ms * 1000UL) {
+        // Forget the stopped window: the next pulse starts a new one, and
+        // lastEdge can't look recent again when micros() wraps (71 min).
+        noInterrupts();
+        if (rpmWindow.running && rpmWindow.lastEdge == window.lastEdge) {
+            rpmWindowReset(rpmWindow, shape, micros());
+        }
+        interrupts();
+        ptr->value = 0;
+        return;
+    }
+    if (!window.running) return;  // no pulse yet: keep the reading until the timeout
+
+    float interval = rpmWindowInterval(window);
+    if (interval > 0) {
+        noInterrupts();
+        // Not on a window the ISR has just restarted: this limit is the old one's.
+        if (rpmWindow.held >= window.held) rpmWindow.gapLimit = rpmGapLimit(interval);
+        interrupts();
+    }
+
+    ptr->value = rpmWindowRead(window, gap, usRpm, min_rpm, max_rpm, ptr->value);
+}
 
 /**
  * Read W-Phase RPM
@@ -125,40 +171,7 @@ void readWPhaseRPM(Input *ptr) {
     // Accounts for both alternator pulses and pulley ratio
     float calibration_factor = pulses_per_rev * pulley_ratio;
 
-    uint16_t pulses_per_turn = rpmPulsesPerTurn(calibration_factor);
-
-    // Snapshot the window. It has several fields, so every board needs the guard.
-    noInterrupts();
-    if (rpmWindow.pulsesPerTurn != pulses_per_turn) {
-        rpmWindowReset(rpmWindow, pulses_per_turn, micros());  // calibration changed
-    }
-    RpmWindow window = rpmWindow;
-    interrupts();
-
-    // micros() after the snapshot, so the gap can't underflow (#275).
-    uint32_t gap = micros() - window.lastEdge;
-
-    if (gap > (unsigned long)timeout_ms * 1000UL) {
-        // Forget the stopped window: the next pulse starts a new one, and
-        // lastEdge can't look recent again when micros() wraps (71 min).
-        noInterrupts();
-        if (rpmWindow.running && rpmWindow.lastEdge == window.lastEdge) {
-            rpmWindowReset(rpmWindow, pulses_per_turn, micros());
-        }
-        interrupts();
-        ptr->value = 0;
-        return;
-    }
-    if (!window.running) return;  // no pulse yet: keep the reading until the timeout
-
-    float interval = rpmWindowInterval(window);
-    if (interval > 0) {
-        noInterrupts();
-        // Not on a window the ISR has just restarted: this limit is the old one's.
-        if (rpmWindow.turns >= window.turns) rpmWindow.gapLimit = rpmGapLimit(interval);
-        interrupts();
-    }
-
-    ptr->value = rpmWindowRead(window, gap, 60000000.0f / calibration_factor * calibration_mult,
-                               min_rpm, max_rpm, ptr->value);
+    readRpmPulses(ptr, rpmTurnShape(calibration_factor),
+                  60000000.0f / calibration_factor * calibration_mult,
+                  timeout_ms, min_rpm, max_rpm);
 }

@@ -160,6 +160,7 @@ union CalibrationOverride {
     } voltageDivider;
     
     RPMCalibration    rpm;
+    CoilCalibration   coil;
     SpeedCalibration  speed;
     CANSensorCalibration can;
 

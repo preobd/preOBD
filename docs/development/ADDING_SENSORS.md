@@ -262,7 +262,7 @@ Validating sensor_library.h...
 |-------|----------|
 | `nullptr` | Most sensors (analog, I2C like BME280) |
 | `initThermocoupleCS` | MAX6675, MAX31855 (sets up SPI CS pin) |
-| `initWPhaseRPM` | W_PHASE_RPM (attaches interrupt) |
+| `initWPhaseRPM` | W_PHASE_RPM, COIL_RPM (attaches interrupt) |
 | `initFloatSwitch` | FLOAT_SWITCH_NO, FLOAT_SWITCH_NC (sets INPUT_PULLUP mode) |
 
 ### minReadInterval Values
@@ -460,7 +460,8 @@ static const PROGMEM ApplicationPreset APPLICATION_PRESETS[] = {
 | `CAL_PRESSURE_LINEAR` | `PressureLinearCalibration` | Linear voltage-to-pressure sensors |
 | `CAL_PRESSURE_POLYNOMIAL` | `PressurePolynomialCalibration` | VDO-style resistive pressure sensors |
 | `CAL_VOLTAGE_DIVIDER` | `VoltageDividerCalibration` | Voltage divider circuits |
-| `CAL_RPM` | `RPMCalibration` | RPM sensors (W-phase, hall effect) |
+| `CAL_RPM` | `RPMCalibration` | W-phase RPM |
+| `CAL_COIL` | `CoilCalibration` | Ignition-pulse RPM |
 
 ---
 

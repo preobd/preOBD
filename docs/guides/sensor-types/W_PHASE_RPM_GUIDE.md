@@ -19,7 +19,7 @@ The alternator W-phase output can reach 30V+ at high RPM. You **MUST** use a vol
 
 ## Overview
 
-This guide explains how to add engine RPM sensing using the alternator's W-phase output. This method is ideal for classic cars and vehicles without electronic ignition systems.
+This guide explains how to add engine RPM sensing using the alternator's W-phase output. This method is ideal for classic cars and vehicles without electronic ignition systems. If your alternator has no W terminal but the car has a tach output, see the [Tach Output RPM Guide](COIL_RPM_GUIDE.md).
 
 ### How It Works
 

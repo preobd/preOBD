@@ -673,7 +673,7 @@ static void test_every_calibratable_sensor_has_a_reader(void) {
         loadSensorInfo(getSensorByIndex(i), &info);
         switch (info.calibrationType) {
             case CAL_THERMISTOR_STEINHART: case CAL_THERMISTOR_BETA: case CAL_LINEAR:
-            case CAL_PRESSURE_POLYNOMIAL: case CAL_RPM: case CAL_SPEED:
+            case CAL_PRESSURE_POLYNOMIAL: case CAL_RPM: case CAL_SPEED: case CAL_COIL:
             case CAL_VOLTAGE_DIVIDER: case CAL_CAN_IMPORT:
                 TEST_ASSERT_NOT_NULL_MESSAGE((void*)info.readFunction, info.name);
                 break;

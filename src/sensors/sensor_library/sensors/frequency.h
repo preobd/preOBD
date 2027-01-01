@@ -1,7 +1,7 @@
 /*
  * frequency.h - Frequency/Pulse-Counting Sensors
  *
- * RPM sensors (W-phase alternator) and speed sensors (Hall effect).
+ * RPM sensors (W-phase alternator, ignition pulses) and speed sensors (Hall effect).
  * These sensors measure frequency/pulse rate and convert to RPM or speed.
  */
 
@@ -14,6 +14,8 @@
 // RPM sensors
 static const char PSTR_W_PHASE_RPM[] PROGMEM = "W_PHASE_RPM";
 static const char PSTR_W_PHASE_RPM_LABEL[] PROGMEM = "W-phase alternator RPM";
+static const char PSTR_COIL_RPM[] PROGMEM = "COIL_RPM";
+static const char PSTR_COIL_RPM_LABEL[] PROGMEM = "Tach output / ignition coil RPM";
 
 // Speed sensors
 static const char PSTR_HALL_SPEED[] PROGMEM = "HALL_SPEED";
@@ -25,6 +27,8 @@ static const char PSTR_HALL_SPEED_LABEL[] PROGMEM = "Hall Effect Speed Sensor";
     /* RPM sensors */ \
     X_SENSOR(PSTR_W_PHASE_RPM, PSTR_W_PHASE_RPM_LABEL, nullptr, readWPhaseRPM, initWPhaseRPM, \
              MEASURE_RPM, CAL_RPM, &default_rpm_cal, SENSOR_READ_INTERVAL_MS, 0.0, 10000.0, 0x1F3A, PIN_DIGITAL, REF_NONE) \
+    X_SENSOR(PSTR_COIL_RPM, PSTR_COIL_RPM_LABEL, nullptr, readCoilRPM, initWPhaseRPM, \
+             MEASURE_RPM, CAL_COIL, &default_coil_cal, SENSOR_READ_INTERVAL_MS, 0.0, 10000.0, 0x1C1A, PIN_DIGITAL, REF_NONE) \
     /* Speed sensors */ \
     X_SENSOR(PSTR_HALL_SPEED, PSTR_HALL_SPEED_LABEL, nullptr, readHallSpeed, initHallSpeed, \
              MEASURE_SPEED, CAL_SPEED, &hall_speed_sensor_cal, SENSOR_READ_INTERVAL_MS, 0.0, 300.0, 0xB076, PIN_DIGITAL, REF_NONE)

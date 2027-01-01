@@ -424,6 +424,7 @@ complete tables.
 ### Custom Calibration
 ```
 SET <pin> CAL RPM <poles> <ratio> [<mult>] <timeout> <min> <max>     # Custom RPM
+SET <pin> CAL COIL <sparks> [<timeout> <min> <max>]    # RPM from a tach output (4 cylinders = 4)
 SET <pin> CAL SPEED <ppr> <tire_circ> <ratio> [<mult>] <timeout> <max>  # Custom speed
 SET <pin> CAL STEINHART <bias> <a> <b> <c>           # Custom Steinhart-Hart
 SET <pin> CAL BETA <bias> <beta> <r0> <t0>           # Custom Beta equation

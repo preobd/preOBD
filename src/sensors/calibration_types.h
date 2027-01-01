@@ -54,6 +54,7 @@ enum CalibrationType {
     CAL_SPEED,               // Speed sensor calibration
     CAL_CAN_IMPORT,          // CAN bus imported sensor
     CAL_LEVEL_TABLE,         // Fluid level sensor using lookup table
+    CAL_COIL,                // RPM from ignition pulses (#816)
 
     NUM_CALIBRATION_TYPES    // Sentinel -- keep LAST. Total count of CalibrationType
                               // values; a switch over CalibrationType that must stay
@@ -152,6 +153,14 @@ typedef struct {
     uint16_t min_rpm;        // Minimum valid RPM (default 100)
     uint16_t max_rpm;        // Maximum valid RPM (default 10000)
 } RPMCalibration;
+
+// Ignition pulses: a tach output or coil negative (#816)
+typedef struct {
+    uint8_t sparks;          // Sparks in two crank turns: the cylinder count, for one coil
+    uint16_t timeout_ms;     // Timeout for zero RPM (ms)
+    uint16_t min_rpm;        // Minimum valid RPM
+    uint16_t max_rpm;        // Maximum valid RPM; also bounds the holdoff after a spark
+} CoilCalibration;
 
 // ===== SPEED CALIBRATION STRUCTURE =====
 typedef struct {
