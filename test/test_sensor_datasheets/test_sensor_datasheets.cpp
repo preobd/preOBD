@@ -76,7 +76,7 @@ static void test_no_signal_is_nan(void) {
 
 // ---- VDO: SingleViu manual 28-0190-0113.1, rev 3.0, 14/06/2023, Appendix B ----
 
-struct Pt { float value, ohms; };
+#include "vdo_curve_tables.h"
 
 template <size_t N>
 static void checkCurve(const char* name, void (*read)(Input*), CalibrationType type,
@@ -97,12 +97,20 @@ static void checkCurve(const char* name, void (*read)(Input*), CalibrationType t
 static void test_vdo_temperature(void) {
     static const Pt curve5_3[] = {{40,291},{50,197},{60,134},{70,97},{80,70},{90,51},{100,38},{110,29},{120,22}};
     static const Pt curve5_5[] = {{50,322},{60,221},{75,131},{90,83},{100,62},{110,47},{125,32},{140,23},{150,19}};
-    static const Pt curve5_1[] = {{60,483},{80,265},{100,151},{120,85},{140,53},{160,32},{180,21},{200,14}};
     checkCurve("120 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, curve5_3, 1.5f);
     checkCurve("120 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, curve5_3, 1.5f);
     checkCurve("150 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, curve5_5, 1.5f);
     checkCurve("150 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, curve5_5, 1.5f);
-    checkCurve("200 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo200_lookup_cal, curve5_1, 0.01f);
+}
+
+// The catalogue's tables, every 5 degrees. The formulas are within 0.6 degrees;
+// VDO's own tolerance is 2 degrees or more.
+static void test_vdo_catalogue_tables(void) {
+    checkCurve("table 1", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_1, 0.01f);
+    checkCurve("table 1 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, VDO_TABLE_1, 0.6f);
+    checkCurve("table 2", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, VDO_TABLE_2, 0.01f);
+    checkCurve("table 2 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, VDO_TABLE_2, 0.6f);
+    checkCurve("table 12", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo200_lookup_cal, VDO_TABLE_12, 0.01f);
 }
 
 static void test_vdo_pressure(void) {
@@ -151,6 +159,7 @@ static void test_vdo_fuel_level(void) {
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_vdo_temperature);
+    RUN_TEST(test_vdo_catalogue_tables);
     RUN_TEST(test_vdo_pressure);
     RUN_TEST(test_custom_polynomial_shapes);
     RUN_TEST(test_vdo_fuel_level);

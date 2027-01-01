@@ -7,6 +7,8 @@
  *
  * "SingleViu manual" below is the Continental/VDO SingleViu operating manual,
  * 28-0190-0113.1, rev 3.0, 14/06/2023, Appendix B (sensor curves).
+ * "VDO temperature sender catalogue" is VDO TU00-0770-5104620 / -7104620, 10/2005:
+ * every sender's curve number, and the curve tables.
  */
 
 #ifndef VDO_CALIBRATIONS_H
@@ -17,9 +19,8 @@
 #include "../../sensor_calibration_data.h"
 
 // ===== VDO 120°C (323 095) TABLE DATA =====
-// Source: VDO datasheet and empirical measurements (revision not recorded)
-// Agrees with SingleViu manual curve 5.3 (thermistor 92-027-004), 40-120°C.
-// Below 40°C isn't in the manual.
+// Source: VDO temperature sender catalogue, curve table 1 (thermistor 92-027-004)
+// SingleViu manual curve 5.3 is the same, rounded, 40-120°C.
 // Valid range: 0°C to 150°C (extrapolated beyond 120°C)
 // Resistance vs Temperature lookup table for VDO 120°C (323 095) sensors
 static const float vdo120_resistance[] PROGMEM = {
@@ -34,8 +35,8 @@ static const float vdo120_temperature[] PROGMEM = {
 };
 
 // ===== VDO 150°C (323 057) TABLE DATA =====
-// Agrees with SingleViu manual curve 5.5 (thermistor 92-027-006), 50-150°C.
-// Points outside that range aren't in the manual.
+// Source: VDO temperature sender catalogue, curve table 2 (thermistor 92-027-006)
+// SingleViu manual curve 5.5 is the same, rounded, 50-150°C.
 // Resistance vs Temperature lookup table for VDO 150°C (323 057) sensors
 static const float vdo150_resistance[] PROGMEM = {
     3240.18, 2473.60, 1905.87, 1486.65, 1168.64, 926.71, 739.98, 594.90, 481.53,
@@ -156,21 +157,33 @@ static const PROGMEM PressureTableCalibration vdo5bar_table_cal = {
 };
 
 // ===== VDO 200°C (Cylinder Temperature) TABLE DATA =====
-// Source: VDO SingleViu manual curve 5.1
-// Valid range: 60°C to 200°C
+// Source: VDO temperature sender catalogue, curve table 12 (thermistor 92-027-005).
+// SingleViu manual curve 5.1 has the same sender in 8 rounded points; read
+// from those, it was up to 4.6°C low (at 65°C) and 2.5°C high (at 130°C).
+// Valid range: 10 to 250°C. The sender is rated to 200°C. Below about 9.5°C it
+// passes 5000Ω, which the 100Ω bias reads as an open circuit.
 // Resistance in DESCENDING order (high resistance = low temperature)
 static const float vdo200_resistance[] PROGMEM = {
-    483.0, 265.0, 151.0, 85.0, 53.0, 32.0, 21.0, 14.0
+    4906.17, 3846.86, 3039.65, 2414.2, 1931.11, 1555.23, 1260.48, 1026.45, 841.37,
+    698, 580.98, 478.97, 397.5, 333.56, 281.83, 240.92, 205.99, 174.44,
+    148.81, 128.32, 111.37, 97.57, 85.47, 74.31, 64.99, 57.38, 50.84,
+    45.2, 40.29, 35.97, 32.19, 28.76, 25.76, 23.34, 21.2, 19.2,
+    17.43, 15.78, 14.29, 13.11, 12.05, 11.04, 10.12, 9.3, 8.55,
+    7.88, 7.27, 6.72, 6.21
 };
 static const float vdo200_temperature[] PROGMEM = {
-    60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0
+    10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65,
+    70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125,
+    130, 135, 140, 145, 150, 155, 160, 165, 170, 175, 180, 185,
+    190, 195, 200, 205, 210, 215, 220, 225, 230, 235, 240, 245,
+    250
 };
 
 static const PROGMEM ThermistorLookupCalibration vdo200_lookup_cal = {
     .bias_resistor = SENSOR_BIAS_LOW_Z,
     .resistance_table = vdo200_resistance,
     .temperature_table = vdo200_temperature,
-    .table_size = 8
+    .table_size = 49
 };
 
 // ===== VDO 10-BAR PRESSURE (360 series) TABLE DATA =====

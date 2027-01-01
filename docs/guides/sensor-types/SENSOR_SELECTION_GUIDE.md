@@ -88,7 +88,7 @@ See [THERMOCOUPLE_GUIDE.md](THERMOCOUPLE_GUIDE.md) for detailed setup.
 | `VDO_120C_STEINHART` | VDO 120°C sender (Steinhart-Hart) | -40 to 120°C | Faster |
 | `VDO_150C_TABLE` | VDO 150°C sender (table) | -40 to 150°C | Most accurate |
 | `VDO_150C_STEINHART` | VDO 150°C sender (Steinhart-Hart) | -40 to 150°C | Faster |
-| `VDO_200C_TABLE` | VDO 200°C cylinder-head sender (table) | up to 200°C | Table |
+| `VDO_200C_TABLE` | VDO 200°C cylinder-head sender (table) | 10-250°C (sender rated to 200°C); shows a fault below about 10°C | Table |
 
 **Best for:** Coolant temperature, oil temperature, transfer case temperature
 
