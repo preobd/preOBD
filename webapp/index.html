@@ -4898,9 +4898,10 @@ async function updInstall() {
   const want = upd.info.staged;
   upd.error = '';
   renderUpdate();
-  let prior = null;
+  let prior = null, config = false, started = false;
   try {
     prior = await readDeviceMode();
+    config = true;
     await sendChecked('CONFIG');
     const warning = (await sendChecked('SYSTEM UPDATE INSTALL')).split(/\r?\n/).map(l => l.trim())
       .filter(l => l && !/SYSTEM UPDATE INSTALL/.test(l) && !l.startsWith('[')).join(' ');
@@ -4911,11 +4912,8 @@ async function updInstall() {
     }
     upd.installing = true; upd.rebooted = false;
     const resp = await sendQueued('SYSTEM UPDATE INSTALL CONFIRM', { noReply: true });
-    if (/^\s*ERROR:/m.test(resp)) {
-      upd.installing = false;
-      if (prior !== 'CONFIG') { try { await sendChecked('RUN'); } catch (_) { /* best-effort */ } }
-      throw new Error(canErrText(resp));
-    }
+    if (/^\s*ERROR:/m.test(resp)) throw new Error(canErrText(resp));
+    started = true;
     clearTimeout(restartTimer);   // commands wait until the outcome is known, not 15 s
     updShow('Installing. Outputs and relays are off until the new firmware runs…');
     let noLink = 0;
@@ -4953,6 +4951,10 @@ async function updInstall() {
     appendInfo(upd.done);
   } catch (e) {
     if (e.message !== 'Disconnected') upd.error = e.message;
+    if (!started) {
+      upd.installing = false;
+      if (config && prior !== 'CONFIG' && txChar) { try { await sendChecked('RUN'); } catch (_) { /* best-effort */ } }
+    }
   } finally {
     const unknown = upd.installing;   // gave up waiting: let commands through again
     upd.installing = false;
