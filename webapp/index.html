@@ -602,7 +602,6 @@
   /* ── Quick Actions (command shortcuts inside the terminal) ──── */
   .quick-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 
-  .quick-gap { width: 1px; margin: 0 6px; background: var(--border); }   /* the rest only read; these change the mode */
   .quick-actions .btn {
     font-family: var(--mono);
     font-size: 11px;
@@ -1239,15 +1238,14 @@
       <div id="output"><span class="info">Connect to a preOBD device to begin.</span>
 </div>
       <div class="quick-actions" id="quickActions">
-        <button class="btn" data-cmd="VERSION" title="Firmware build and why it last restarted" disabled>Version</button>
-        <button class="btn" data-cmd="SYSTEM STATUS" title="Settings and unsaved changes" disabled>Status</button>
-        <button class="btn" data-cmd="SYSTEM DIAG INPUTS" title="Open, shorted or out-of-range sensors" disabled>Check sensors</button>
-        <button class="btn" data-cmd="ALARM STATUS" title="What is alarming and what is silenced" disabled>Alarms</button>
-        <button class="btn" data-cmd="SYSTEM PINS" title="What each pin is used for" disabled>Pins</button>
-        <button class="btn" data-cmd="HELP" title="List the commands" disabled>Help</button>
-        <span class="quick-gap"></span>
-        <button class="btn" data-cmd="CONFIG" title="Stop normal running so settings can be changed" disabled>Config mode</button>
-        <button class="btn" data-cmd="RUN" title="Back to normal running" disabled>Run mode</button>
+        <button class="btn" data-cmd="VERSION" title="Firmware build and why it last restarted" disabled>VERSION</button>
+        <button class="btn" data-cmd="SYSTEM STATUS" title="Settings and unsaved changes" disabled>SYSTEM STATUS</button>
+        <button class="btn" data-cmd="SYSTEM DIAG INPUTS" title="Open, shorted or out-of-range sensors" disabled>SYSTEM DIAG INPUTS</button>
+        <button class="btn" data-cmd="ALARM STATUS" title="What is alarming and what is silenced" disabled>ALARM STATUS</button>
+        <button class="btn" data-cmd="SYSTEM PINS" title="What each pin is used for" disabled>SYSTEM PINS</button>
+        <button class="btn" data-cmd="CONFIG" title="Stop normal running so settings can be changed" disabled>CONFIG</button>
+        <button class="btn" data-cmd="RUN" title="Back to normal running" disabled>RUN</button>
+        <button class="btn" data-cmd="HELP" title="List the commands" disabled>HELP</button>
       </div>
       <div class="input-row">
         <input type="text" id="cmdInput" placeholder="Type a command…" disabled autocomplete="off" spellcheck="false">

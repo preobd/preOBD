@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Web console: the button in the input form says Add or Done instead of Save, since Apply is what sends the change
-- Web console: the quick buttons under the terminal now check sensors, alarms, pins and overall status, and have plain names
+- Web console: the quick buttons under the terminal now check sensors, alarms, pins and overall status
 
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
