@@ -224,7 +224,8 @@ static FLASHMEM int actionLink(uint8_t id, const char* ruleArg) {
         if (wasDriven) msg.control.println(FTXT("  (released; the action is now OFF until you drive it)"));
         return 0;
     }
-    uint8_t ruleId = (uint8_t)atoi(ruleArg);
+    uint8_t ruleId;
+    if (!parseRecordId(ruleArg, &ruleId)) return refuseRuleId(ruleArg);
     if (rulesRuleSlot(ruleId) < 0) {
         msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(ruleId);
@@ -260,7 +261,8 @@ static FLASHMEM int actionLinkEdit(uint8_t id, bool add, const char* ruleArg) {
         msg.control.println(id);
         return 1;
     }
-    uint8_t ruleId = (uint8_t)atoi(ruleArg);
+    uint8_t ruleId;
+    if (!parseRecordId(ruleArg, &ruleId)) return refuseRuleId(ruleArg);
     if (rulesRuleSlot(ruleId) < 0) {
         msg.control.print(FTXT("ERROR: no rule #"));
         msg.control.println(ruleId);
@@ -442,17 +444,24 @@ FLASHMEM int cmd_action(int argc, const char* const* argv) {
     if (streq_P(argv[1], PSTR("ADD"))) return actionAdd(argc, argv);
     if (streq_P(argv[1], PSTR("DEL"))) {
         if (argc < 3) { msg.control.println(FTXT("ERROR: DEL requires an action id")); return 1; }
-        return actionDel((uint8_t)atoi(argv[2]));
+        uint8_t delId;
+        if (!parseRecordId(argv[2], &delId)) {
+            msg.control.print(FTXT("ERROR: '"));
+            msg.control.print(argv[2]);
+            msg.control.println(FTXT("' is not an action id. ACTION LIST shows them"));
+            return 1;
+        }
+        return actionDel(delId);
     }
 
     // ACTION <id> <verb> ...
-    int slot = rulesActionSlot((uint8_t)atoi(argv[1]));
+    uint8_t id;
+    const int slot = parseRecordId(argv[1], &id) ? rulesActionSlot(id) : -1;
     if (slot < 0) {
         msg.control.print(FTXT("ERROR: unknown action id or subcommand: "));
         msg.control.println(argv[1]);
         return 1;
     }
-    uint8_t id = (uint8_t)atoi(argv[1]);
 
     if (argc < 3) {           // ACTION <id> — detail
         printActionRow(slot);

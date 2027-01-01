@@ -17,7 +17,6 @@
 #if INCLUDE_RULES_ENGINE
 
 #include <math.h>   // fabsf, isnan — hysteresis sanity check + faulted-value display
-#include <ctype.h>  // isdigit — RULE <id> vs RULE <verb> dispatch guard
 
 #include "command_handlers.h"
 #include "command_helpers.h"
@@ -858,14 +857,17 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
             msg.control.println(FTXT("ERROR: DEL requires a rule id"));
             return 1;
         }
-        return ruleDel((uint8_t)atoi(argv[2]));
+        uint8_t id;
+        if (!parseRecordId(argv[2], &id)) return refuseRuleId(argv[2]);
+        return ruleDel(id);
     }
     if (streq_P(argv[1], PSTR("RESET"))) {
         if (argc < 3) {
             msg.control.println(FTXT("ERROR: RESET requires a rule id"));
             return 1;
         }
-        uint8_t id = (uint8_t)atoi(argv[2]);
+        uint8_t id;
+        if (!parseRecordId(argv[2], &id)) return refuseRuleId(argv[2]);
         if (rulesRuleReset(id, millis())) {
             msg.control.print(FTXT("Rule #"));
             msg.control.print(id);
@@ -878,16 +880,14 @@ FLASHMEM int cmd_rule(int argc, const char* const* argv) {
         return 1;
     }
 
-    // RULE <id> — show one rule's detail. Guard against a missing/non-numeric
-    // id (e.g. a mistyped `RULE WARN 210` with no id) falling through to
-    // atoi() == 0 and silently addressing rule #0 instead of erroring (#425
-    // amendment A8).
-    if (!isdigit((unsigned char)argv[1][0])) {
+    // RULE <id> — show one rule's detail. A missing or mistyped id (`RULE WARN
+    // 210`, `RULE 3x`) must not land on another rule (#425 A8, #818).
+    uint8_t ruleId;
+    if (!parseRecordId(argv[1], &ruleId)) {
         msg.control.print(FTXT("ERROR: unknown rule id or subcommand: "));
         msg.control.println(argv[1]);
         return 1;
     }
-    uint8_t ruleId = (uint8_t)atoi(argv[1]);
     int slot = rulesRuleSlot(ruleId);
     if (slot < 0) {
         msg.control.print(FTXT("ERROR: unknown rule id or subcommand: "));

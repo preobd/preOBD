@@ -73,8 +73,8 @@ bool streq(const char* a, const char* b);
 // Used for matching user input against PROGMEM-resident keyword tables on AVR.
 bool streq_P(const char* a, const char* b_P);
 
-// Pin parsing
-uint8_t parsePin(const char* pinStr, bool* isValid);
+// Pin and id parsing: parse_args.h
+#include "parse_args.h"
 void resetVirtualPinCounters();  // Reset CAN/I2C virtual pin allocation counters
 
 // Transport parsing (returns valid enum + sets isValid flag)
