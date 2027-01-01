@@ -15,8 +15,8 @@ SET <pin> <application> <sensor>
 
 ```
 SET 6 CHT MAX6675                         # Thermocouple CHT
-SET A2 COOLANT_TEMP VDO_120C_TABLE        # VDO coolant sender
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE        # VDO oil pressure sender
+SET A2 COOLANT_TEMP VDO_120C              # VDO coolant sender
+SET A3 OIL_PRESSURE VDO_5BAR              # VDO oil pressure sender
 SAVE
 ```
 
@@ -34,8 +34,8 @@ LIST APPLICATIONS               # every application
 You can also set the sensor on its own, optionally naming its category:
 
 ```
-SET A2 SENSOR VDO_120C_TABLE
-SET A2 SENSOR THERMISTOR VDO_120C_TABLE
+SET A2 SENSOR VDO_120C
+SET A2 SENSOR THERMISTOR VDO_120C
 ```
 
 ---
@@ -65,7 +65,7 @@ SET A2 SENSOR THERMISTOR VDO_120C_TABLE
 | Sensor ID | Description | Range | Interface |
 |-----------|-------------|-------|-----------|
 | `MAX6675` | K-Type thermocouple (MAX6675 amplifier) | 0-1024°C | SPI |
-| `MAX31855` | K-Type thermocouple (MAX31855 amplifier) | -270-1372°C | SPI |
+| `MAX31855` | K-Type thermocouple (MAX31855 amplifier) | -200 to 1350°C | SPI |
 
 **Best for:** CHT (Cylinder Head Temperature), EGT (Exhaust Gas Temperature)
 
@@ -82,20 +82,18 @@ See [THERMOCOUPLE_GUIDE.md](THERMOCOUPLE_GUIDE.md) for detailed setup.
 
 ### Temperature Sensors - VDO Thermistors
 
-| Sensor ID | Description | Range | Method |
-|-----------|-------------|-------|--------|
-| `VDO_120C_TABLE` | VDO 120°C sender (table) | -40 to 120°C | Most accurate |
-| `VDO_120C_STEINHART` | VDO 120°C sender (Steinhart-Hart) | -40 to 120°C | Faster |
-| `VDO_150C_TABLE` | VDO 150°C sender (table) | -40 to 150°C | Most accurate |
-| `VDO_150C_STEINHART` | VDO 150°C sender (Steinhart-Hart) | -40 to 150°C | Faster |
-| `VDO_200C_TABLE` | VDO 200°C cylinder-head sender (table) | 10-250°C (sender rated to 200°C); shows a fault below about 10°C | Table |
-| `VDO_TEMP_CURVE_6` | VDO 323-804-015-005 | 0 to 150°C (sender rated to 120°C) | Table |
-| `VDO_TEMP_CURVE_11` | VDO 323-805-039-001. Needs a 2.49kΩ bias resistor | 5 to 130°C | Table |
-| `VDO_TEMP_CURVE_15` | VDO 323-805-042-001 | 0 to 140°C | Table |
-| `VDO_TEMP_CURVE_18` | VDO 323-805-034-002. Needs a 2.49kΩ bias resistor | 0 to 150°C (sender rated to 130°C) | Table |
-| `VDO_120C_DUAL` | VDO 325-801 and 325-805 dual-station senders, made for two gauges | 0 to 150°C (sender rated to 120°C) | Table |
+| Sensor ID | VDO part | Range |
+|-----------|----------|-------|
+| `VDO_120C` | Curves 1, 9 and 13. Usually coolant | 0 to 150°C (sender rated to 120°C) |
+| `VDO_150C` | Curves 2 and 4. Usually oil | 0 to 180°C (sender rated to 150°C) |
+| `VDO_200C` | Curve 12. Cylinder temperature | 10 to 250°C (sender rated to 200°C); shows a fault below about 10°C |
+| `VDO_TEMP_CURVE_6` | 323-804-015-005 | 0 to 150°C (sender rated to 120°C) |
+| `VDO_TEMP_CURVE_11` | 323-805-039-001. Needs a 2.49kΩ bias resistor | 5 to 130°C |
+| `VDO_TEMP_CURVE_15` | 323-805-042-001 | 0 to 140°C |
+| `VDO_TEMP_CURVE_18` | 323-805-034-002. Needs a 2.49kΩ bias resistor | 0 to 150°C (sender rated to 130°C) |
+| `VDO_120C_DUAL` | 325-801 and 325-805 dual-station senders, made for two gauges | 0 to 150°C (sender rated to 120°C) |
 
-VDO prints a curve number for each part. Curves 1, 9 and 13 use `VDO_120C_TABLE`; curves 2 and 4 use `VDO_150C_TABLE`; curve 12 uses `VDO_200C_TABLE`.
+VDO prints a curve number for each part. Thread and connector don't matter: senders on the same curve use the same sensor name.
 
 **Best for:** Coolant temperature, oil temperature, transfer case temperature
 
@@ -131,15 +129,13 @@ JEEP_CJ_TEMP_GAUGE: use 100Ω bias resistor (or preOBD PCB 100Ω position)
 
 | Sensor ID | Description | Notes |
 |-----------|-------------|-------|
-| `GENERIC_NTC_BETA` | Generic NTC (Beta equation) | Set coefficients with `SET <pin> CAL BETA` |
-| `GENERIC_NTC_STEINHART` | Generic NTC (Steinhart-Hart) | Set coefficients with `SET <pin> CAL STEINHART` |
-| `GENERIC_NTC_TABLE` | Generic NTC (custom lookup table) | Table via JSON import |
+| `GENERIC_NTC` | Generic NTC | Set your values with `SET <pin> CAL BETA` or `SET <pin> CAL STEINHART`, whichever your datasheet gives. Until you do, it reads as a common 10 kΩ sensor (beta 3950) with a 10 kΩ bias resistor |
 
 **Best for:** Custom NTC thermistors, non-VDO sensors
 
 **Example with custom Steinhart-Hart coefficients:**
 ```
-SET A2 COOLANT_TEMP GENERIC_NTC_STEINHART
+SET A2 COOLANT_TEMP GENERIC_NTC
 SET A2 CAL STEINHART 2490 1.129e-3 2.341e-4 8.775e-8
 ```
 
@@ -149,16 +145,17 @@ See [ADVANCED_CALIBRATION_GUIDE.md](../configuration/ADVANCED_CALIBRATION_GUIDE.
 
 | Sensor ID | Description | Range |
 |-----------|-------------|-------|
-| `VDO_2BAR_CURVE` | VDO 0-2 bar pressure sender | 0-29 PSI |
-| `VDO_5BAR_CURVE` | VDO 0-5 bar pressure sender | 0-73 PSI |
+| `VDO_2BAR` | VDO 0-2 bar pressure sender | 0-29 PSI |
 | `VDO_3BAR` | VDO 0-3 bar pressure sender | 0-44 PSI |
+| `VDO_5BAR` | VDO 0-5 bar pressure sender | 0-73 PSI |
+| `VDO_10BAR` | VDO 0-10 bar pressure sender | 0-145 PSI |
 | `VDO_16BAR` | VDO 0-16 bar pressure sender | 0-232 PSI |
-| `VDO_25BAR_TABLE` | VDO 0-25 and 0-28 bar pressure senders | 0-435 PSI |
+| `VDO_25BAR` | VDO 0-25 and 0-28 bar pressure senders | 0-435 PSI |
+| `VDO_80PSI` | VDO US oil pressure sender (240-34Ω) | 0-80 PSI |
 | `VDO_5BAR_DUAL`, `VDO_10BAR_DUAL`, `VDO_25BAR_DUAL` | VDO dual-station senders (362-081), made for two gauges. The 25 bar one covers 28 bar too | 0-73, 0-145, 0-435 PSI |
 | `SW_PRESSURE_15PSI`, `SW_PRESSURE_100PSI`, `SW_PRESSURE_150PSI` | Stewart-Warner senders (240-33.5Ω). For 80 PSI use `SW_OIL_PRESSURE` | 0-15, 0-100, 0-150 PSI |
 | `GENERIC_BOOST` | Generic 0.5-4.5V boost sensor | 0-5 bar |
-| `GENERIC_PRESSURE_150PSI` | Generic 0.5-4.5V sensor | 0-150 PSI |
-| `AEM_30_2130_150` | AEM 30-2130-150 | 0-150 PSI |
+| `GENERIC_PRESSURE_150PSI` | Any 0.5-4.5V, 0-150 PSI sensor, such as the AEM 30-2130-150 | 0-150 PSI |
 | `MPX4250AP` | Freescale MAP sensor | 20-250 kPa |
 | `MPX5700AP` | Freescale MAP sensor | 15-700 kPa |
 | `JEEP_4_0_OIL_GAUGE` | XJ Cherokee 4.0L oil pressure sender (rises with pressure) | 0–80 PSI |
@@ -262,26 +259,18 @@ See the [Digital Sensor Guide](DIGITAL_SENSOR_GUIDE.md) for choosing between the
 
 ---
 
-## Lookup vs. Steinhart-Hart
+## Accuracy
 
-For VDO thermistors, you can choose between two calibration methods:
+Most sensors follow the maker's own figures. These are approximate, because fewer or less certain figures are published:
 
-### `_TABLE` Method
-- **More accurate** - Uses manufacturer's exact resistance/temperature table
-- **Slightly slower** - Interpolates between table values
-- **Recommended for:** Critical sensors (coolant, oil temp)
-
-### Steinhart-Hart Method (`_STEINHART`)
-- **Faster** - Direct mathematical calculation
-- **Very good accuracy** - Within 1-2°C of lookup
-- **Recommended for:** Non-critical sensors, faster loop times
-
-**Example - mixing methods:**
-```
-SET A0 COOLANT_TEMP VDO_120C_TABLE     # Critical - maximum accuracy
-SET A1 OIL_TEMP VDO_150C_STEINHART      # Less critical - faster
-SAVE
-```
+| Sensor | How close |
+|--------|-----------|
+| `SMITHS_GTR104_TEMP` | Matches three points measured by owners; 2-3°C between them |
+| `SMITHS_TT4201_TEMP` | From six points, 30-110°C |
+| `ACDELCO_TEMP_PRE79`, `ACDELCO_TEMP_POST79` | About ±8°C, from owners' measurements |
+| `JEEP_CJ_TEMP_GAUGE` | About ±5°C |
+| `SMITHS_OIL_PRESSURE_BP`, `SW_OIL_PRESSURE`, `SW_PRESSURE_15PSI`, `SW_PRESSURE_100PSI`, `SW_PRESSURE_150PSI` | About ±10% of full scale: only the two ends are published, with a straight line between |
+| `SW_FUEL_LEVEL_240`, `SW_FORD_FUEL_LEVEL` | About ±10% of a tank, for the same reason |
 
 ---
 
@@ -293,12 +282,12 @@ Each input needs both an **application** (what you're measuring) and a **sensor*
 |-------------|-------------|--------|----------------|
 | `CHT` | Cylinder Head Temperature | 30s | `MAX31855` |
 | `EGT` | Exhaust Gas Temperature | 20s | `MAX31855` |
-| `COOLANT_TEMP` | Engine Coolant Temperature | 60s | `VDO_120C_STEINHART` |
-| `OIL_TEMP` | Engine Oil Temperature | 60s | `VDO_150C_STEINHART` |
-| `TCASE_TEMP` | Transfer Case Fluid Temperature | 60s | `VDO_120C_STEINHART` |
+| `COOLANT_TEMP` | Engine Coolant Temperature | 60s | `VDO_120C` |
+| `OIL_TEMP` | Engine Oil Temperature | 60s | `VDO_150C` |
+| `TCASE_TEMP` | Transfer Case Fluid Temperature | 60s | `VDO_120C` |
 | `AMBIENT_TEMP` | Ambient Air Temperature | 0s | `BME280_TEMP` |
-| `OIL_PRESSURE` | Engine Oil Pressure | 5s | `VDO_5BAR_CURVE` |
-| `BOOST_PRESSURE` | Boost Pressure | 1s | `VDO_2BAR_CURVE` |
+| `OIL_PRESSURE` | Engine Oil Pressure | 5s | `VDO_5BAR` |
+| `BOOST_PRESSURE` | Boost Pressure | 1s | `VDO_2BAR` |
 | `FUEL_PRESSURE` | Fuel Pressure | 2s | — |
 | `BAROMETRIC_PRESSURE` | Barometric Pressure | 0s | `BME280_PRESSURE` |
 | `PRIMARY_BATTERY` | Primary Battery Voltage | 0s | `VOLTAGE_DIVIDER` |
@@ -307,16 +296,16 @@ Each input needs both an **application** (what you're measuring) and a **sensor*
 | `HUMIDITY` | Relative Humidity | 0s | `BME280_HUMIDITY` |
 | `ELEVATION` | Elevation | 0s | `BME280_ELEVATION` |
 | `ENGINE_RPM` | Engine RPM | 2s | `W_PHASE_RPM` |
-| `HYDRAULIC_PRESSURE` | Hydraulic Pressure | 2s | `VDO_10BAR_TABLE` |
-| `BRAKE_PRESSURE` | Brake Pressure | 1s | `VDO_10BAR_TABLE` |
+| `HYDRAULIC_PRESSURE` | Hydraulic Pressure | 2s | `VDO_10BAR` |
+| `BRAKE_PRESSURE` | Brake Pressure | 1s | `VDO_10BAR` |
 | `FUEL_LEVEL` | Fuel Tank Level | 2s | `VDO_FUEL_LEVEL_180` |
 | `VEHICLE_SPEED` | Vehicle Speed | 0s | `HALL_SPEED` |
-| `TRANS_TEMP` | Transmission Fluid Temperature | 60s | `VDO_150C_STEINHART` |
-| `INTAKE_AIR_TEMP` | Intake Air Temperature | 10s | `VDO_120C_STEINHART` |
+| `TRANS_TEMP` | Transmission Fluid Temperature | 60s | `VDO_150C` |
+| `INTAKE_AIR_TEMP` | Intake Air Temperature | 10s | `VDO_120C` |
 | `MAP_PRESSURE` | Manifold Absolute Pressure | 1s | `MPX4250AP` |
 | `THROTTLE_POSITION` | Throttle Position | 0s | `GENERIC_TPS` |
-| `DIFF_TEMP` | Differential Fluid Temperature | 60s | `VDO_150C_STEINHART` |
-| `GEAR_OIL_TEMP` | Gearbox Fluid Temperature | 60s | `VDO_150C_STEINHART` |
+| `DIFF_TEMP` | Differential Fluid Temperature | 60s | `VDO_150C` |
+| `GEAR_OIL_TEMP` | Gearbox Fluid Temperature | 60s | `VDO_150C` |
 | `OIL_LEVEL` | Engine Oil Level | 10s | `FLOAT_SWITCH_NO` |
 | `INTERCOOLER_TEMP` | Intercooler Temperature | 10s | `GENERIC_TEMP_LINEAR` |
 
@@ -331,9 +320,9 @@ Each input needs both an **application** (what you're measuring) and a **sensor*
 SET 6 CHT MAX6675
 
 # VDO sensors for coolant, oil temp, oil pressure
-SET A2 COOLANT_TEMP VDO_120C_TABLE
-SET A0 OIL_TEMP VDO_150C_STEINHART
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A2 COOLANT_TEMP VDO_120C
+SET A0 OIL_TEMP VDO_150C
+SET A3 OIL_PRESSURE VDO_5BAR
 
 # Battery voltage
 SET A8 PRIMARY_BATTERY VOLTAGE_DIVIDER
@@ -356,7 +345,7 @@ SAVE
 ## Common Questions
 
 **Q: Can I use multiple of the same sensor type?**
-A: Yes! Each input is independent. You can have several `VDO_120C_TABLE` sensors on different pins.
+A: Yes! Each input is independent. You can have several `VDO_120C` sensors on different pins.
 
 **Q: What's the difference between TABLE and STEINHART?**
 A: Same physical sensor, different math. Lookup is more accurate (±0.5°C), Steinhart is faster (±1°C).
@@ -379,116 +368,108 @@ A: Use `LIST APPLICATIONS` command.
 
 ## Complete Sensor List
 
-Every sensor in the firmware library, by category (`LIST SENSORS <category>` shows the same on the device):
+Every sensor in the firmware library, by category (`LIST SENSORS <category>` shows the names on the device):
 
 **THERMOCOUPLE**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `MAX6675` | K-Type Thermocouple (0-1024°C) | Temperature |
-| `MAX31855` | K-Type Thermocouple (-270-1372°C) | Temperature |
+| `MAX6675` | K-Type Thermocouple (MAX6675) | 0 to 1024°C |
+| `MAX31855` | K-Type Thermocouple (MAX31855) | -200 to 1350°C |
 
 **THERMISTOR**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `VDO_120C_TABLE` | VDO 120C (table) | Temperature |
-| `VDO_150C_TABLE` | VDO 150C (table) | Temperature |
-| `VDO_200C_TABLE` | VDO 200C Cylinder Temp (table) | Temperature |
-| `VDO_TEMP_CURVE_6` | VDO 120C, curve 6 | Temperature |
-| `VDO_TEMP_CURVE_11` | VDO 130C, curve 11 | Temperature |
-| `VDO_TEMP_CURVE_15` | VDO 140C, curve 15 | Temperature |
-| `VDO_TEMP_CURVE_18` | VDO 130C, curve 18 | Temperature |
-| `VDO_120C_DUAL` | VDO 120C, dual-station | Temperature |
-| `VDO_120C_STEINHART` | VDO 120C (Steinhart-Hart) | Temperature |
-| `VDO_150C_STEINHART` | VDO 150C (Steinhart-Hart) | Temperature |
-| `GENERIC_NTC_TABLE` | Generic NTC (custom table) | Temperature |
-| `GENERIC_NTC_STEINHART` | Generic NTC (custom Steinhart-Hart) | Temperature |
-| `GENERIC_NTC_BETA` | Generic NTC (custom Beta equation) | Temperature |
-| `SMITHS_TT6811_TEMP` | Smiths TT6811 Coolant Temp (MG/Triumph/Austin-Healey) | Temperature |
-| `SMITHS_TT4201_TEMP` | Smiths TT4201 Coolant Temp (Jaguar E-Type) | Temperature |
-| `SMITHS_GTR104_TEMP` | Smiths GTR104 Coolant Temp (generic British gauge, approx) | Temperature |
-| `ACDELCO_TEMP_PRE79` | AC Delco GM Coolant Temp Sender, pre-1979 (1967-1978 trucks) | Temperature |
-| `ACDELCO_TEMP_POST79` | AC Delco GM Coolant Temp Sender, 1979+ (1979-1990 trucks) | Temperature |
-| `BOSCH_NTC_M12` | Bosch NTC M12 EFI Temp Sensor (-40 to 130°C) | Temperature |
-| `JEEP_4_0_TEMP_GAUGE` | Jeep 4.0L Coolant Temp Sender (Gauge) (0-130°C) | Temperature |
-| `JEEP_RENIX_CTS` | Jeep Renix ECU Coolant Temp Sensor (-40-130°C) | Temperature |
-| `JEEP_CJ_TEMP_GAUGE` | Jeep CJ Coolant Temp Sender (Gauge) (49-127°C, approx) | Temperature |
-| `GENERIC_TEMP_LINEAR` | 0.5-4.5V linear (-40 to 150°C) | Temperature |
+| `VDO_200C` | VDO 200C | Cylinder temperature sender. 10 to 250°C |
+| `VDO_TEMP_CURVE_6` | VDO 120C, curve 6 | Temperature sender. 0 to 150°C |
+| `VDO_TEMP_CURVE_11` | VDO 130C, curve 11 | Temperature sender. 5 to 130°C. Needs 2.49kΩ resistor |
+| `VDO_TEMP_CURVE_15` | VDO 140C, curve 15 | Temperature sender. 0 to 140°C |
+| `VDO_TEMP_CURVE_18` | VDO 130C, curve 18 | Temperature sender. 0 to 150°C. Needs 2.49kΩ resistor |
+| `VDO_120C_DUAL` | VDO 120C, dual-station | Temperature sender made for two gauges. 0 to 150°C |
+| `VDO_120C` | VDO 120C | Temperature sender, usually coolant. 0 to 150°C |
+| `VDO_150C` | VDO 150C | Temperature sender, usually oil. 0 to 180°C |
+| `GENERIC_NTC` | Generic NTC | Enter your own Beta or Steinhart-Hart values |
+| `SMITHS_TT6811_TEMP` | Smiths TT6811 Coolant Temp | Mini, MG, Triumph, Austin-Healey. 2.5 to 120°C |
+| `SMITHS_TT4201_TEMP` | Smiths TT4201 Coolant Temp | Jaguar E-Type. 30 to 110°C |
+| `SMITHS_GTR104_TEMP` | Smiths GTR104 Coolant Temp | Generic British gauge sender. 20 to 100°C, approximate |
+| `ACDELCO_TEMP_PRE79` | AC Delco GM Coolant Temp Sender, pre-1979 | 1967-1978 trucks. 40 to 120°C, approximate |
+| `ACDELCO_TEMP_POST79` | AC Delco GM Coolant Temp Sender, 1979+ | 1979-1990 trucks. 20 to 120°C, approximate. Needs 2.49kΩ resistor |
+| `BOSCH_NTC_2K5` | Bosch NTC 2.5kΩ Temp Sensor | Coolant or intake air. Volvo, VW, Audi, BMW. -40 to 130°C. Needs 2.49kΩ resistor |
+| `JEEP_4_0_TEMP_GAUGE` | Jeep 4.0L Coolant Temp Sender (Gauge) | Cherokee XJ, 1984-1996. 0 to 130°C. Needs 2.49kΩ resistor |
+| `JEEP_RENIX_CTS` | Jeep Renix ECU Coolant Temp Sensor | Cherokee XJ 4.0L, 1987-1990. -40 to 130°C. Needs 2.49kΩ resistor |
+| `JEEP_CJ_TEMP_GAUGE` | Jeep CJ Coolant Temp Sender | For the dash gauge. 1972-1986. 49 to 127°C, approximate |
+| `GENERIC_TEMP_LINEAR` | 0.5-4.5V linear (-40 to 150°C) | Temperature sensor with a standard voltage output |
 
 **PRESSURE**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `GENERIC_BOOST` | 0.5-4.5V linear (0-5 bar) | Pressure |
-| `GENERIC_PRESSURE_150PSI` | 0.5-4.5V linear (0-150 PSI / 10 bar) | Pressure |
-| `AEM_30_2130_150` | AEM 150 PSI (0-150 PSI / 10 bar) | Pressure |
-| `MPX4250AP` | Freescale/NXP (20-250 kPa) | Pressure |
-| `MPX5700AP` | Freescale/NXP (15-700 kPa) | Pressure |
-| `VDO_2BAR_CURVE` | VDO 2 Bar (curve fit) | Pressure |
-| `VDO_5BAR_CURVE` | VDO 5 Bar (curve fit) | Pressure |
-| `VDO_2BAR_TABLE` | VDO 2 Bar (table) | Pressure |
-| `VDO_5BAR_TABLE` | VDO 5 Bar (table) | Pressure |
-| `VDO_10BAR_TABLE` | VDO 10 Bar (table) | Pressure |
-| `VDO_10BAR_CURVE` | VDO 10 Bar (curve fit) | Pressure |
-| `VDO_25BAR_TABLE` | VDO 25/28 Bar Gear Oil (table) | Pressure |
-| `VDO_3BAR` | VDO 3 Bar | Pressure |
-| `VDO_16BAR` | VDO 16 Bar | Pressure |
-| `VDO_5BAR_DUAL` | VDO 5 Bar, dual-station | Pressure |
-| `VDO_10BAR_DUAL` | VDO 10 Bar, dual-station | Pressure |
-| `VDO_25BAR_DUAL` | VDO 25/28 Bar, dual-station | Pressure |
-| `VDO_80PSI_TABLE` | VDO 80 PSI Oil (US, descending, table) | Pressure |
-| `SMITHS_OIL_PRESSURE_BP` | Smiths BP/ACP Oil Pressure Sender (0-80 PSI) | Pressure |
-| `SW_OIL_PRESSURE` | Stewart-Warner Oil Pressure Sender (0-80 PSI) | Pressure |
-| `SW_PRESSURE_15PSI` | Stewart-Warner Pressure Sender (0-15 PSI) | Pressure |
-| `SW_PRESSURE_100PSI` | Stewart-Warner Pressure Sender (0-100 PSI) | Pressure |
-| `SW_PRESSURE_150PSI` | Stewart-Warner Pressure Sender (0-150 PSI) | Pressure |
-| `JEEP_4_0_OIL_GAUGE` | Jeep 4.0L Oil Pressure Sender (Gauge) (0-80 PSI) | Pressure |
-| `JEEP_CJ_OIL_THIN` | Jeep CJ Oil Pressure Sender, 1" Thin Gauge (0-80 PSI) | Pressure |
-| `JEEP_CJ_OIL_DEEP` | Jeep CJ Oil Pressure Sender, 2" Deep Gauge (0-80 PSI) | Pressure |
+| `GENERIC_BOOST` | 0.5-4.5V linear (0-5 bar) | Standard 3-wire sensor. Can't read vacuum |
+| `GENERIC_PRESSURE_150PSI` | 0.5-4.5V linear (0-150 PSI) | Standard 3-wire sensor, 10 bar. Includes AEM 30-2130-150 |
+| `MPX4250AP` | Freescale/NXP MPX4250AP | 20 to 250 kPa absolute |
+| `MPX5700AP` | Freescale/NXP MPX5700AP | 15 to 700 kPa absolute |
+| `VDO_2BAR` | VDO 2 Bar | Pressure sender, 10-184Ω |
+| `VDO_5BAR` | VDO 5 Bar | Pressure sender, 10-184Ω |
+| `VDO_10BAR` | VDO 10 Bar | Pressure sender, 10-184Ω |
+| `VDO_25BAR` | VDO 25/28 Bar | Pressure sender, often gear oil, 10-201Ω |
+| `VDO_3BAR` | VDO 3 Bar | Pressure sender, 10-184Ω |
+| `VDO_16BAR` | VDO 16 Bar | Pressure sender, 10-184Ω |
+| `VDO_5BAR_DUAL` | VDO 5 Bar, dual-station | Pressure sender made for two gauges, 5-92Ω |
+| `VDO_10BAR_DUAL` | VDO 10 Bar, dual-station | Pressure sender made for two gauges, 5-92Ω |
+| `VDO_25BAR_DUAL` | VDO 25/28 Bar, dual-station | Pressure sender made for two gauges, 5-100Ω |
+| `VDO_80PSI` | VDO 80 PSI | US oil pressure sender, 240-34Ω |
+| `SMITHS_OIL_PRESSURE_BP` | Smiths Oil Pressure Sender | For BP and ACP gauges. MG, Triumph. 0 to 80 PSI, approximate |
+| `SW_OIL_PRESSURE` | Stewart-Warner Oil Pressure Sender | 0 to 80 PSI, 240-33.5Ω, approximate |
+| `SW_PRESSURE_15PSI` | Stewart-Warner 15 PSI Pressure Sender | 240-33.5Ω, approximate |
+| `SW_PRESSURE_100PSI` | Stewart-Warner 100 PSI Pressure Sender | 240-33.5Ω, approximate |
+| `SW_PRESSURE_150PSI` | Stewart-Warner 150 PSI Pressure Sender | 240-33.5Ω, approximate |
+| `JEEP_4_0_OIL_GAUGE` | Jeep 4.0L Oil Pressure Sender | For the dash gauge. Cherokee XJ, 1993 manual; not confirmed for 1984-1991. 0 to 80 PSI |
+| `JEEP_CJ_OIL_THIN` | Jeep CJ Oil Pressure Sender, 1" Gauge | Thin gauge, about 1982-1986. 0 to 80 PSI |
+| `JEEP_CJ_OIL_DEEP` | Jeep CJ Oil Pressure Sender, 2" Gauge | Deep gauge, 1976 to about 1982. 0 to 80 PSI |
 
 **VOLTAGE**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `VOLTAGE_DIVIDER` | Battery voltage (12V divider) | Voltage |
+| `VOLTAGE_DIVIDER` | Battery Voltage | Measured through a 12V divider |
 
 **FREQUENCY**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `W_PHASE_RPM` | W-phase alternator RPM | RPM |
-| `COIL_RPM` | Tach output / ignition coil RPM | RPM |
-| `HALL_SPEED` | Hall Effect Speed Sensor | Speed |
+| `W_PHASE_RPM` | W-phase alternator RPM | From the alternator's W terminal |
+| `COIL_RPM` | Tach output / ignition coil RPM | From ignition pulses |
+| `HALL_SPEED` | Hall Effect Speed Sensor | 3-wire vehicle speed sensor |
 
 **ENVIRONMENTAL**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `BME280_TEMP` | BME280 temperature (I2C) | Temperature |
-| `BME280_PRESSURE` | BME280 barometric pressure (I2C) | Pressure |
-| `BME280_HUMIDITY` | BME280 relative humidity (I2C) | Humidity |
-| `BME280_ELEVATION` | BME280 altitude (I2C) | Elevation |
+| `BME280_TEMP` | BME280 Temperature | Air temperature, I2C |
+| `BME280_PRESSURE` | BME280 Barometric Pressure | Absolute air pressure, I2C |
+| `BME280_HUMIDITY` | BME280 Relative Humidity | Air humidity, I2C |
+| `BME280_ELEVATION` | BME280 Altitude | Worked out from air pressure, I2C |
 
 **DIGITAL**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `FLOAT_SWITCH_NO` | Float switch, NO (closes on low level) | Digital |
-| `FLOAT_SWITCH_NC` | Float switch, NC (opens on low level) | Digital |
+| `FLOAT_SWITCH_NO` | Float Switch, NO | Normally open: closes on low level |
+| `FLOAT_SWITCH_NC` | Float Switch, NC | Normally closed: opens on low level |
 
 **LEVEL**
 
-| Sensor | Description | Measures |
+| Sensor | Name | Description |
 |---|---|---|
-| `GENERIC_TPS` | 0.5-4.5V linear (0-100% throttle) | Percent |
-| `VDO_FUEL_LEVEL_180` | VDO Fuel Level 3-180Ω (European, ascending) | Percent |
-| `VDO_FUEL_LEVEL_240` | VDO Fuel Level 240-34Ω (European, descending) | Percent |
-| `VDO_FUEL_LEVEL_75` | VDO Fuel Level 75-3Ω (tubular, descending) | Percent |
-| `VDO_FUEL_LEVEL_90` | VDO Fuel Level 0-90Ω (US standard, ascending) | Percent |
-| `SW_FUEL_LEVEL_240` | Stewart-Warner Fuel Level 240-33Ω (US, descending) | Percent |
-| `SW_FORD_FUEL_LEVEL` | Ford/Chrysler Fuel Level 73-10Ω (US, descending) | Percent |
-| `JEEP_CJ_FUEL_LEVEL` | Jeep CJ Fuel Level Sender (0-100%, 10-73Ω) | Percent |
+| `GENERIC_TPS` | 0.5-4.5V linear (throttle) | Throttle position, 0 to 100% |
+| `VDO_FUEL_LEVEL_180` | VDO Fuel Level 3-180Ω | European. Resistance rises as the tank fills |
+| `VDO_FUEL_LEVEL_240` | VDO Fuel Level 240-34Ω | European. Resistance falls as the tank fills |
+| `VDO_FUEL_LEVEL_75` | VDO Fuel Level 75-3Ω | Tubular sender. Resistance falls as the tank fills |
+| `VDO_FUEL_LEVEL_90` | VDO Fuel Level 0-90Ω | US standard. Resistance rises as the tank fills |
+| `SW_FUEL_LEVEL_240` | Stewart-Warner Fuel Level 240-33Ω | US. Resistance falls as the tank fills. Approximate |
+| `SW_FORD_FUEL_LEVEL` | Ford/Chrysler Fuel Level 73-10Ω | US, 1960s-1980s. Resistance falls as the tank fills. Approximate |
+| `JEEP_CJ_FUEL_LEVEL` | Jeep CJ Fuel Level 73-10Ω | 1972-1986. Resistance falls as the tank fills |
 
 CAN-imported inputs use `CAN_IMPORT` automatically (see the [CAN Sensor Import Guide](CAN_SENSOR_IMPORT_GUIDE.md)).
 

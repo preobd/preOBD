@@ -72,7 +72,7 @@ async def ble_session(fn):
 usb_read(10, b"Watchdog ")
 usb_read(1)
 usb_cmd("CONFIG")
-usb_cmd("SET A0 COOLANT_TEMP VDO_120C_TABLE")
+usb_cmd("SET A0 COOLANT_TEMP VDO_120C")
 
 # 1. console over FFE1
 usb_cmd("CONSOLE TRANSPORT ESP32_BT SECONDARY")

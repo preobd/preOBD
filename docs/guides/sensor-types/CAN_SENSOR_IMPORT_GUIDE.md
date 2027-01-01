@@ -589,8 +589,8 @@ SET CAN 0x0D    # Vehicle Speed → CAN:1
 SET CAN 0x05    # Coolant Temp → CAN:2
 
 # Configure local sensors
-SET A0 OIL_TEMP VDO_150C_STEINHART    # Oil temp → A0
-SET A1 OIL_PRESSURE VDO_5BAR_CURVE    # Oil pressure → A1
+SET A0 OIL_TEMP VDO_150C              # Oil temp → A0
+SET A1 OIL_PRESSURE VDO_5BAR          # Oil pressure → A1
 
 # Set alarms
 RULE ADD CAN:0 OUTSIDE 500 6000              # RPM alarm
@@ -757,8 +757,8 @@ SET CAN 0x0C    # Engine RPM
 SET CAN 0x0D    # Vehicle Speed
 
 # Add local sensors
-SET A0 OIL_TEMP VDO_150C_STEINHART
-SET A1 OIL_PRESSURE VDO_5BAR_CURVE
+SET A0 OIL_TEMP VDO_150C
+SET A1 OIL_PRESSURE VDO_5BAR
 SET 6 EGT MAX6675
 
 # Answer the dashboard's OBD-II requests on CAN2

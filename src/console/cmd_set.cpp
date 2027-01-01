@@ -1407,7 +1407,7 @@ static int set_cal(uint8_t pin, int argc, const char* const* argv) {
             // message for every profile instead of eight.
             const uint8_t want = pgm_read_byte(&CAL_PROFILES[i].type);
             Input* input = getInputByPin(pin);
-            if (want != CAL_NONE && input != nullptr && input->calibrationType != want) {
+            if (want != CAL_NONE && input != nullptr && !inputAcceptsCalibration(input, (CalibrationType)want)) {
                 msg.control.print(FTXT("ERROR: "));
                 msg.control.print(profile);
                 msg.control.print(FTXT(" calibration doesn't apply to "));
@@ -1458,7 +1458,7 @@ static const char PSTR_SET_CAN_TIMEOUT[]     PROGMEM = "CAN_TIMEOUT";
 static const char PSTR_HELP_SET_APPLICATION[] PROGMEM =
     "  SET <pin> APPLICATION <app>   Set measurement type (CHT, OIL_PRESSURE, ...)";
 static const char PSTR_HELP_SET_SENSOR[] PROGMEM =
-    "  SET <pin> SENSOR <sensor>     Set hardware sensor (e.g. MAX6675, VDO_120C_TABLE)";
+    "  SET <pin> SENSOR <sensor>     Set hardware sensor (e.g. MAX6675, VDO_120C)";
 static const char PSTR_HELP_SET_NAME[] PROGMEM =
     "  SET <pin> NAME <name>         Set full display label (32 chars)";
 static const char PSTR_HELP_SET_ABBR[] PROGMEM =

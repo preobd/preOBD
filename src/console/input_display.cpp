@@ -187,7 +187,7 @@ FLASHMEM void printInputCalibration(uint8_t pin) {
         msg.control.println(FTXT(" Ω"));
         msg.control.print(FTXT("  T0: "));
         msg.control.print(input->customCalibration.beta.t0, 2);
-        msg.control.println(FTXT(" K"));
+        msg.control.println(FTXT(" °C"));
     } else if (input->calibrationType == CAL_LINEAR) {
         msg.control.println(FTXT("Linear Custom"));
         msg.control.print(FTXT("  Voltage Range: "));

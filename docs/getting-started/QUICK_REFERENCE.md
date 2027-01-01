@@ -22,8 +22,8 @@ New board? Follow [Getting Started](GETTING_STARTED.md) to install the tools and
 ```
 CONFIG                                    # Enter configuration mode
 SET 7 EGT MAX31855                       # Pin 7: EGT with thermocouple
-SET A0 OIL_TEMP VDO_150C_STEINHART        # Pin A0: VDO 150C using Steinhart Calibration
-SET A2 COOLANT_TEMP VDO_120C_TABLE      # Pin A2: VDO coolant sensor using Lookup table
+SET A0 OIL_TEMP VDO_150C                  # Pin A0: VDO 150C oil sender
+SET A2 COOLANT_TEMP VDO_120C              # Pin A2: VDO 120C coolant sender
 SET A3 OIL_PRESSURE GENERIC_PRESSURE_150PSI  # Pin A3: Generic 0.5-4.5V pressure
 SET A6 PRIMARY_BATTERY VOLTAGE_DIVIDER   # Pin A6: Battery voltage
 SAVE                                      # Save configuration
@@ -62,9 +62,9 @@ MAX31855 CS  → Your configured pin
 ### VDO Temperature Sensor
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE   # Coolant (most accurate)
-SET A4 OIL_TEMP VDO_150C_STEINHART    # Oil temp (faster processing)
-SET A5 TCASE_TEMP VDO_150C_STEINHART  # Transfer case
+SET A2 COOLANT_TEMP VDO_120C    # Coolant
+SET A4 OIL_TEMP VDO_150C        # Oil temp
+SET A5 TCASE_TEMP VDO_150C      # Transfer case
 ```
 
 **Wiring:**
@@ -79,9 +79,9 @@ Add bias resistor: Pin → 100Ω → 3.3V/5V
 For non-VDO NTC thermistors (common 10K sensors):
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA                     # Beta equation (from the datasheet)
+SET A0 OIL_TEMP GENERIC_NTC                          # Beta equation (from the datasheet)
 SET A0 CAL BETA 2490 3950 10000 25                   # bias, beta, R0, T0
-SET A2 COOLANT_TEMP GENERIC_NTC_STEINHART            # Steinhart-Hart
+SET A2 COOLANT_TEMP GENERIC_NTC                      # or Steinhart-Hart
 SET A2 CAL STEINHART 2490 1.129e-3 2.341e-4 8.775e-8 # bias, A, B, C
 ```
 
@@ -95,9 +95,9 @@ Bias resistor  → Between analog pin and 3.3V/5V
 ### VDO Pressure Sensor
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE          # Oil pressure
-SET A7 BOOST_PRESSURE VDO_2BAR_CURVE        # Boost pressure
-SET A8 FUEL_PRESSURE VDO_10BAR_TABLE  # Fuel pressure
+SET A3 OIL_PRESSURE VDO_5BAR      # Oil pressure
+SET A7 BOOST_PRESSURE VDO_2BAR    # Boost pressure
+SET A8 FUEL_PRESSURE VDO_10BAR    # Fuel pressure
 ```
 
 **Wiring:** Same as temperature sensor (signal + ground + 100Ω bias to VCC)
@@ -250,7 +250,7 @@ HELP EXAMPLES           # Show worked examples
 
 | Command | Description | Example |
 |---------|-------------|---------|
-| `SET <pin> <app> <sensor>` | Configure input (also seeds a default alarm Rule) | `SET A2 COOLANT_TEMP VDO_120C_TABLE` |
+| `SET <pin> <app> <sensor>` | Configure input (also seeds a default alarm Rule) | `SET A2 COOLANT_TEMP VDO_120C` |
 | `SET <pin> UNITS <unit>` | Set display units | `SET A2 UNITS FAHRENHEIT` |
 | `SET <pin> NAME <name>` | Set full display label | `SET A2 NAME Coolant` |
 | `SET <pin> ABBR <abbr>` | Set short (LCD) label | `SET A2 ABBR CLT` |

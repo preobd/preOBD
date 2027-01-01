@@ -30,6 +30,7 @@ static const PROGMEM LinearCalibration generic_boost_linear_cal = {
 // Generic 0-150 PSI (0-10.34 bar) linear pressure sensor (0.5V-4.5V)
 // Common for oil pressure and fuel pressure monitoring
 // WARNING: Designed for 5V systems. For 3.3V systems, use voltage divider
+// Also the AEM 30-2130-150: its datasheet gives PSI = 37.5 x V - 18.75, this same line
 static const PROGMEM LinearCalibration generic_pressure_150psi_cal = {
     .voltage_min = 0.5,
     .voltage_max = 4.5,

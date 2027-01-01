@@ -49,7 +49,7 @@ def cmd(line, expect, budget=4):
 reset()
 until("Watchdog 2000 ms (RUN)", 15)
 cmd("CONFIG", "ENTERED CONFIG MODE")
-cmd(f"SET {gpio} FUEL_PRESSURE VDO_5BAR_CURVE", "SAVE to persist")
+cmd(f"SET {gpio} FUEL_PRESSURE VDO_5BAR", "SAVE to persist")
 time.sleep(0.5)
 s.reset_input_buffer()
 raws = []

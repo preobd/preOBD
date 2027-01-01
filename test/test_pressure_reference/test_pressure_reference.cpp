@@ -30,7 +30,7 @@ Input inputs[MAX_INPUTS];
 // Sensor read/init entry points referenced by SENSOR_LIBRARY[] as data
 #define STUB_READ(fn) void fn(Input*) {}
 STUB_READ(readMAX6675)          STUB_READ(readMAX31855)
-STUB_READ(readThermistorSteinhart) STUB_READ(readThermistorLookup) STUB_READ(readThermistorBeta)
+STUB_READ(readThermistorSteinhart) STUB_READ(readThermistorLookup) STUB_READ(readThermistorBeta) STUB_READ(readThermistorNtc)
 STUB_READ(readLinearSensor)     STUB_READ(readPressureTable)
 STUB_READ(readPressureTableDescending) STUB_READ(readPressurePolynomial)
 STUB_READ(readVoltageDivider)   STUB_READ(readLevelTable)
@@ -185,10 +185,10 @@ static float readThrough(const char* sensor, uint8_t app, float raw) {
 // The four cases from the plan, at rest, with a baro input at 0.95 bar
 static void test_cases_end_to_end(void) {
     addBaro(0, 5, 0.95f);
-    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, readThrough("VDO_2BAR_CURVE", APP_BOOST_PRESSURE, 0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, readThrough("VDO_2BAR", APP_BOOST_PRESSURE, 0.0f));
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, readThrough("MPX4250AP", APP_BOOST_PRESSURE, 0.95f));
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.95f, readThrough("MPX4250AP", APP_MAP_PRESSURE, 0.95f));
-    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.95f, readThrough("VDO_2BAR_CURVE", APP_MAP_PRESSURE, 0.0f));   // gauge on MAP
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.95f, readThrough("VDO_2BAR", APP_MAP_PRESSURE, 0.0f));   // gauge on MAP
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, readThrough("MPX5700AP", APP_OIL_PRESSURE, 0.95f));      // engine off
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.6f, readThrough("MPX4250AP", APP_BOOST_PRESSURE, 0.35f));   // vacuum
     TEST_ASSERT_TRUE(isnan(readThrough("MPX4250AP", APP_BOOST_PRESSURE, NAN)));                    // a fault stays a fault
@@ -241,7 +241,7 @@ static void test_injected_not_converted(void) {
 // The barometric input is never converted against itself
 static void test_baro_input_not_converted(void) {
     Input& in = inputs[2];
-    uint8_t s = getSensorIndexByName("VDO_2BAR_CURVE");   // nonsense, but must not self-reference
+    uint8_t s = getSensorIndexByName("VDO_2BAR");   // nonsense, but must not self-reference
     in.pin = 14; in.flags.isEnabled = true;
     in.sensorIndex = s; in.applicationIndex = APP_BAROMETRIC_PRESSURE;
     in.measurementType = MEASURE_PRESSURE;

@@ -169,7 +169,7 @@ Fan on above 90°C, off again below 85°C. Coolant sensor on A2, relay on pin 9.
 
 ```
 CONFIG
-SET A2 COOLANT_TEMP VDO_120C_STEINHART   # the sensor (also creates its default alarm Rule)
+SET A2 COOLANT_TEMP VDO_120C             # the sensor (also creates its default alarm Rule)
 RULE ADD A2 ABOVE 90 HYST 5 NONE         # prints: Rule #<r> added
 ACTION ADD RELAY 9                      # prints: Action #<a> added
 ACTION <a> RULE <r>                      # the relay now follows the Rule
@@ -358,7 +358,7 @@ and each input's default alarm counts as one Rule.
 ### 1. Electric Cooling Fan (fails ON)
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_STEINHART
+SET A2 COOLANT_TEMP VDO_120C
 RULE ADD A2 ABOVE 90 HYST 5 NONE           # Rule #r
 ACTION ADD RELAY 9 FAILSAFE ON            # Action #a
 ACTION <a> RULE <r>
@@ -374,7 +374,7 @@ SAVE
 ### 2. Low Oil Pressure Warning Light
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 RULE ADD A3 BELOW 0.5 HYST 0.5 NONE        # on below 0.5 bar, off above 1.0 bar
 ACTION ADD RELAY 32
 ACTION <a> RULE <r>
@@ -384,7 +384,7 @@ SAVE
 ### 3. Electric Water Pump
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_STEINHART
+SET A2 COOLANT_TEMP VDO_120C
 RULE ADD A2 ABOVE 80 HYST 5 NONE           # on above 80°C, off below 75°C
 ACTION ADD RELAY 9 FAILSAFE ON
 ACTION <a> RULE <r>

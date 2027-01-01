@@ -172,7 +172,7 @@ async def main():
         async with BleakClient(dev) as c:
             await c.start_notify(ACTION, on_notify)
 
-            r = cmd(f"SET {IN} COOLANT_TEMP VDO_120C_STEINHART")
+            r = cmd(f"SET {IN} COOLANT_TEMP VDO_120C")
             r += cmd(f"SET {IN} ALARM OFF")          # no buzzer: drop the default alarm rule
             check("input set", "ERROR" not in r, r)
             r = cmd(f"TEST INJECT {IN} 95")          # in the band before the rule is armed

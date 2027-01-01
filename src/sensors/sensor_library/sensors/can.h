@@ -16,8 +16,8 @@ void readCANSensor(Input* ptr);
 
 // ===== PROGMEM STRINGS =====
 static const char PSTR_CAN_IMPORT[] PROGMEM = "CAN_IMPORT";
-static const char PSTR_CAN_IMPORT_LABEL[] PROGMEM = "CAN Bus Import (OBD-II/J1939)";
-static const char PSTR_CAN_IMPORT_DESC[] PROGMEM = "Import sensor from CAN bus - supports OBD-II, J1939, and custom protocols";
+static const char PSTR_CAN_IMPORT_LABEL[] PROGMEM = "CAN Bus Import";
+static const char PSTR_CAN_IMPORT_DESC[] PROGMEM = "OBD-II, J1939 or custom protocol";
 
 // ===== DEFAULT CALIBRATION =====
 // Default CAN sensor calibration (passthrough, OBD-II standard)

@@ -741,9 +741,8 @@ static FLASHMEM void diagProbe(Input* in, InputProbe* p) {
     p->cls = diagClassify(in);
 
     // A sensor that isn't read because it can't use its pin (#740, #744):
-    // don't sample the pin, a read there means nothing. (A placeholder with no
-    // read function, such as GENERIC_NTC_TABLE, on a real analog pin still
-    // gets its wiring evidence; an I2C sensor on a real pin still reads.)
+    // don't sample the pin, a read there means nothing. (An I2C sensor on a
+    // real pin still reads.)
     if (in->readFunction == nullptr && !sensorFitsPin(in->sensorIndex, in->pin)) {
         p->cls = DC_OTHER;          // no raw ADC line
         p->verdict = DV_NO_READING;

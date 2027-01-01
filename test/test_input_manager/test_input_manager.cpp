@@ -390,7 +390,7 @@ static void test_divider_honored_only_by_linear_sensors(void) {
     TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("MPX4250AP")));
     TEST_ASSERT_TRUE(inputHonorsDivider(getInputByPin(4)));
 
-    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_5BAR_CURVE")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_5BAR")));
     TEST_ASSERT_FALSE(inputHonorsDivider(getInputByPin(4)));
 
     TEST_ASSERT_FALSE(inputHonorsDivider(nullptr));
@@ -409,7 +409,7 @@ static void test_divider_follows_sensor_not_custom_cal(void) {
     TEST_ASSERT_TRUE(inputHonorsDivider(in));
 
     TEST_ASSERT_TRUE(setInputApplication(5, appOIL_P()));
-    TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("VDO_5BAR_CURVE")));
+    TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("VDO_5BAR")));
     Input* vdo = getInputByPin(5);
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SENSOR_TYPE, applyCalLinear(vdo, 0.5f, 3.0f, 0.0f, 5.0f));
     // ...and the predicate still follows the sensor even if it did (legacy data).
@@ -481,7 +481,7 @@ static void test_sensor_change_releases_the_old_sensor(void) {
     g_releasedCount = 0;
     TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("MPX4250AP")));
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, g_releasedCount, "same sensor: nothing to release");
-    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("AEM_30_2130_150")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("GENERIC_PRESSURE_150PSI")));
     TEST_ASSERT_EQUAL_UINT8(1, g_releasedCount);
 }
 
@@ -645,7 +645,7 @@ static void test_eeprom_load_repairs_wrong_type_units(void) {
 // the input must be left exactly as it was.
 static void test_every_typed_profile_refuses_a_wrong_sensor(void) {
     TEST_ASSERT_TRUE(setInputApplication(4, appOIL_P()));
-    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_5BAR_CURVE")));   // CAL_PRESSURE_POLYNOMIAL
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_5BAR")));   // CAL_PRESSURE_POLYNOMIAL
     Input* poly = getInputByPin(4);
     TEST_ASSERT_TRUE(setInputApplication(5, appOIL_P()));
     TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("MPX4250AP")));        // CAL_LINEAR
@@ -688,8 +688,9 @@ static void test_every_calibratable_sensor_has_a_reader(void) {
 static void test_bias_on_generic_ntc_seeds_defaults(void) {
     const uint8_t app = getApplicationIndexByName("OIL_TEMP");
     TEST_ASSERT_TRUE(setInputApplication(4, app));
-    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("GENERIC_NTC_STEINHART")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("GENERIC_NTC")));
     Input* in = getInputByPin(4);
+    in->calibrationType = CAL_THERMISTOR_STEINHART;
     memset(&in->customCalibration, 0x5A, sizeof(in->customCalibration));   // stale garbage
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBias(in, 4700.0f));
     TEST_ASSERT_EQUAL_FLOAT(4700.0f, in->customCalibration.steinhart.bias_resistor);
@@ -697,7 +698,7 @@ static void test_bias_on_generic_ntc_seeds_defaults(void) {
     TEST_ASSERT_EQUAL_FLOAT(NTC_DEFAULT_STEINHART_C, in->customCalibration.steinhart.steinhart_c);
 
     TEST_ASSERT_TRUE(setInputApplication(5, app));
-    TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("GENERIC_NTC_BETA")));
+    TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("GENERIC_NTC")));
     Input* b = getInputByPin(5);
     memset(&b->customCalibration, 0, sizeof(b->customCalibration));
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBias(b, 2200.0f));
@@ -709,6 +710,94 @@ static void test_bias_on_generic_ntc_seeds_defaults(void) {
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBeta(b, 10000.0f, 3435.0f, 10000.0f, 25.0f));
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBias(b, 4700.0f));
     TEST_ASSERT_EQUAL_FLOAT(3435.0f, b->customCalibration.beta.beta);
+}
+
+// #824: the generic NTC takes a Beta or a Steinhart-Hart profile and can switch
+// between them; every other sensor still takes only its own type (#460).
+static void test_generic_ntc_takes_either_method(void) {
+    TEST_ASSERT_TRUE(setInputApplication(4, getApplicationIndexByName("OIL_TEMP")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("GENERIC_NTC")));
+    Input* in = getInputByPin(4);
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_BETA, in->calibrationType);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalSteinhart(in, 2490.0f, 1.1e-3f, 2.3e-4f, 8.7e-8f));
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_STEINHART, in->calibrationType);
+    // BIAS changes the method in use, and leaves its coefficients
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBias(in, 4700.0f));
+    TEST_ASSERT_EQUAL_FLOAT(4700.0f, in->customCalibration.steinhart.bias_resistor);
+    TEST_ASSERT_EQUAL_FLOAT(1.1e-3f, in->customCalibration.steinhart.steinhart_a);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBeta(in, 2490.0f, 3435.0f, 10000.0f, 25.0f));
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_BETA, in->calibrationType);
+    TEST_ASSERT_EQUAL_FLOAT(3435.0f, in->customCalibration.beta.beta);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalSteinhart(in, 2490.0f, 1.1e-3f, 2.3e-4f, 8.7e-8f));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SENSOR_TYPE, applyCalPressurePoly(in, 100.0f, 1.0f, 2.0f, 3.0f));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SENSOR_TYPE, applyCalLinear(in, 0.5f, 3.0f, 0.0f, 5.0f));
+    TEST_ASSERT_TRUE(clearInputCalibration(4));
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_BETA, in->calibrationType);
+
+    TEST_ASSERT_TRUE(setInputApplication(5, getApplicationIndexByName("OIL_TEMP")));
+    TEST_ASSERT_TRUE(setInputSensor(5, getSensorIndexByName("VDO_150C")));
+    Input* vdo = getInputByPin(5);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_ERR_SENSOR_TYPE, applyCalBeta(vdo, 100.0f, 3435.0f, 10000.0f, 25.0f));
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_STEINHART, vdo->calibrationType);
+}
+
+// The method chosen on the generic NTC survives a save and a reboot; a Beta
+// override saved on any other NTC sensor is still dropped.
+static void test_eeprom_load_keeps_generic_ntc_method(void) {
+    TEST_ASSERT_TRUE(setInputApplication(4, getApplicationIndexByName("OIL_TEMP")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("GENERIC_NTC")));
+    Input* in = getInputByPin(4);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalSteinhart(in, 2490.0f, 1.1e-3f, 2.3e-4f, 8.7e-8f));
+    InputEEPROM rec;
+    buildInputRecord(*in, rec);
+    Input loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    applyInputRecord(rec, loaded);
+    TEST_ASSERT_TRUE(loaded.flags.useCustomCalibration);
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_STEINHART, loaded.calibrationType);
+    TEST_ASSERT_EQUAL_FLOAT(1.1e-3f, loaded.customCalibration.steinhart.steinhart_a);
+
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_150C")));
+    in->calibrationType = CAL_THERMISTOR_BETA;
+    in->flags.useCustomCalibration = true;
+    buildInputRecord(*in, rec);
+    memset(&loaded, 0, sizeof(loaded));
+    applyInputRecord(rec, loaded);
+    TEST_ASSERT_FALSE(loaded.flags.useCustomCalibration);
+    TEST_ASSERT_EQUAL_UINT8(CAL_THERMISTOR_STEINHART, loaded.calibrationType);
+}
+
+// A table sensor's custom bias resistor is an override of one field: its curve
+// is still the preset's, so the load must set that too or it reads nothing.
+static void test_eeprom_load_keeps_table_with_custom_bias(void) {
+    TEST_ASSERT_TRUE(setInputApplication(4, getApplicationIndexByName("OIL_TEMP")));
+    TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("VDO_200C")));
+    Input* in = getInputByPin(4);
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK, applyCalBias(in, 220.0f));
+    InputEEPROM rec;
+    buildInputRecord(*in, rec);
+    Input loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    applyInputRecord(rec, loaded);
+    TEST_ASSERT_TRUE(loaded.flags.useCustomCalibration);
+    TEST_ASSERT_EQUAL_FLOAT(220.0f, loaded.customCalibration.lookup.bias_resistor);
+    TEST_ASSERT_EQUAL_PTR(in->presetCalibration, loaded.presetCalibration);
+    TEST_ASSERT_NOT_NULL(loaded.presetCalibration);
+}
+
+// #824: every sensor says what it is, in a name no other sensor has.
+static void test_every_sensor_has_its_own_name_and_a_description(void) {
+    for (uint8_t i = 1; i < NUM_SENSORS; i++) {
+        SensorInfo a;
+        loadSensorInfo(getSensorByIndex(i), &a);
+        TEST_ASSERT_TRUE_MESSAGE(a.label != nullptr && a.label[0] != 0, a.name);
+        TEST_ASSERT_TRUE_MESSAGE(a.description != nullptr && a.description[0] != 0, a.name);
+        for (uint8_t j = i + 1; j < NUM_SENSORS; j++) {
+            SensorInfo b;
+            loadSensorInfo(getSensorByIndex(j), &b);
+            TEST_ASSERT_TRUE_MESSAGE(strcmp(a.label, b.label) != 0, a.label);
+        }
+    }
 }
 
 
@@ -1231,8 +1320,8 @@ static void test_can_pins_refuse_wired_paths(void) {
 
     TEST_ASSERT_FALSE(setInputApplication(0xC2, APP_ENGINE_RPM));
     TEST_ASSERT_EQUAL_MEMORY(&before, in, sizeof(Input));
-    TEST_ASSERT_NOT_EQUAL(0, getSensorIndexByName("VDO_120C_STEINHART"));
-    TEST_ASSERT_FALSE(setInputSensor(0xC2, getSensorIndexByName("VDO_120C_STEINHART")));
+    TEST_ASSERT_NOT_EQUAL(0, getSensorIndexByName("VDO_120C"));
+    TEST_ASSERT_FALSE(setInputSensor(0xC2, getSensorIndexByName("VDO_120C")));
     TEST_ASSERT_EQUAL_MEMORY(&before, in, sizeof(Input));
 
     // An empty CAN pin: no wired-style input on it
@@ -1306,12 +1395,12 @@ static uint8_t appCOOLANT() { return getApplicationIndexByName("COOLANT_TEMP"); 
 
 static void test_analog_default_refused_on_a_digital_pin(void) {
     analogPins14to17();
-    // OIL_PRESSURE's default VDO_5BAR_CURVE reads a voltage: refused, no slot
+    // OIL_PRESSURE's default VDO_5BAR reads a voltage: refused, no slot
     TEST_ASSERT_FALSE(setInputApplication(5, appOIL_P()));
     TEST_ASSERT_EQUAL_UINT8(0, occupiedSlots());
     TEST_ASSERT_EQUAL_UINT8(0, numActiveInputs);
     // ...and so is naming it
-    TEST_ASSERT_FALSE(setInputApplication(5, appOIL_P(), getSensorIndexByName("VDO_5BAR_CURVE")));
+    TEST_ASSERT_FALSE(setInputApplication(5, appOIL_P(), getSensorIndexByName("VDO_5BAR")));
     TEST_ASSERT_EQUAL_UINT8(0, occupiedSlots());
 }
 
@@ -1319,7 +1408,7 @@ static void test_analog_pin_by_its_number_fits(void) {
     analogPins14to17();
     // 14 is A0 on this board, however it is spelled
     TEST_ASSERT_TRUE(setInputApplication(14, appOIL_P()));
-    TEST_ASSERT_EQUAL_UINT8(getSensorIndexByName("VDO_5BAR_CURVE"), getInputByPin(14)->sensorIndex);
+    TEST_ASSERT_EQUAL_UINT8(getSensorIndexByName("VDO_5BAR"), getInputByPin(14)->sensorIndex);
     TEST_ASSERT_NOT_NULL(getInputByPin(14)->readFunction);
 }
 
@@ -1337,7 +1426,7 @@ static void test_analog_sensor_refused_on_existing_digital_input(void) {
     analogPins14to17();
     TEST_ASSERT_TRUE(setInputApplication(5, appCHT()));   // MAX31855, digital
     const Input before = *getInputByPin(5);
-    TEST_ASSERT_FALSE(setInputSensor(5, getSensorIndexByName("VDO_120C_STEINHART")));
+    TEST_ASSERT_FALSE(setInputSensor(5, getSensorIndexByName("VDO_120C")));
     TEST_ASSERT_FALSE(setInputApplication(5, appCOOLANT()));   // analog default
     TEST_ASSERT_EQUAL_INT(0, memcmp(&before, getInputByPin(5), sizeof(Input)));
 }
@@ -1349,7 +1438,7 @@ static void test_json_import_refuses_analog_sensor_on_digital_pin(void) {
     o["idx"] = 0;
     o["pin"] = 5;
     o["app"] = "OIL_PRESSURE";
-    o["sensor"] = "VDO_5BAR_CURVE";
+    o["sensor"] = "VDO_5BAR";
     o["units"] = "BAR";
     o["enabled"] = true;
     TEST_ASSERT_FALSE(importInputFromJSON(o, 0));
@@ -1382,7 +1471,7 @@ static void test_eeprom_load_keeps_misfit_input_unreadable(void) {
     Input loaded;
     memset(&loaded, 0, sizeof(loaded));
     applyInputRecord(rec, loaded);
-    TEST_ASSERT_EQUAL_UINT8(getSensorIndexByName("VDO_5BAR_CURVE"), loaded.sensorIndex);
+    TEST_ASSERT_EQUAL_UINT8(getSensorIndexByName("VDO_5BAR"), loaded.sensorIndex);
     TEST_ASSERT_NULL(loaded.readFunction);
     TEST_ASSERT_FALSE(loaded.flags.hasReading);
     TEST_ASSERT_TRUE(isnan(loaded.value));      // no 0 for outputs that check only the value
@@ -1398,8 +1487,8 @@ static void test_none_and_can_import_fit_any_pin(void) {
     analogPins14to17();
     TEST_ASSERT_TRUE(sensorFitsPin(0, 5));
     TEST_ASSERT_TRUE(sensorFitsPin(getSensorIndexByName("CAN_IMPORT"), 0xC0));
-    TEST_ASSERT_FALSE(sensorFitsPin(getSensorIndexByName("VDO_5BAR_CURVE"), 5));
-    TEST_ASSERT_FALSE(sensorFitsPin(getSensorIndexByName("VDO_5BAR_CURVE"), 0xF0));  // I2C:0
+    TEST_ASSERT_FALSE(sensorFitsPin(getSensorIndexByName("VDO_5BAR"), 5));
+    TEST_ASSERT_FALSE(sensorFitsPin(getSensorIndexByName("VDO_5BAR"), 0xF0));  // I2C:0
     TEST_ASSERT_TRUE(sensorFitsPin(getSensorIndexByName("MAX6675"), 5));
 }
 
@@ -1596,6 +1685,10 @@ int main(int, char**) {
     RUN_TEST(test_every_typed_profile_refuses_a_wrong_sensor);
     RUN_TEST(test_every_calibratable_sensor_has_a_reader);
     RUN_TEST(test_bias_on_generic_ntc_seeds_defaults);
+    RUN_TEST(test_generic_ntc_takes_either_method);
+    RUN_TEST(test_eeprom_load_keeps_generic_ntc_method);
+    RUN_TEST(test_eeprom_load_keeps_table_with_custom_bias);
+    RUN_TEST(test_every_sensor_has_its_own_name_and_a_description);
     RUN_TEST(test_eeprom_load_drops_mismatched_custom_cal);
     RUN_TEST(test_units_strict_lookup);
     RUN_TEST(test_application_default_units_match_their_type);

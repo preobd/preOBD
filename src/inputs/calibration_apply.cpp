@@ -8,15 +8,31 @@
 
 #include "calibration_apply.h"
 #include "../core/platform.h"   // SYSTEM_VOLTAGE
+#include "../sensors/sensor_library.h"
 
 // Bias resistor sanity: 10R to 10MR covers every practical thermistor /
 // resistive-sender bias resistor.
 static const float BIAS_MIN_OHMS = 10.0f;
 static const float BIAS_MAX_OHMS = 10000000.0f;
 
+static bool isNtcMethod(CalibrationType type) {
+    return type == CAL_THERMISTOR_BETA || type == CAL_THERMISTOR_STEINHART;
+}
+
+bool inputAcceptsCalibration(const Input* input, CalibrationType type) {
+    if (input == nullptr) return false;
+    if (input->calibrationType == type) return true;
+    if (!isNtcMethod(input->calibrationType) || !isNtcMethod(type)) return false;
+    const SensorInfo* flash = getSensorByIndex(input->sensorIndex);
+    if (flash == nullptr) return false;
+    SensorInfo info;
+    loadSensorInfo(flash, &info);
+    return info.readFunction == readThermistorNtc;   // it reads either method
+}
+
 CalApplyStatus applyCalSteinhart(Input* input, float bias_r, float a, float b, float c) {
     if (input == nullptr) return CAL_APPLY_ERR_NO_INPUT;
-    if (input->calibrationType != CAL_THERMISTOR_STEINHART) return CAL_APPLY_ERR_SENSOR_TYPE;
+    if (!inputAcceptsCalibration(input, CAL_THERMISTOR_STEINHART)) return CAL_APPLY_ERR_SENSOR_TYPE;
     if (bias_r <= 0) return CAL_APPLY_ERR_BIAS_POSITIVE;
 
     input->flags.useCustomCalibration = true;
@@ -30,7 +46,7 @@ CalApplyStatus applyCalSteinhart(Input* input, float bias_r, float a, float b, f
 
 CalApplyStatus applyCalBeta(Input* input, float bias_r, float beta, float r0, float t0) {
     if (input == nullptr) return CAL_APPLY_ERR_NO_INPUT;
-    if (input->calibrationType != CAL_THERMISTOR_BETA) return CAL_APPLY_ERR_SENSOR_TYPE;
+    if (!inputAcceptsCalibration(input, CAL_THERMISTOR_BETA)) return CAL_APPLY_ERR_SENSOR_TYPE;
     if (bias_r <= 0) return CAL_APPLY_ERR_BIAS_POSITIVE;
     if (r0 <= 0) return CAL_APPLY_ERR_R0_POSITIVE;
 
@@ -143,7 +159,7 @@ CalApplyStatus applyCalBias(Input* input, float bias_r) {
                 break;  // Table: only bias is overridable; nothing to seed.
         }
     } else if (!input->flags.useCustomCalibration) {
-        // No preset (the generic NTC sensors, #465): seed from the defaults the
+        // No preset (the generic NTC, #465): seed from the defaults the
         // reader would otherwise use, not from a zeroed/stale union — A=B=C=0
         // reads INF, beta=r0=t0=0 reads -273.15 °C.
         if (input->calibrationType == CAL_THERMISTOR_STEINHART) {

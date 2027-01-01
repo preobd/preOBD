@@ -18,10 +18,10 @@ Something not working? [Troubleshooting](TROUBLESHOOTING.md).
 Each **input** is a sensor on a pin, configured with two names:
 
 - the **application** — what it measures (`COOLANT_TEMP`, `OIL_PRESSURE`, `ENGINE_RPM`)
-- the **sensor** — the hardware (`VDO_120C_TABLE`, `MAX6675`, `W_PHASE_RPM`)
+- the **sensor** — the hardware (`VDO_120C`, `MAX6675`, `W_PHASE_RPM`)
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 ```
 
 preOBD picks the calibration, units and a sensible default alarm from those two

@@ -5,6 +5,9 @@
  * Simpler than Steinhart-Hart but less accurate over wide temperature ranges.
  *
  * Beta equation: T(K) = 1 / (1/T₀(K) + (1/β) * ln(R/R₀))
+ *
+ * Also readThermistorNtc(), the generic NTC's reader, which uses this or
+ * Steinhart-Hart, whichever the user's calibration is.
  */
 
 #include "../../../config.h"
@@ -78,4 +81,17 @@ void readThermistorBeta(Input *ptr) {
     float temp_kelvin = 1.0 / ((1.0 / T0_kelvin) + (logR_ratio / beta));
 
     ptr->value = temp_kelvin - 273.15;  // Store in Celsius
+}
+
+void readThermistorSteinhart(Input *ptr);
+
+/**
+ * Read the generic NTC with the method its calibration uses (#824)
+ *
+ * SET <pin> CAL STEINHART or BETA sets the input's calibration type; with no
+ * custom calibration it is the sensor's own, Beta, on the 10 kΩ defaults.
+ */
+void readThermistorNtc(Input *ptr) {
+    if (ptr->calibrationType == CAL_THERMISTOR_STEINHART) readThermistorSteinhart(ptr);
+    else readThermistorBeta(ptr);
 }

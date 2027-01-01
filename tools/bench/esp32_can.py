@@ -181,7 +181,7 @@ cmd("BUS CAN CAN1 INPUT DISABLE")
 cmd("BUS CAN CAN1 ENABLE")
 for n in range(6):
     cmd(f"CLEAR CAN:{n}")
-print(cmd("SET A0 COOLANT_TEMP VDO_120C_TABLE").strip())
+print(cmd("SET A0 COOLANT_TEMP VDO_120C").strip())
 print(cmd("TEST INJECT A0 90").strip())
 for o in ("OBD CAN1", "PREOBD CAN1 INTERVAL 50"):
     print(cmd("OUTPUT ADD " + o).strip())

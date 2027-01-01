@@ -51,7 +51,7 @@ def rule(c, want):
 
 read(6)
 cmd("CONFIG", 0.5)
-for c in ("SET 3 ENGINE_RPM W_PHASE_RPM", "SET A0 COOLANT_TEMP VDO_120C_TABLE"):
+for c in ("SET 3 ENGINE_RPM W_PHASE_RPM", "SET A0 COOLANT_TEMP VDO_120C"):
     r = cmd(c)
     if "configured as" not in r:
         sys.exit(f"{c}: {r}")

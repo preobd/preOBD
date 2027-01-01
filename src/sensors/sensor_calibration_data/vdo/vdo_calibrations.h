@@ -3,7 +3,10 @@
  *
  * Contains all VDO sensor calibrations stored in PROGMEM (flash memory).
  * Includes thermistor lookup tables, Steinhart-Hart coefficients, and
- * pressure sensor polynomial calibrations.
+ * pressure sensor polynomials and tables. One calibration per curve (#824): where
+ * a formula follows the maker's table closely it is the one kept, because
+ * SET <pin> CAL can edit its coefficients and not a table's points.
+ * test/test_sensor_datasheets checks each against the maker's own table.
  *
  * "SingleViu manual" below is the Continental/VDO SingleViu operating manual,
  * 28-0190-0113.1, rev 3.0, 14/06/2023, Appendix B (sensor curves).
@@ -17,56 +20,6 @@
 #include <Arduino.h>
 #include "../../calibration_types.h"
 #include "../../sensor_calibration_data.h"
-
-// ===== VDO 120°C (323 095) TABLE DATA =====
-// Source: VDO temperature sender catalogue, curve table 1 (thermistor 92-027-004)
-// SingleViu manual curve 5.3 is the same, rounded, 40-120°C.
-// Valid range: 0°C to 150°C (extrapolated beyond 120°C)
-// Resistance vs Temperature lookup table for VDO 120°C (323 095) sensors
-static const float vdo120_resistance[] PROGMEM = {
-    1743.15, 1364.07, 1075.63, 850.09, 676.95, 543.54, 439.29, 356.64, 291.46,
-    239.56, 197.29, 161.46, 134.03, 113.96, 97.05, 82.36, 70.12, 59.73, 51.21,
-    44.32, 38.47, 33.4, 29.12, 25.53, 22.44, 19.75, 17.44, 15.46, 13.75, 12.26, 10.96
-};
-
-static const float vdo120_temperature[] PROGMEM = {
-    0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
-    105, 110, 115, 120, 125, 130, 135, 140, 145, 150
-};
-
-// ===== VDO 150°C (323 057) TABLE DATA =====
-// Source: VDO temperature sender catalogue, curve table 2 (thermistor 92-027-006)
-// SingleViu manual curve 5.5 is the same, rounded, 50-150°C.
-// Resistance vs Temperature lookup table for VDO 150°C (323 057) sensors
-static const float vdo150_resistance[] PROGMEM = {
-    3240.18, 2473.60, 1905.87, 1486.65, 1168.64, 926.71, 739.98, 594.90, 481.53,
-    392.57, 322.17, 266.19, 221.17, 184.72, 155.29, 131.38, 112.08, 96.40, 82.96,
-    71.44, 61.92, 54.01, 47.24, 41.42, 36.51, 32.38, 28.81, 25.70, 23.0, 20.66, 18.59,
-    16.74, 15.11, 13.66, 12.38, 11.25, 10.24
-};
-
-static const float vdo150_temperature[] PROGMEM = {
-    0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105,
-    110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160, 165, 170, 175, 180
-};
-
-// ===== THERMISTOR TABLE CALIBRATIONS =====
-
-// VDO 120°C (323 095) using lookup table
-static const PROGMEM ThermistorLookupCalibration vdo120_lookup_cal = {
-    .bias_resistor = SENSOR_BIAS_LOW_Z,
-    .resistance_table = vdo120_resistance,
-    .temperature_table = vdo120_temperature,
-    .table_size = 31
-};
-
-// VDO 150°C (323 057) using lookup table
-static const PROGMEM ThermistorLookupCalibration vdo150_lookup_cal = {
-    .bias_resistor = SENSOR_BIAS_LOW_Z,
-    .resistance_table = vdo150_resistance,
-    .temperature_table = vdo150_temperature,
-    .table_size = 37
-};
 
 // ===== THERMISTOR STEINHART-HART CALIBRATIONS =====
 
@@ -116,44 +69,6 @@ static const PROGMEM PolynomialCalibration vdo2bar_polynomial_cal = {
     .poly_a = -3.1515,
     .poly_b = 93.686,
     .poly_c = 9.6307
-};
-
-// ===== PRESSURE SENSOR TABLE DATA =====
-
-// VDO 2-bar (360 043) table - Resistance in ASCENDING order
-// Source: VDO datasheet; agrees with SingleViu manual curve 3.14
-static const float vdo2bar_resistance[] PROGMEM = {
-    10.0, 55.0, 100.0, 144.0, 168.0, 184.0
-};
-static const float vdo2bar_pressure[] PROGMEM = {
-    0.0, 0.5, 1.0, 1.5, 1.8, 2.0
-};
-
-// VDO 5-bar (360 003) table - Resistance in ASCENDING order
-// Source: VDO datasheet; agrees with SingleViu manual curve 3.11
-static const float vdo5bar_resistance[] PROGMEM = {
-    10.0, 48.0, 82.0, 116.0, 184.0
-};
-static const float vdo5bar_pressure[] PROGMEM = {
-    0.0, 1.0, 2.0, 3.0, 5.0
-};
-
-// ===== PRESSURE TABLE CALIBRATIONS =====
-
-// VDO 2-bar (360 043) using lookup table
-static const PROGMEM PressureTableCalibration vdo2bar_table_cal = {
-    .bias_resistor = SENSOR_BIAS_LOW_Z,
-    .resistance_table = vdo2bar_resistance,
-    .pressure_table = vdo2bar_pressure,
-    .table_size = 6
-};
-
-// VDO 5-bar (360 003) using lookup table
-static const PROGMEM PressureTableCalibration vdo5bar_table_cal = {
-    .bias_resistor = SENSOR_BIAS_LOW_Z,
-    .resistance_table = vdo5bar_resistance,
-    .pressure_table = vdo5bar_pressure,
-    .table_size = 5
 };
 
 // ===== VDO 200°C (Cylinder Temperature) TABLE DATA =====
@@ -267,24 +182,6 @@ static const PROGMEM ThermistorLookupCalibration vdo_curve19_cal = {
     .table_size = 31
 };
 
-// ===== VDO 10-BAR PRESSURE (360 series) TABLE DATA =====
-// Source: VDO SingleViu manual curve 3.2
-// Valid range: 0-10 bar, 10-184Ω
-// Resistance in ASCENDING order
-static const float vdo10bar_resistance[] PROGMEM = {
-    10.0, 31.0, 52.0, 71.0, 90.0, 107.0, 124.0, 140.0, 156.0, 170.0, 184.0
-};
-static const float vdo10bar_pressure[] PROGMEM = {
-    0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0
-};
-
-static const PROGMEM PressureTableCalibration vdo10bar_table_cal = {
-    .bias_resistor = SENSOR_BIAS_LOW_Z,
-    .resistance_table = vdo10bar_resistance,
-    .pressure_table = vdo10bar_pressure,
-    .table_size = 11
-};
-
 // VDO 10-bar polynomial calibration
 // Source: least-squares fit of R = A*P² + B*P + C to SingleViu curve 3.2 data
 // Polynomial: R = -0.412587*P² + 21.489510*P + 10.174825
@@ -352,6 +249,9 @@ static const PROGMEM PressureTableCalibration vdo16bar_table_cal = {
 // Dual-station senders (362-081-...) feed two gauges. VDO gives them half the
 // resistance of the ordinary curve.
 // 5 bar, dual-station
+static const float vdo5bar_pressure[] PROGMEM = {
+    0.0, 1.0, 2.0, 3.0, 5.0
+};
 static const float vdo5bar_dual_resistance[] PROGMEM = {
     5, 24, 41, 58, 92
 };
@@ -363,6 +263,9 @@ static const PROGMEM PressureTableCalibration vdo5bar_dual_table_cal = {
 };
 
 // 10 bar, dual-station
+static const float vdo10bar_pressure[] PROGMEM = {
+    0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0
+};
 static const float vdo10bar_dual_resistance[] PROGMEM = {
     5, 15.5, 26, 35.5, 45, 53.5, 62, 70, 78, 85, 92
 };

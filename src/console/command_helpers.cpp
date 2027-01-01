@@ -708,7 +708,7 @@ void printHelpExamples() {
     msg.control.println(FTXT("Basic sensor configuration:"));
     msg.control.println(FTXT("  SET 6 CHT MAX6675  (combined syntax)"));
     msg.control.println(FTXT("  SET A2 APPLICATION COOLANT_TEMP"));
-    msg.control.println(FTXT("  SET A2 SENSOR VDO_120C_STEINHART"));
+    msg.control.println(FTXT("  SET A2 SENSOR VDO_120C"));
     msg.control.println();
     msg.control.println(FTXT("I2C sensor configuration:"));
     msg.control.println(FTXT("  SET I2C AMBIENT_TEMP BME280_TEMP  (new I2C sensor)"));

@@ -1036,6 +1036,7 @@ static FLASHMEM bool admitInputRecord(JsonObject& inputObj, uint8_t index, bool 
         Input staged;
         memset(&staged, 0, sizeof(staged));
         staged.pin = pin;
+        staged.sensorIndex = sensorIdx;
         // What setInputSensor() would give the real input, so applyCal*() judges
         // the parameters against the same type and seeds from the same preset.
         staged.calibrationType = sensorInfo.calibrationType;

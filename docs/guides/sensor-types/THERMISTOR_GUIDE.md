@@ -11,10 +11,9 @@ preOBD supports several types of temperature sensors for automotive monitoring:
 1. **NTC Thermistors** - Resistive sensors with built-in or custom calibrations
 2. **Linear Temperature Sensors** - 0.5-4.5V voltage output sensors
 
-For NTC thermistors, preOBD provides three calibration methods:
-- **Lookup Table** - Most accurate, uses manufacturer data points
-- **Steinhart-Hart** - Mathematical equation with 3 coefficients
-- **Beta Equation** - Simplified equation, common in datasheets
+Named senders (VDO, Smiths, Bosch, Jeep and others) come with their curve built in. For any other NTC thermistor, use `GENERIC_NTC` and enter the values from its datasheet, one of two ways:
+- **Beta equation** - Simplified equation, common in datasheets
+- **Steinhart-Hart** - Equation with 3 coefficients, closer over a wide range
 
 ---
 
@@ -23,14 +22,14 @@ For NTC thermistors, preOBD provides three calibration methods:
 ### Using a Built-in Calibration
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 SAVE
 ```
 
 ### Using Custom Steinhart-Hart Coefficients
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 1000 1.591e-03 2.659e-04 -1.610e-07
 SAVE
 ```
@@ -38,7 +37,7 @@ SAVE
 ### Using Beta Equation (Common in Datasheets)
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 10000 3950 10000 25
 SAVE
 ```
@@ -56,51 +55,48 @@ SAVE
 
 ### VDO Sensors
 
-| Sensor ID | Range | Method | Common Uses |
-|-----------|-------|--------|-------------|
-| `VDO_120C_TABLE` | -40 to 120°C | Lookup table | Coolant temperature |
-| `VDO_120C_STEINHART` | -40 to 120°C | Steinhart-Hart | Coolant temperature |
-| `VDO_150C_TABLE` | -40 to 150°C | Lookup table | Oil, transfer case |
-| `VDO_150C_STEINHART` | -40 to 150°C | Steinhart-Hart | Oil, transfer case |
+| Sensor ID | Range | Common Uses |
+|-----------|-------|-------------|
+| `VDO_120C` | 0 to 150°C | Coolant temperature |
+| `VDO_150C` | 0 to 180°C | Oil, transfer case |
+| `VDO_200C` | 10 to 250°C | Cylinder temperature |
+
+See the [Sensor Selection Guide](SENSOR_SELECTION_GUIDE.md#temperature-sensors---vdo-thermistors) for VDO's other curves and which part uses which.
 
 ### Generic Sensors
 
 | Sensor ID | Description |
 |-----------|-------------|
-| `GENERIC_NTC_TABLE` | Custom thermistor with user-defined lookup table |
-| `GENERIC_NTC_STEINHART` | Custom thermistor with Steinhart-Hart coefficients |
-| `GENERIC_NTC_BETA` | Custom thermistor with Beta equation |
+| `GENERIC_NTC` | Any NTC thermistor: enter your own Beta or Steinhart-Hart values |
 | `GENERIC_TEMP_LINEAR` | 0.5-4.5V linear sensor (-40 to 150°C) |
 
 ---
 
 ## Calibration Methods
 
-### Lookup Table (`_TABLE`)
-- Uses manufacturer's exact resistance/temperature data points
-- Interpolates between table values
-- Most accurate method
-- Recommended for critical monitoring
+### Built-in curves
+- A named sender uses its maker's published curve, as a table or as a formula fitted to it
+- Nothing to choose: there is one entry per curve
+- `SET <pin> CAL BIAS` changes the bias resistor and keeps the curve
 
-### Steinhart-Hart (`_STEINHART`)
-- Uses mathematical equation: 1/T = A + B*ln(R) + C*ln(R)³
-- Requires 3 coefficients (A, B, C)
-- Very good accuracy for most applications
-- Faster computation than table lookup
-
-### Beta Equation (`_BETA`)
+### Beta Equation (`SET <pin> CAL BETA`)
 - Simplified equation: 1/T = 1/T₀ + (1/β)*ln(R/R₀)
 - Requires only Beta value, reference resistance, and reference temperature
 - Good accuracy over limited temperature ranges
 - **Most common format in thermistor datasheets**
+
+### Steinhart-Hart (`SET <pin> CAL STEINHART`)
+- Uses mathematical equation: 1/T = A + B*ln(R) + C*ln(R)³
+- Requires 3 coefficients (A, B, C)
+- Closer than Beta over a wide temperature range
+
+`GENERIC_NTC` takes either one, and you can switch at any time. The last one you set is used.
 
 ### Linear Sensors
 - Direct voltage to temperature conversion
 - No resistance measurement needed
 - Typically 0.5-4.5V output range
 - Common in modern aftermarket sensors
-
-**Recommendation:** Use `_TABLE` for critical sensors (coolant), `_STEINHART` or `_BETA` for others depending on datasheet availability.
 
 ---
 
@@ -148,11 +144,11 @@ The bias resistor value depends on your sensor family — see [BIAS_RESISTOR_GUI
 | Resistor | Best For |
 |----------|----------|
 | 100Ω | VDO SingleViu, Smiths, Stewart Warner, pre-EFI Ford/GM, Jeep CJ, Mopar oil pressure — all low-resistance gauge senders |
-| 2.49kΩ | GM EFI ECT, Bosch NTC M12, Jeep XJ/Mopar 56027012 temp, Renix CTS — all high-impedance NTC sensors |
+| 2.49kΩ | GM EFI ECT, Bosch NTC 2.5kΩ, Jeep XJ/Mopar 56027012 temp, Renix CTS — all high-impedance NTC sensors |
 
 To override the default for a specific channel:
 ```
-SET A0 OIL_TEMP VDO_150C_TABLE
+SET A0 OIL_TEMP VDO_150C
 SET A0 CAL BIAS 100
 SAVE
 ```
@@ -170,14 +166,14 @@ The Beta equation is the most common format in thermistor datasheets. It require
 - **t0** - Reference temperature in °C (typically 25)
 
 ```
-SET <pin> <function> GENERIC_NTC_BETA
+SET <pin> <function> GENERIC_NTC
 SET <pin> CAL BETA <bias_r> <beta> <r0> <t0>
 SAVE
 ```
 
 **Example for a 10k NTC with β=3950:**
 ```
-SET A0 AMBIENT_TEMP GENERIC_NTC_BETA
+SET A0 AMBIENT_TEMP GENERIC_NTC
 SET A0 CAL BETA 10000 3950 10000 25
 SAVE
 ```
@@ -189,14 +185,14 @@ This means: 10k bias resistor, β=3950K, 10k resistance at 25°C.
 If your datasheet provides Steinhart-Hart coefficients:
 
 ```
-SET <pin> <function> GENERIC_NTC_STEINHART
+SET <pin> <function> GENERIC_NTC
 SET <pin> CAL STEINHART <bias> <a> <b> <c>
 SAVE
 ```
 
 **Example:**
 ```
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 1000 1.591e-03 2.659e-04 -1.610e-07
 SAVE
 ```
@@ -210,10 +206,6 @@ SAVE
 | 10k NTC (generic) | 3950 | 10000 | 1.125e-03 | 2.347e-04 | 8.566e-08 |
 | 100k NTC (generic) | 3950 | 100000 | 8.271e-04 | 2.088e-04 | 8.059e-08 |
 
-### Using Custom Lookup Tables
-
-For maximum accuracy, create a custom lookup table. See [ADVANCED_CALIBRATION_GUIDE.md](../configuration/ADVANCED_CALIBRATION_GUIDE.md) for details.
-
 ---
 
 ## Configuration Examples
@@ -221,7 +213,7 @@ For maximum accuracy, create a custom lookup table. See [ADVANCED_CALIBRATION_GU
 ### Example 1: Coolant Temperature with Alarm
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 RULE ADD A2 OUTSIDE 60 105
 SAVE
 ```
@@ -231,7 +223,7 @@ Alarm triggers below 60°C (not warmed up) or above 105°C (overheating).
 ### Example 2: Oil Temperature
 
 ```
-SET A0 OIL_TEMP VDO_150C_STEINHART
+SET A0 OIL_TEMP VDO_150C
 RULE ADD A0 OUTSIDE 60 130
 SAVE
 ```
@@ -239,7 +231,7 @@ SAVE
 ### Example 3: Generic 10k NTC Using Beta
 
 ```
-SET A1 TCASE_TEMP GENERIC_NTC_BETA
+SET A1 TCASE_TEMP GENERIC_NTC
 SET A1 CAL BETA 10000 3950 10000 25
 RULE ADD A1 OUTSIDE 40 120
 SAVE
@@ -255,9 +247,9 @@ SAVE
 ### Example 5: Multiple Temperature Sensors
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
-SET A0 OIL_TEMP VDO_150C_STEINHART
-SET A1 TCASE_TEMP GENERIC_NTC_BETA
+SET A2 COOLANT_TEMP VDO_120C
+SET A0 OIL_TEMP VDO_150C
+SET A1 TCASE_TEMP GENERIC_NTC
 SET A1 CAL BETA 10000 3950 10000 25
 SET A3 AMBIENT_TEMP GENERIC_TEMP_LINEAR
 SAVE

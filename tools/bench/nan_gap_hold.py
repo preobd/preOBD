@@ -116,7 +116,7 @@ for p in pins:
     if "Available" not in pin_holder(p):
         sys.exit(f"pin {p} is not free on this unit:\n{pin_holder(p)}")
 
-r = cmd(f"SET {IN} COOLANT_TEMP VDO_120C_STEINHART")
+r = cmd(f"SET {IN} COOLANT_TEMP VDO_120C")
 r += cmd(f"SET {IN} ALARM OFF")              # no buzzer: drop the default alarm rule
 check("input set", "ERROR" not in r, r)
 r = cmd(f"RULE ADD {IN} ABOVE 100 NONE")

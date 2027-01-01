@@ -24,7 +24,9 @@
  * HOW TO ADD A NEW SENSOR:
  * 1. Add calibration data to sensor_calibration_data/ (if needed)
  * 2. Find the appropriate category file in sensor_library/sensors/
- * 3. Add PROGMEM strings for name and label
+ * 3. Add PROGMEM strings for name, label and description. The label is what the
+ *    sensor is, plus only what separates it from similar ones; one entry per
+ *    curve, and no calculation method, thread or connector in a name (#824)
  * 4. Add X_SENSOR entry to the category's macro
  * 5. Compute hash: python3 -c "h=5381; s='YOUR_NAME'; [h:=(h<<5)+h+ord(c.upper()) for c in s]; print(f'0x{h&0xFFFF:04X}')"
  * 6. Bump NUM_SENSORS below to match the new entry count
@@ -52,9 +54,9 @@
 // static_assert tying it to the array's real extent so the two cannot
 // silently drift.
 #if INCLUDE_CAN
-#define NUM_SENSORS 71
+#define NUM_SENSORS 63
 #else
-#define NUM_SENSORS 70
+#define NUM_SENSORS 62
 #endif
 
 extern const PROGMEM SensorInfo SENSOR_LIBRARY[];

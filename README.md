@@ -64,8 +64,8 @@ Configuration is a few commands over USB:
 
 ```
 CONFIG
-SET A0 COOLANT_TEMP VDO_120C_TABLE      # pin, what it measures, which sender
-SET A1 OIL_PRESSURE VDO_5BAR_CURVE
+SET A0 COOLANT_TEMP VDO_120C      # pin, what it measures, which sender
+SET A1 OIL_PRESSURE VDO_5BAR
 SET A1 ALARM MIN 0.7                    # alarm below 0.7 bar
 SAVE
 RUN

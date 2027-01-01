@@ -152,14 +152,14 @@ This directory contains the input-based architecture for sensor configuration.
 **input.h**
 - Defines the Input structure (core of the system)
 - Application presets (CHT, OIL_PRESSURE, etc.)
-- Sensor types (MAX6675, VDO_120C_TABLE, etc.)
+- Sensor types (MAX6675, VDO_120C, etc.)
 - Calibration override union
 - Alarm context structure
 - **Edit:** NO - Core architecture definition
 
 **Key concepts:**
 - **Application** = What you're measuring (e.g., OIL_PRESSURE)
-- **Sensor** = Hardware device (e.g., VDO_5BAR_CURVE)
+- **Sensor** = Hardware device (e.g., VDO_5BAR)
 - **Input** = Physical pin with assigned application and sensor
 
 **input_manager.cpp / input_manager.h**
@@ -243,7 +243,6 @@ Also here: `message_api.*` (user-facing output), `log_filter.*` / `log_tags.h`
 - Modular calibration files organized by manufacturer
 - All calibrations stored in PROGMEM (flash memory)
 - **vdo/** - VDO thermistors (lookup tables, Steinhart-Hart) & pressure sensors
-- **aem/** - AEM performance sensors
 - **nxp/** - NXP/Freescale sensors (MPX series)
 - **bosch/** - Bosch sensors
 - **acdelco/** - AC Delco sensors

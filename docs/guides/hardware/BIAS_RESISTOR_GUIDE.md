@@ -89,7 +89,7 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 |---|---|---|---|---|
 | GM TBI/TPI (1979–1995) | ECT sensor | ~9,420Ω at 0°C | ~177Ω at high temp | Used in EFI retrofit builds |
 | AC Delco (GM 1979+) | ECT / CLT | Same GM curve | | |
-| Bosch NTC M12 | Coolant temp | ~2,500–9,000Ω cold | ~100–300Ω hot | Common Euro EFI |
+| Bosch NTC 2.5kΩ | Coolant temp | ~2,500–9,000Ω cold | ~100–300Ω hot | Common Euro EFI |
 | Jeep XJ / Mopar 56027012 | Coolant temp gauge sender | ~7,700Ω at 0°C | 55Ω at 127°C | Misleadingly looks like a gauge sender but is high-impedance NTC |
 | Jeep Renix CTS (1987–1990) | ECT (ECU sensor) | 25,000Ω at −18°C | 185Ω at 100°C | Renault-designed Jeep 4.0 EFI |
 | Haltech / aftermarket EFI | CLT/IAT | Varies, typically GM-curve | | |
@@ -127,7 +127,7 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 | Jeep 4.0L oil pressure | 1–87Ω | **100Ω** |
 | Marine senders | 10–300Ω | **100Ω** |
 | GM EFI ECT (1979+) | 177–9,420Ω | **2.49kΩ** |
-| Bosch NTC M12 | 100–9,000Ω | **2.49kΩ** |
+| Bosch NTC 2.5kΩ | 100–9,000Ω | **2.49kΩ** |
 | VDO temperature, curves 11 and 18 | 99Ω–115kΩ | **2.49kΩ** |
 | Mopar 56027012 / Jeep XJ temp | 50–7,800Ω | **2.49kΩ** |
 | Jeep Renix CTS | 185–25,000Ω | **2.49kΩ** |
@@ -176,7 +176,7 @@ A sender puts the pin above 2.6V when its resistance is more than about 3.7 time
 | VDO 200°C cylinder head | Above about 70°C |
 | Smiths TT6811 (Mini, MG, Triumph) | Above about 40°C |
 | GM EFI | Above about 0°C |
-| Bosch NTC M12 | Above about −10°C |
+| Bosch NTC 2.5kΩ | Above about −10°C |
 | Jeep Renix CTS | Above about 0°C |
 | Jeep 4.0L gauge sender | Whole range (0–130°C) |
 | VDO pressure and fuel level (up to 240Ω) | Whole range |

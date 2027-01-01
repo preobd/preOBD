@@ -81,10 +81,10 @@ FORMATS = {"MEGASQUIRT": dict(spec=MS, order="big"), "MAXXECU": dict(spec=MX, or
 RIG = {
     "ENGINE_RPM": ("32", "W_PHASE_RPM"), "VEHICLE_SPEED": ("33", "HALL_SPEED"),
     "MAP_PRESSURE": ("A10", "GENERIC_BOOST"), "THROTTLE_POSITION": ("A11", "GENERIC_TPS"),
-    "INTAKE_AIR_TEMP": ("A12", "VDO_120C_TABLE"), "PRIMARY_BATTERY": ("A13", "VOLTAGE_DIVIDER"),
+    "INTAKE_AIR_TEMP": ("A12", "VDO_120C"), "PRIMARY_BATTERY": ("A13", "VOLTAGE_DIVIDER"),
     "BAROMETRIC_PRESSURE": ("A14", "GENERIC_BOOST"), "FUEL_PRESSURE": ("A15", "GENERIC_BOOST"),
-    "TRANS_TEMP": ("A16", "VDO_120C_TABLE"), "COOLANT_TEMP": ("A2", None), "OIL_PRESSURE": ("A3", None),
-    "OIL_TEMP": ("A4", None), "EGT": ("34", "MAX6675"), "DIFF_TEMP": ("A17", "VDO_120C_TABLE"),
+    "TRANS_TEMP": ("A16", "VDO_120C"), "COOLANT_TEMP": ("A2", None), "OIL_PRESSURE": ("A3", None),
+    "OIL_TEMP": ("A4", None), "EGT": ("34", "MAX6675"), "DIFF_TEMP": ("A17", "VDO_120C"),
     "BRAKE_PRESSURE": ("A17", "GENERIC_BOOST"),   # no format carries both it and DIFF_TEMP
 }
 

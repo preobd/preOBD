@@ -25,7 +25,7 @@ enum PinTypeRequirement : uint8_t {
 
 // ===== SENSOR INFO STRUCTURE =====
 struct SensorInfo {
-    const char* name;                // PRIMARY KEY: "MAX6675", "VDO_120C_LOOKUP"
+    const char* name;                // PRIMARY KEY: "MAX6675", "VDO_120C"
     const char* label;               // Display string: "K-Type Thermocouple (MAX6675)"
     const char* description;         // Help text (nullable)
     void (*readFunction)(Input*);
@@ -47,6 +47,7 @@ extern void readMAX31855(Input*);
 extern void readThermistorLookup(Input*);
 extern void readThermistorSteinhart(Input*);
 extern void readThermistorBeta(Input*);
+extern void readThermistorNtc(Input*);
 extern void readPressurePolynomial(Input*);
 extern void readPressureTable(Input*);
 extern void readPressureTableDescending(Input*);

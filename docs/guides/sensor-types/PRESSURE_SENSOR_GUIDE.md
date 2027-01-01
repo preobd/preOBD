@@ -18,14 +18,14 @@ preOBD supports two types of pressure sensors:
 ### VDO 5-Bar Oil Pressure
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 SAVE
 ```
 
 ### VDO 2-Bar Boost Pressure
 
 ```
-SET A4 BOOST_PRESSURE VDO_2BAR_CURVE
+SET A4 BOOST_PRESSURE VDO_2BAR
 SAVE
 ```
 
@@ -42,18 +42,17 @@ SAVE
 
 ### VDO Sensors
 
-VDO pressure sensors are available with two calibration methods:
+| Sensor ID | Range | Common Uses |
+|-----------|-------|-------------|
+| `VDO_2BAR` | 0-2 bar (0-29 PSI) | Boost pressure |
+| `VDO_3BAR` | 0-3 bar (0-44 PSI) | Oil pressure |
+| `VDO_5BAR` | 0-5 bar (0-73 PSI) | Oil pressure, fuel pressure |
+| `VDO_10BAR` | 0-10 bar (0-145 PSI) | Oil pressure |
+| `VDO_16BAR` | 0-16 bar (0-232 PSI) | Hydraulic pressure |
+| `VDO_25BAR` | 0-28 bar (0-406 PSI) | Gear oil pressure |
+| `VDO_80PSI` | 0-80 PSI | US-market oil pressure (240-34Ω) |
 
-| Sensor ID | Calibration | Range | Notes |
-|-----------|-------------|-------|-------|
-| `VDO_5BAR_CURVE` | Polynomial curve fit | 0-5 bar (0-73 PSI) | Oil pressure, fuel pressure |
-| `VDO_2BAR_CURVE` | Polynomial curve fit | 0-2 bar (0-29 PSI) | Boost/intake pressure |
-| `VDO_5BAR_TABLE` | Lookup table | 0-5 bar (0-73 PSI) | Datasheet points interpolated |
-| `VDO_2BAR_TABLE` | Lookup table | 0-2 bar (0-29 PSI) | Datasheet points interpolated |
-
-**CURVE vs TABLE:**
-- **CURVE** (polynomial): Uses curve-fitted equation, smoother between points
-- **TABLE** (lookup): Uses manufacturer datasheet points with linear interpolation, most accurate at specified points
+With no pressure, the 2 to 28 bar senders all measure about 10Ω, so go by the range printed on the sender. Senders made for two gauges have half the resistance and their own entries: `VDO_5BAR_DUAL`, `VDO_10BAR_DUAL` and `VDO_25BAR_DUAL`.
 
 **Characteristics:**
 - Single-wire resistive sensors
@@ -66,8 +65,7 @@ VDO pressure sensors are available with two calibration methods:
 | Sensor ID | Range | Voltage | Reads |
 |-----------|-------|---------|-------|
 | `GENERIC_BOOST` | 0-5 bar | 0.5-4.5V | gauge |
-| `GENERIC_PRESSURE_150PSI` | 0-150 PSI | 0.5-4.5V | gauge |
-| `AEM_30_2130_150` | 0-150 PSI | 0.5-4.5V | gauge |
+| `GENERIC_PRESSURE_150PSI` (also AEM 30-2130-150) | 0-150 PSI | 0.5-4.5V | gauge |
 | `MPX4250AP` | 20-250 kPa | 0.2-4.7V | absolute |
 | `MPX5700AP` | 15-700 kPa | 0.2-4.7V | absolute |
 
@@ -136,7 +134,7 @@ This is a per-input setting (`SET <pin> DIVIDER <ratio>`), so the same MPX4250 p
 ### Example 1: Oil Pressure with Alarm
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 RULE ADD A3 OUTSIDE 0.5 6
 SAVE
 ```
@@ -146,7 +144,7 @@ The alarm triggers below 0.5 bar (low oil pressure warning) or above 6 bar.
 ### Example 2: Turbo Boost Pressure
 
 ```
-SET A4 BOOST_PRESSURE VDO_2BAR_CURVE
+SET A4 BOOST_PRESSURE VDO_2BAR
 RULE ADD A4 OUTSIDE -1 1.5
 SAVE
 ```
@@ -157,13 +155,13 @@ The alarm triggers if boost exceeds 1.5 bar (-1 means no low alarm).
 
 ```
 # Oil pressure
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 
 # Boost pressure
-SET A4 BOOST_PRESSURE VDO_2BAR_CURVE
+SET A4 BOOST_PRESSURE VDO_2BAR
 
 # Fuel pressure
-SET A5 FUEL_PRESSURE VDO_5BAR_CURVE
+SET A5 FUEL_PRESSURE VDO_5BAR
 
 SAVE
 ```
@@ -177,7 +175,7 @@ SAVE
 VDO pressure sensors use a 100Ω bias resistor by default. If you have a different resistor installed, override it per-channel to match:
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 SET A3 CAL BIAS 100
 SAVE
 ```
@@ -199,7 +197,7 @@ Parameters: `voltage_min voltage_max pressure_min pressure_max`
 For VDO-style polynomial calibration with custom coefficients:
 
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 SET A3 CAL PRESSURE_POLY 1000 -0.3682 36.465 10.648
 SAVE
 ```

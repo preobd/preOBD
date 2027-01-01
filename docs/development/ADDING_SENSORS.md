@@ -20,7 +20,7 @@ preOBD uses a **registry-based architecture** where sensors are defined in PROGM
 If your sensor is already in the library, configure it via serial commands:
 
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 SAVE
 ```
 
@@ -39,7 +39,7 @@ preOBD uses **hash-based registries** instead of enums. This provides:
 ### The Three Registries
 
 1. **Sensor Library** (`src/sensors/sensor_library.h` + `src/sensors/sensor_library/`)
-   - Defines physical sensors (MAX6675, VDO_120C_TABLE, etc.)
+   - Defines physical sensors (MAX6675, VDO_120C, etc.)
    - Links sensors to read functions and calibration data
    - Modular structure: sensors organized by type in `sensor_library/sensors/`
    - ~28 sensors, ~3KB in PROGMEM
@@ -90,7 +90,6 @@ Example output: `0xABCD`
 In the appropriate manufacturer file under `src/sensors/sensor_calibration_data/`, add calibration data if your sensor needs it.
 
 **For VDO sensors**: Edit `src/sensors/sensor_calibration_data/vdo/vdo_calibrations.h`
-**For AEM sensors**: Edit `src/sensors/sensor_calibration_data/aem/aem_calibrations.h`
 **For NXP sensors**: Edit `src/sensors/sensor_calibration_data/nxp/nxp_calibrations.h`
 **For generic sensors**: Edit `src/sensors/sensor_calibration_data/generic/generic_calibrations.h`
 **For system defaults**: Edit `src/sensors/sensor_calibration_data/system/system_calibrations.h`

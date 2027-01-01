@@ -26,6 +26,7 @@
 #include "../inputs/input_manager.h"   // inputs[] / numActiveInputs / Input, inputManagerTableIsLive()
 #include "system_config.h"
 #include "../sensors/units_registry.h"
+#include "../inputs/calibration_apply.h"   // inputAcceptsCalibration
 #include "../inputs/measurement_compat.h"  // units repair on load (#458)
 #include "../sensors/can_sensor_library/obd_output_pids.h"  // obdLengthFor (#516)
 #include "../core/message_api.h"
@@ -304,11 +305,16 @@ static FLASHMEM void applyInputRecord(const InputEEPROM& rec, Input& in) {
         // A custom override of another type than the sensor reads was
         // accepted before #460; its bytes would now be read as this type's
         // layout. Drop it back to the preset.
-        if (in.flags.useCustomCalibration && (CalibrationType)rec.calibrationType != info.calibrationType) {
-            in.flags.useCustomCalibration = false;
-            memset(&in.customCalibration, 0, sizeof(CalibrationOverride));
-        }
+        const CalibrationType savedType = (CalibrationType)rec.calibrationType;
         in.calibrationType = info.calibrationType;
+        if (in.flags.useCustomCalibration) {
+            if (inputAcceptsCalibration(&in, savedType)) {
+                in.calibrationType = savedType;   // the generic NTC's chosen method (#824)
+            } else {
+                in.flags.useCustomCalibration = false;
+                memset(&in.customCalibration, 0, sizeof(CalibrationOverride));
+            }
+        }
         // Units stored before #458 could be of another quantity (°F on a
         // pressure input) and would keep converting wrongly: repair to the
         // default (SYSTEM UNITS, else the application's), as JSON import does.
@@ -324,7 +330,9 @@ static FLASHMEM void applyInputRecord(const InputEEPROM& rec, Input& in) {
         // A table-defined OBD PID replies with the table's length (#516:
         // EGT 0x78 is 9 bytes, stored as 2 before)
         if (in.obd2pid != 0) in.obd2length = obdLengthFor(in.obd2pid, in.obd2length);
-        if (!in.flags.useCustomCalibration) in.presetCalibration = info.defaultCalibration;
+        // Always: a table sensor with a custom bias resistor still takes its
+        // curve from here, and without it read nothing after a reboot
+        in.presetCalibration = info.defaultCalibration;
         if (reads && info.initFunction) info.initFunction(&in);
     }
     // Not read (a missing sensor, #732, or one that can't use this pin,

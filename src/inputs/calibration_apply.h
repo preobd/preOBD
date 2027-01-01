@@ -16,7 +16,8 @@
  * Type contract (#460): a typed profile is accepted only when it matches
  * `input->calibrationType`, which every writer sets from the sensor library
  * (setInputSensor, EEPROM load, JSON staging) and which these functions can
- * therefore never move. The read function is fixed by the sensor and each
+ * therefore never move. The one exception is the generic NTC, which takes a
+ * Beta or a Steinhart-Hart profile and moves the type with it (#824). The read function is fixed by the sensor and each
  * driver reads only its own override layout — a Steinhart override on a linear
  * sensor was accepted and then ignored, and on an RPM/speed/CAN input (whose
  * readers check only the flag) its bytes were read as the wrong struct.
@@ -58,6 +59,10 @@ enum CalApplyStatus : uint8_t {
     CAL_APPLY_ERR_SENSOR_TYPE,       // profile is not the type the input's sensor reads (#460)
     CAL_APPLY_ERR_SPARKS             // sparks per two crank turns outside 1..16
 };
+
+// Whether this input's sensor reads a calibration of this type: its own type,
+// or, on the generic NTC, either Beta or Steinhart-Hart (#824).
+bool inputAcceptsCalibration(const Input* input, CalibrationType type);
 
 // Thermistor, Steinhart-Hart. Sets calibrationType = CAL_THERMISTOR_STEINHART.
 CalApplyStatus applyCalSteinhart(Input* input, float bias_r, float a, float b, float c);

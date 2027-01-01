@@ -39,8 +39,8 @@ preOBD categorizes pins into three types based on the **hardware interface** req
 - Reads continuous voltage levels (0-5V → 0-1023 ADC value)
 
 **Typical sensors:**
-- Thermistors (VDO_120C_TABLE, VDO_150C_STEINHART, etc.)
-- Analog pressure sensors (MPX4250AP, VDO_2BAR_CURVE, GENERIC_BOOST)
+- Thermistors (VDO_120C, VDO_150C, etc.)
+- Analog pressure sensors (MPX4250AP, VDO_2BAR, GENERIC_BOOST)
 - Voltage dividers (battery voltage monitoring)
 
 **Pin format:**
@@ -112,18 +112,15 @@ This table maps each sensor to its required pin type:
 | MAX6675               | PIN_DIGITAL          | 6           | SPI chip-select pin                  |
 | MAX31855              | PIN_DIGITAL          | 7           | SPI chip-select pin                  |
 | **Thermistors**       |                      |             |                                      |
-| VDO_120C_TABLE       | PIN_ANALOG           | A0          | Analog voltage from thermistor       |
-| VDO_150C_TABLE       | PIN_ANALOG           | A1          | Analog voltage from thermistor       |
-| VDO_120C_STEINHART    | PIN_ANALOG           | A2          | Analog voltage from thermistor       |
-| VDO_150C_STEINHART    | PIN_ANALOG           | A3          | Analog voltage from thermistor       |
-| THERMISTOR_TABLE     | PIN_ANALOG           | A4          | Custom thermistor (table)     |
-| THERMISTOR_STEINHART  | PIN_ANALOG           | A5          | Custom thermistor (Steinhart-Hart)   |
+| VDO_120C              | PIN_ANALOG           | A0          | Analog voltage from thermistor       |
+| VDO_150C              | PIN_ANALOG           | A1          | Analog voltage from thermistor       |
+| GENERIC_NTC           | PIN_ANALOG           | A4          | Custom thermistor                    |
 | **Pressure Sensors**  |                      |             |                                      |
 | GENERIC_BOOST         | PIN_ANALOG           | A6          | Analog boost/vacuum sensor           |
 | MPX4250AP             | PIN_ANALOG           | A7          | Freescale analog pressure sensor     |
 | MPX5700AP             | PIN_ANALOG           | A8          | Freescale analog pressure sensor     |
-| VDO_2BAR_CURVE              | PIN_ANALOG           | A8          | VDO 2-bar sender                     |
-| VDO_5BAR_CURVE              | PIN_ANALOG           | A9          | VDO 5-bar sender                     |
+| VDO_2BAR              | PIN_ANALOG           | A8          | VDO 2-bar sender                     |
+| VDO_5BAR              | PIN_ANALOG           | A9          | VDO 5-bar sender                     |
 | **Voltage Sensors**   |                      |             |                                      |
 | VOLTAGE_DIVIDER       | PIN_ANALOG           | A10         | Voltage divider circuit              |
 | **RPM Sensors**       |                      |             |                                      |
@@ -267,7 +264,7 @@ The tool prevents assignment of reserved pins:
 
 **Example errors:**
 ```
-❌ ERROR: VDO_120C_TABLE needs an analog pin; 6 is not one on this board (analog pins: A0-A15)
+❌ ERROR: VDO_120C needs an analog pin; 6 is not one on this board (analog pins: A0-A15)
    → Solution: Use analog pin like A0 or A1
 
 ❌ ERROR: MAX6675 needs a digital pin; I2C:0 is not one on this board
@@ -302,9 +299,9 @@ The tool prevents assigning the same pin to multiple inputs:
 
 ```
 Input 0: Pin 6,  Application CHT,          Sensor MAX6675        (PIN_DIGITAL - SPI CS)
-Input 1: Pin A0, Application OIL_TEMP,     Sensor VDO_150C_TABLE       (PIN_ANALOG - Thermistor)
-Input 2: Pin A1, Application COOLANT_TEMP,     Sensor VDO_120C_TABLE       (PIN_ANALOG - Thermistor)
-Input 3: Pin A2, Application OIL_PRESSURE, Sensor VDO_5BAR_CURVE       (PIN_ANALOG - Pressure)
+Input 1: Pin A0, Application OIL_TEMP,     Sensor VDO_150C             (PIN_ANALOG - Thermistor)
+Input 2: Pin A1, Application COOLANT_TEMP,     Sensor VDO_120C             (PIN_ANALOG - Thermistor)
+Input 3: Pin A2, Application OIL_PRESSURE, Sensor VDO_5BAR             (PIN_ANALOG - Pressure)
 Input 4: Pin 2,  Application ENGINE_RPM,   Sensor W_PHASE_RPM    (PIN_DIGITAL - Interrupt)
 Input 5: Pin I2C, Application AMBIENT,     Sensor BME280_TEMP    (PIN_I2C - Shared bus)
 ```
@@ -323,7 +320,7 @@ Input 0: Pin 6,  Application CHT,      Sensor MAX6675
 Input 1: Pin 7,  Application EGT_1,    Sensor MAX31855
 Input 2: Pin 8,  Application EGT_2,    Sensor MAX31855
 Input 3: Pin 9,  Application EGT_3,    Sensor MAX31855
-Input 4: Pin A0, Application OIL_TEMP, Sensor VDO_150C_TABLE
+Input 4: Pin A0, Application OIL_TEMP, Sensor VDO_150C
 ```
 
 **Why this works:**
@@ -354,9 +351,9 @@ Input 3: Pin I2C, Application ELEVATION,      Sensor BME280_ELEVATION
 
 ```
 Input 0: Pin 6,  Application CHT,          Sensor MAX6675        (PIN_DIGITAL)
-Input 1: Pin A0, Application OIL_TEMP,     Sensor VDO_150C_TABLE       (PIN_ANALOG)
-Input 2: Pin A1, Application COOLANT_TEMP,     Sensor VDO_120C_TABLE       (PIN_ANALOG)
-Input 3: Pin A2, Application OIL_PRESSURE, Sensor VDO_5BAR_CURVE       (PIN_ANALOG)
+Input 1: Pin A0, Application OIL_TEMP,     Sensor VDO_150C             (PIN_ANALOG)
+Input 2: Pin A1, Application COOLANT_TEMP,     Sensor VDO_120C             (PIN_ANALOG)
+Input 3: Pin A2, Application OIL_PRESSURE, Sensor VDO_5BAR             (PIN_ANALOG)
 Input 4: Pin 2,  Application ENGINE_RPM,   Sensor W_PHASE_RPM    (PIN_DIGITAL)
 ```
 
@@ -376,11 +373,11 @@ Input 4: Pin 2,  Application ENGINE_RPM,   Sensor W_PHASE_RPM    (PIN_DIGITAL)
 
 **Example:**
 ```
-SET 6 COOLANT_TEMP VDO_120C_TABLE
-ERROR: VDO_120C_TABLE needs an analog pin; 6 is not one on this board (analog pins: A0-A15)
+SET 6 COOLANT_TEMP VDO_120C
+ERROR: VDO_120C needs an analog pin; 6 is not one on this board (analog pins: A0-A15)
 
-SET A0 COOLANT_TEMP VDO_120C_TABLE
-Input A0 configured as COOLANT_TEMP with VDO_120C_TABLE
+SET A0 COOLANT_TEMP VDO_120C
+Input A0 configured as COOLANT_TEMP with VDO_120C
 ```
 
 `SET <pin> APPLICATION <application>` on such a pin is refused the same way when the application's default sensor reads a voltage; name the sensor you mean in the same command (`SET 6 COOLANT_TEMP MAX6675`).
@@ -436,11 +433,11 @@ Input I2C configured as AMBIENT_TEMP with BME280_TEMP
 
 **Example:**
 ```
-SET I2C COOLANT_TEMP VDO_120C_TABLE
-ERROR: VDO_120C_TABLE needs an analog pin; I2C:0 is not one on this board (analog pins: A0-A15)
+SET I2C COOLANT_TEMP VDO_120C
+ERROR: VDO_120C needs an analog pin; I2C:0 is not one on this board (analog pins: A0-A15)
 
-SET A0 COOLANT_TEMP VDO_120C_TABLE
-Input A0 configured as COOLANT_TEMP with VDO_120C_TABLE
+SET A0 COOLANT_TEMP VDO_120C
+Input A0 configured as COOLANT_TEMP with VDO_120C
 ```
 
 ---
@@ -456,12 +453,12 @@ Input A0 configured as COOLANT_TEMP with VDO_120C_TABLE
 
 **Example:**
 ```
-❌ Input 0: Pin A0, Sensor VDO_120C_TABLE
-   Input 1: Pin A0, Sensor VDO_150C_TABLE
+❌ Input 0: Pin A0, Sensor VDO_120C
+   Input 1: Pin A0, Sensor VDO_150C
    Error: Pin A0 is already in use.
 
-✅ Input 0: Pin A0, Sensor VDO_120C_TABLE
-   Input 1: Pin A1, Sensor VDO_150C_TABLE
+✅ Input 0: Pin A0, Sensor VDO_120C
+   Input 1: Pin A1, Sensor VDO_150C
    Success!
 ```
 
@@ -485,10 +482,10 @@ Input A0 configured as COOLANT_TEMP with VDO_120C_TABLE
 
 **Example (Arduino Uno):**
 ```
-❌ Input 0: Pin A6, Sensor VDO_120C_TABLE
+❌ Input 0: Pin A6, Sensor VDO_120C
    Error: Analog pin A6 exceeds platform limit of 5
 
-✅ Input 0: Pin A0, Sensor VDO_120C_TABLE
+✅ Input 0: Pin A0, Sensor VDO_120C
    Success!
 ```
 

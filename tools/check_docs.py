@@ -113,14 +113,20 @@ def load_catalog():
     calmap = dict(re.findall(r'\{\s*(PSTR_CAL_\w+),\s*set_cal_\w+,\s*\w+,\s*(CAL_\w+)\s*\}', setsrc))
     cat["cal_profiles"] = {defs[k]: v for k, v in calmap.items()}
 
+    # calt: the calibration types SET <pin> CAL accepts for the sensor. Its own,
+    # or either NTC method for a sensor read by readThermistorNtc (the same rule
+    # as inputAcceptsCalibration()).
     sensors, calt = {}, {}
     for path in glob.glob(os.path.join(ROOT, "src/sensors/sensor_library/sensors/*.h")):
         text = open(path, encoding="utf-8").read()
         names = pstr_defs(text)
-        for m in re.finditer(r'X_SENSOR\((PSTR_\w+),.*?\\\s*\n\s*(MEASURE_\w+),\s*(CAL_\w+)', text, re.S):
+        for m in re.finditer(r'X_SENSOR\((PSTR_\w+),(.*?)\\\s*\n\s*(MEASURE_\w+),\s*(CAL_\w+)', text, re.S):
             if m.group(1) in names:
-                sensors[names[m.group(1)]] = m.group(2)
-                calt[names[m.group(1)]] = m.group(3)
+                name = names[m.group(1)]
+                sensors[name] = m.group(3)
+                calt[name] = {m.group(4)}
+                if "readThermistorNtc" in m.group(2):
+                    calt[name] |= {"CAL_THERMISTOR_BETA", "CAL_THERMISTOR_STEINHART"}
     cat["sensors"], cat["sensor_cal"] = sensors, calt
 
     apps_src = read("src/sensors/application_presets.cpp")
@@ -203,8 +209,8 @@ def check_command(cat, words, pinsens):
                 return f"unknown CAL profile {arg}"
             want = cat["cal_profiles"][prof]
             have = cat["sensor_cal"].get(pinsens.get(pin, ""))
-            if want != "CAL_NONE" and have and have != want:
-                return f"CAL {prof} doesn't apply to {pinsens[pin]} ({have})"
+            if want != "CAL_NONE" and have and want not in have:
+                return f"CAL {prof} doesn't apply to {pinsens[pin]} ({', '.join(sorted(have))})"
         if field == "SENSOR" and arg:
             rest = words[3:]
             if rest[0].upper() in cat["categories"] and len(rest) > 1:

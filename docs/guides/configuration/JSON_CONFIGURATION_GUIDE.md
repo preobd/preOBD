@@ -125,7 +125,7 @@ best reference; the overall shape is:
       "abbr": "ECT",
       "name": "Engine Coolant Temperature",
       "app": "COOLANT_TEMP",
-      "sensor": "VDO_120C_STEINHART",
+      "sensor": "VDO_120C",
       "units": "CELSIUS",
       "alarm": { "ruleId": 0, "min": -1.0, "max": 100.0 },
       "enabled": true,

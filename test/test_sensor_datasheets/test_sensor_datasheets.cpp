@@ -15,6 +15,7 @@
 #include "../../src/sensors/drivers/linear/linear_sensor.cpp"
 #include "../../src/sensors/drivers/thermistors/table.cpp"
 #include "../../src/sensors/drivers/thermistors/steinhart.cpp"
+#include "../../src/sensors/drivers/thermistors/beta.cpp"
 #include "../../src/sensors/drivers/pressure/table.cpp"
 #include "../../src/sensors/drivers/pressure/polynomial.cpp"
 #include "../../src/sensors/drivers/level/table.cpp"
@@ -100,19 +101,15 @@ static void checkCurve(const char* name, void (*read)(Input*), CalibrationType t
 static void test_vdo_temperature(void) {
     static const Pt curve5_3[] = {{40,291},{50,197},{60,134},{70,97},{80,70},{90,51},{100,38},{110,29},{120,22}};
     static const Pt curve5_5[] = {{50,322},{60,221},{75,131},{90,83},{100,62},{110,47},{125,32},{140,23},{150,19}};
-    checkCurve("120 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, curve5_3, 1.5f);
-    checkCurve("120 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, curve5_3, 1.5f);
-    checkCurve("150 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, curve5_5, 1.5f);
-    checkCurve("150 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, curve5_5, 1.5f);
+    checkCurve("VDO 120C", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, curve5_3, 1.5f);
+    checkCurve("VDO 150C", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, curve5_5, 1.5f);
 }
 
 // The catalogue's tables, every 5 degrees. The formulas are within 0.6 degrees;
 // VDO's own tolerance is 2 degrees or more.
 static void test_vdo_catalogue_tables(void) {
-    checkCurve("table 1", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_1, 0.01f);
-    checkCurve("table 1 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, VDO_TABLE_1, 0.6f);
-    checkCurve("table 2", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, VDO_TABLE_2, 0.01f);
-    checkCurve("table 2 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, VDO_TABLE_2, 0.6f);
+    checkCurve("table 1", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, VDO_TABLE_1, 0.6f);
+    checkCurve("table 2", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, VDO_TABLE_2, 0.6f);
     checkCurve("table 12", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo200_lookup_cal, VDO_TABLE_12, 0.01f);
 }
 
@@ -123,9 +120,9 @@ static void test_vdo_other_temperature_senders(void) {
     checkCurve("table 18", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve18_cal, VDO_TABLE_18, 0.01f);
     checkCurve("table 19", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve19_cal, VDO_TABLE_19, 0.01f);
     // Curves with no entry of their own, on the sensors the guide sends them to
-    checkCurve("table 4", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, VDO_TABLE_4, 1.0f);
-    checkCurve("table 9", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_9, 2.0f);
-    checkCurve("table 13", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_13, 2.0f);
+    checkCurve("table 4", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, VDO_TABLE_4, 1.0f);
+    checkCurve("table 9", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, VDO_TABLE_9, 2.0f);
+    checkCurve("table 13", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, VDO_TABLE_13, 2.0f);
 }
 
 // VDO pressure sender data sheets, TU00-0774-7104620, 02/2012; and the ends of
@@ -157,11 +154,8 @@ static void test_vdo_pressure(void) {
     static const Pt curve3_2[] = {{0,10},{1,31},{2,52},{3,71},{4,90},{5,107},{6,124},{7,140},{8,156},{9,170},{10,184}};
     static const Pt curve3_5[] = {{0,10},{2.5f,32},{5,53},{7.5f,73},{10,91},{12.5f,109},{15,125},{17.5f,141},{20,156},{22.5f,170},{25,184}};
     static const Pt curve3_12psi[] = {{0,240},{10,198},{20,177},{25,148},{30,120},{35,104},{40,82},{60,63},{80,34}};
-    checkCurve("2 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo2bar_table_cal, curve3_14, 0.02f);
     checkCurve("2 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo2bar_polynomial_cal, curve3_14, 0.02f);
-    checkCurve("5 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo5bar_table_cal, curve3_11, 0.05f);
     checkCurve("5 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo5bar_polynomial_cal, curve3_11, 0.05f);
-    checkCurve("10 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo10bar_table_cal, curve3_2, 0.001f);
     checkCurve("10 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo10bar_polynomial_cal, curve3_2, 0.05f);
     checkCurve("25 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo25bar_table_cal, curve3_5, 0.001f);
     checkCurve("80 PSI table", readPressureTableDescending, CAL_PRESSURE_TABLE, &vdo80psi_table_cal, curve3_12psi, 0.001f, 0.0689476f);
@@ -231,6 +225,37 @@ static void test_psi_senders_read_bar(void) {
     checkCurve("Stewart-Warner", readPressureTable, CAL_PRESSURE_TABLE, &sw_oil_pressure_cal, sw, 0.001f, PSI);
 }
 
+// The generic NTC reads with the method its calibration uses (#824). The two
+// calibrations here give clearly different temperatures at 2000 ohms.
+static void test_generic_ntc_uses_the_chosen_method(void) {
+    Input in;
+    memset(&in, 0, sizeof(in));
+    in.pin = 14;
+    in.flags.useCustomCalibration = true;
+    nextOhms = 2000.0f;
+
+    in.calibrationType = CAL_THERMISTOR_BETA;
+    in.customCalibration.beta = {2490.0f, 3500.0f, 2000.0f, 40.0f};   // 2000 ohms at 40 C
+    readThermistorNtc(&in);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 40.0f, in.value);
+
+    in.calibrationType = CAL_THERMISTOR_STEINHART;
+    in.customCalibration.steinhart = {2490.0f, 1.129241e-3f, 2.341077e-4f, 8.775468e-8f};
+    readThermistorNtc(&in);
+    const float viaSteinhart = in.value;
+    readThermistorSteinhart(&in);
+    TEST_ASSERT_EQUAL_FLOAT(in.value, viaSteinhart);
+    TEST_ASSERT_TRUE(viaSteinhart > 60.0f && viaSteinhart < 70.0f);
+
+    // Nothing entered: the typical 10k sensor, 25 C at 10k
+    memset(&in, 0, sizeof(in));
+    in.pin = 14;
+    in.calibrationType = CAL_THERMISTOR_BETA;
+    nextOhms = 10000.0f;
+    readThermistorNtc(&in);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.0f, in.value);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_vdo_temperature);
@@ -247,5 +272,6 @@ int main(int, char**) {
     RUN_TEST(test_mpx4250ap);
     RUN_TEST(test_mpx5700ap);
     RUN_TEST(test_no_signal_is_nan);
+    RUN_TEST(test_generic_ntc_uses_the_chosen_method);
     return UNITY_END();
 }

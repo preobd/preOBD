@@ -27,9 +27,9 @@ severity is `WARNING` or `ALARM`.
 
 ```
 CONFIG
-SET A1 OIL_PRESSURE VDO_5BAR_CURVE     # creates a default oil-pressure alarm
+SET A1 OIL_PRESSURE VDO_5BAR           # creates a default oil-pressure alarm
 SET A1 ALARM MIN 0.7                   # alarm below 0.7 bar (~10 PSI) instead
-SET A2 COOLANT_TEMP VDO_120C_STEINHART
+SET A2 COOLANT_TEMP VDO_120C
 SET A2 ALARM MAX 105                   # alarm above 105°C
 SAVE
 RUN

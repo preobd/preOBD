@@ -198,6 +198,16 @@ static void test_roundtrip_beta(void) {
     assertRoundTrips(in);
 }
 
+// #824: the generic NTC's own type is Beta, so an import has to accept the
+// other method too, not fall back to the preset with a NOTE.
+static void test_roundtrip_generic_ntc_steinhart(void) {
+    Input* in = buildInput(CAL_THERMISTOR_BETA);
+    TEST_ASSERT_EQUAL_STRING("GENERIC_NTC", getSensorNameByIndex(in->sensorIndex));
+    TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK,
+        applyCalSteinhart(in, 2490.0f, 0.001129f, 0.0002341f, 8.775e-8f));
+    assertRoundTrips(in);
+}
+
 static void test_roundtrip_pressure_polynomial(void) {
     Input* in = buildInput(CAL_PRESSURE_POLYNOMIAL);
     TEST_ASSERT_EQUAL_UINT8(CAL_APPLY_OK,
@@ -339,7 +349,7 @@ static void test_preset_source_clears_custom_calibration(void) {
     JsonObject o = doc.to<JsonObject>();
     o["pin"] = TEST_PIN;
     o["app"] = "CHT";
-    o["sensor"] = "VDO_120C_STEINHART";
+    o["sensor"] = "VDO_120C";
     o["units"] = "C";
     JsonObject cal = o["calibration"].to<JsonObject>();
     cal["type"] = "THERMISTOR_STEINHART";
@@ -421,7 +431,7 @@ static void test_rejected_calibration_leaves_existing_input_untouched(void) {
     JsonObject o = doc.to<JsonObject>();
     o["pin"] = TEST_PIN;
     o["app"] = "CHT";
-    o["sensor"] = "VDO_120C_STEINHART";
+    o["sensor"] = "VDO_120C";
     o["units"] = "C";
     JsonObject cal = o["calibration"].to<JsonObject>();
     cal["type"] = "THERMISTOR_STEINHART";
@@ -734,6 +744,7 @@ int main(int, char**) {
     RUN_TEST(test_registry_available);
     RUN_TEST(test_roundtrip_steinhart);
     RUN_TEST(test_roundtrip_beta);
+    RUN_TEST(test_roundtrip_generic_ntc_steinhart);
     RUN_TEST(test_roundtrip_pressure_polynomial);
     RUN_TEST(test_roundtrip_linear);
     RUN_TEST(test_roundtrip_voltage_divider);

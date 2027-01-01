@@ -30,7 +30,7 @@ Most users won't need this guide. The preset sensor library covers common automo
 ### Custom Thermistor (Steinhart-Hart)
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 10000 1.129e-3 2.341e-4 8.775e-8
 SAVE
 ```
@@ -38,7 +38,7 @@ SAVE
 ### Custom Thermistor (Beta Equation)
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 10000 3950 10000 25
 SAVE
 ```
@@ -62,7 +62,7 @@ SAVE
 
 ## Calibration Commands Reference
 
-**A profile must match the sensor.** Each sensor's driver reads exactly one calibration type, so `STEINHART` only applies to a Steinhart thermistor sensor, `PRESSURE_LINEAR` only to a linear voltage sensor, and so on. Any other profile is refused (`ERROR: STEINHART calibration doesn't apply to MPX4250AP`). To use a different kind of curve, first `SET <pin> SENSOR` to a sensor of that type, then apply the profile. `BIAS` keeps the sensor's own type, and `PRESET` works on any input. A configuration import with a mismatched profile keeps the input on its preset and prints a note.
+**A profile must match the sensor.** Each sensor's driver reads exactly one calibration type, so `PRESSURE_POLY` only applies to a VDO formula sender, `PRESSURE_LINEAR` only to a linear voltage sensor, and so on. Any other profile is refused (`ERROR: STEINHART calibration doesn't apply to MPX4250AP`). To use a different kind of curve, first `SET <pin> SENSOR` to a sensor of that type, then apply the profile. The one sensor with a choice is `GENERIC_NTC`, which takes `BETA` or `STEINHART` and uses the last one you set. `BIAS` keeps the sensor's own type, and `PRESET` works on any input. A configuration import with a mismatched profile keeps the input on its preset and prints a note.
 
 ### STEINHART - Steinhart-Hart Thermistor
 
@@ -79,7 +79,7 @@ SET <pin> CAL STEINHART <bias> <a> <b> <c>
 
 **Example:** 10kΩ NTC thermistor with known coefficients:
 ```
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 10000 1.129e-3 2.341e-4 8.775e-8
 SAVE
 ```
@@ -99,7 +99,7 @@ SET <pin> CAL BETA <bias> <beta> <r0> <t0>
 
 **Example:** Generic 10kΩ NTC with β=3950:
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 10000 3950 10000 25
 SAVE
 ```
@@ -170,7 +170,7 @@ The polynomial relates resistance to pressure: `R = a×P² + b×P + c`
 
 **Example:** Custom VDO-style sensor:
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 SET A3 CAL PRESSURE_POLY 1000 -0.3682 36.465 10.648
 SAVE
 ```
@@ -314,7 +314,7 @@ The correct bias resistor depends on the sensor's resistance family, not a singl
 | Sensor Family | Resistance Range | Recommended Bias |
 |---------------|-----------------|-----------------|
 | VDO, Smiths, Stewart Warner, pre-EFI Ford/GM, Jeep CJ | 2–330Ω (low-impedance) | **100Ω** |
-| GM EFI NTC, Bosch NTC M12, Jeep XJ/Renix CTS | 135–9400Ω (high-impedance) | **2.49kΩ** |
+| GM EFI NTC, Bosch NTC 2.5kΩ, Jeep XJ/Renix CTS | 135–9400Ω (high-impedance) | **2.49kΩ** |
 
 **Rule of thumb:** Match the bias resistor to the sensor's resistance family. The built-in presets already encode the correct value — only use `SET <pin> CAL BIAS` if your physical resistor differs from the preset default.
 
@@ -329,7 +329,7 @@ See [BIAS_RESISTOR_GUIDE.md](../hardware/BIAS_RESISTOR_GUIDE.md) for detailed an
 You have a cheap 10kΩ NTC thermistor with β=3950.
 
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 10000 3950 10000 25
 RULE ADD A0 OUTSIDE 60 130
 SAVE
@@ -340,7 +340,7 @@ SAVE
 You have a Bosch temperature sender with known coefficients.
 
 ```
-SET A1 COOLANT_TEMP GENERIC_NTC_STEINHART
+SET A1 COOLANT_TEMP GENERIC_NTC
 SET A1 CAL STEINHART 1000 1.46e-3 2.38e-4 1.01e-7
 RULE ADD A1 OUTSIDE 60 105
 SAVE

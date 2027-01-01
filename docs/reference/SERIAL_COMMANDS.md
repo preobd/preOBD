@@ -49,8 +49,8 @@ pio device monitor                  # PlatformIO
 ```
 CONFIG                           # Enter configuration mode
 SET 6 CHT MAX6675               # Configure CHT with thermocouple
-SET A2 COOLANT_TEMP VDO_120C_TABLE  # Configure coolant sensor
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE    # Configure oil pressure
+SET A2 COOLANT_TEMP VDO_120C        # Configure coolant sensor
+SET A3 OIL_PRESSURE VDO_5BAR          # Configure oil pressure
 SAVE                             # Save to EEPROM
 RUN                              # Start monitoring
 ```
@@ -96,8 +96,8 @@ Pattern: `SET <pin> <field> <value>`
 ```
 SET A0 CHT MAX6675                       # Combined syntax (recommended)
 SET A0 APPLICATION CHT                   # Set application type
-SET A0 SENSOR THERMISTOR VDO_120C_TABLE # Two-layer: category + preset
-SET A0 SENSOR VDO_120C_TABLE            # Direct sensor name
+SET A0 SENSOR THERMISTOR VDO_120C       # Two-layer: category + preset
+SET A0 SENSOR VDO_120C                  # Direct sensor name
 RULE ADD A0 OUTSIDE 50 260              # Add an alarm Rule (both-sided band, °C)
 ```
 
@@ -170,7 +170,7 @@ Apply to individual sensor inputs:
 
 **Example:**
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 RULE ADD A2 OUTSIDE 60 120
 ```
 
@@ -240,8 +240,8 @@ SET <pin> <application> <sensor>
 **Examples:**
 ```
 SET 6 CHT MAX6675                    # CHT with K-type thermocouple
-SET A0 OIL_TEMP VDO_150C_STEINHART   # Oil temp with VDO sensor
-SET A2 COOLANT_TEMP GENERIC_NTC_BETA  # Coolant with generic NTC (then SET A2 CAL BETA ...)
+SET A0 OIL_TEMP VDO_150C             # Oil temp with VDO sensor
+SET A2 COOLANT_TEMP GENERIC_NTC       # Coolant with generic NTC (then SET A2 CAL BETA ...)
 SET A3 OIL_PRESSURE GENERIC_PRESSURE_150PSI  # Oil pressure with linear sensor
 SET 2 VEHICLE_SPEED HALL_SPEED       # Vehicle speed with Hall sensor
 SET A6 PRIMARY_BATTERY VOLTAGE_DIVIDER  # Battery voltage
@@ -334,14 +334,14 @@ Use `INFO <pin> CALIBRATION` to view active calibration parameters (see [INFO Co
 
 **Steinhart-Hart (when you have A, B, C coefficients):**
 ```
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 2490 1.129e-3 2.341e-4 8.775e-8
 SAVE
 ```
 
 **Beta equation (when you have β value from datasheet):**
 ```
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 2490 3950 10000 25
 SAVE
 ```
@@ -377,7 +377,7 @@ SAVE
 
 **VDO polynomial:**
 ```
-SET A2 OIL_PRESSURE VDO_5BAR_CURVE
+SET A2 OIL_PRESSURE VDO_5BAR
 SET A2 CAL PRESSURE_POLY 1000 -0.3682 36.465 10.648
 SAVE
 ```
@@ -496,7 +496,7 @@ interval (it checks on every loop pass). Both verbs are CONFIG-only and need
 
 **Oil Pressure Alarm (one-sided floor):**
 ```
-SET A3 OIL_PRESSURE VDO_5BAR_CURVE
+SET A3 OIL_PRESSURE VDO_5BAR
 SET A3 ALARM MIN 0.7                 # Alarm only if pressure drops below 0.7 bar (~10 PSI)
 ```
 *Why:* You care about a **loss** of oil pressure, not a ceiling — a one-sided floor
@@ -505,7 +505,7 @@ needs time to build during startup; brief drops during gear changes are normal).
 
 **Coolant Temperature Alarm (band):**
 ```
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 SET A2 ALARM 60 120                  # Alarm if <60°C or >120°C
 ```
 *Why:* Both a too-cold (not warmed up) and too-hot (overheating) reading matter, so
@@ -1840,9 +1840,9 @@ resets the board on purpose. `tools/watchdog_bench.py stall` runs the checks.
 CONFIG
 SYSTEM UNITS TEMP F
 SET 6 CHT MAX6675
-SET A0 OIL_TEMP GENERIC_NTC_BETA
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL BETA 2490 3950 10000 25
-SET A2 COOLANT_TEMP VDO_120C_TABLE
+SET A2 COOLANT_TEMP VDO_120C
 SET A3 OIL_PRESSURE GENERIC_PRESSURE_150PSI
 SET A6 PRIMARY_BATTERY VOLTAGE_DIVIDER
 RULE ADD A2 OUTSIDE 60 120
@@ -1867,7 +1867,7 @@ RUN
 
 ```
 CONFIG
-SET A0 OIL_TEMP GENERIC_NTC_STEINHART
+SET A0 OIL_TEMP GENERIC_NTC
 SET A0 CAL STEINHART 2490 1.129e-3 2.341e-4 8.775e-8
 SAVE
 RUN

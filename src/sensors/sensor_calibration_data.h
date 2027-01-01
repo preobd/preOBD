@@ -6,7 +6,6 @@
  *
  * Directory structure:
  * - sensor_calibration_data/vdo/           - VDO thermistors & pressure sensors
- * - sensor_calibration_data/aem/           - AEM performance sensors
  * - sensor_calibration_data/nxp/           - NXP/Freescale integrated sensors
  * - sensor_calibration_data/generic/       - Generic/aftermarket sensors
  * - sensor_calibration_data/system/        - System default calibrations
@@ -38,7 +37,6 @@
 // Include modular calibration files organized by manufacturer
 
 #include "sensor_calibration_data/vdo/vdo_calibrations.h"
-#include "sensor_calibration_data/aem/aem_calibrations.h"
 #include "sensor_calibration_data/nxp/nxp_calibrations.h"
 #include "sensor_calibration_data/generic/generic_calibrations.h"
 #include "sensor_calibration_data/system/system_calibrations.h"

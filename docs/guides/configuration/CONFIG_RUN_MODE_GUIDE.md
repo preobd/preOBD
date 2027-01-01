@@ -148,8 +148,8 @@ firmware enables the pin's internal pull-up, so no external resistor is needed.
 ```
 CONFIG                                   # (automatic on first boot)
 SET 6 CHT MAX6675
-SET A1 COOLANT_TEMP VDO_120C_TABLE
-SET A2 OIL_PRESSURE VDO_5BAR_CURVE
+SET A1 COOLANT_TEMP VDO_120C
+SET A2 OIL_PRESSURE VDO_5BAR
 LIST INPUTS                              # check what you configured
 SAVE
 RUN

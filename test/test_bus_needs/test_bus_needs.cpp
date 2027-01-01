@@ -41,6 +41,7 @@
 #include "../../src/outputs/table/output_admission.cpp"   // one per kind on load (#612)
 #include "../../src/outputs/formats/can_layout_ids.cpp"   // the layouts' CAN IDs (#612 phase 4)
 #include "../../src/inputs/measurement_compat.cpp"  // units check on load (#458)
+#include "../../src/inputs/calibration_apply.cpp"  // a saved calibration must fit its sensor (#460)
 #include "../../src/sensors/can_sensor_library/standard_pids.cpp"  // PID table (#509)
 #include "../../src/sensors/can_sensor_library/obd_output_pids.cpp"  // obdLengthFor (#516)
 
@@ -79,7 +80,7 @@ bool i2cBusPinsConflict(uint8_t) { return false; }
 // Sensor read/init entry points referenced by SENSOR_LIBRARY[] as data.
 #define STUB_READ(fn) void fn(Input*) {}
 STUB_READ(readMAX6675)          STUB_READ(readMAX31855)
-STUB_READ(readThermistorSteinhart) STUB_READ(readThermistorLookup) STUB_READ(readThermistorBeta)
+STUB_READ(readThermistorSteinhart) STUB_READ(readThermistorLookup) STUB_READ(readThermistorBeta) STUB_READ(readThermistorNtc)
 STUB_READ(readLinearSensor)     STUB_READ(readPressureTable)
 STUB_READ(readPressureTableDescending) STUB_READ(readPressurePolynomial)
 STUB_READ(readVoltageDivider)   STUB_READ(readLevelTable)
@@ -259,7 +260,7 @@ static void test_thermocouple_declares_an_spi_need(void) {
 }
 
 static void test_analog_and_digital_sensors_need_no_bus(void) {
-    TEST_ASSERT_EQUAL(BUS_NEED_NONE, busNeedsForSensorHash(hashOfSensor("VDO_120C_TABLE")));
+    TEST_ASSERT_EQUAL(BUS_NEED_NONE, busNeedsForSensorHash(hashOfSensor("VDO_120C")));
     // A float switch is CAL_NONE on a digital pin like a thermocouple, but it is
     // MEASURE_DIGITAL — it must not be mistaken for an SPI part.
     TEST_ASSERT_EQUAL(BUS_NEED_NONE, busNeedsForSensorHash(hashOfSensor("FLOAT_SWITCH_NO")));
@@ -319,7 +320,7 @@ static void test_stored_thermocouple_asks_for_the_spi_bus(void) {
 // latch first, and no other sensor's pin is touched.
 static void test_stored_thermocouples_are_deselected(void) {
     inputsTableIsLive = false;   // boot
-    const char* sensors[] = { "MAX6675", "VDO_120C_TABLE", "MAX31855" };
+    const char* sensors[] = { "MAX6675", "VDO_120C", "MAX31855" };
     const uint8_t pins[]  = { 10, 14, 6 };
     writeStore(sensors, pins, 3);
     stubPinReset();
@@ -339,7 +340,7 @@ static void test_stored_thermocouples_are_deselected(void) {
 static void test_deselect_leaves_a_pin_it_does_not_own(void) {
     inputsTableIsLive = false;   // boot
     TEST_ASSERT_TRUE(registerPin_unchecked(10, PIN_CS, "SD CS", PIN_RANK_BUILTIN));
-    const char* sensors[] = { "MAX6675", "MAX31855", "VDO_120C_TABLE", "MAX6675" };
+    const char* sensors[] = { "MAX6675", "MAX31855", "VDO_120C", "MAX6675" };
     const uint8_t pins[]  = { 10, 6, 6, 0xF0 };   // held; shared with record 2; not a real pin
     writeStore(sensors, pins, 4);
     stubPinReset();
@@ -366,8 +367,8 @@ static void test_deselect_ignores_a_store_that_will_not_load(void) {
 // records rather than by init order, WHERE the bus-needing record sits in the
 // store cannot change the outcome.
 static void test_record_order_does_not_change_the_answer(void) {
-    const char* first[]  = { "BME280_TEMP", "VDO_120C_TABLE", "VDO_120C_TABLE" };
-    const char* last[]   = { "VDO_120C_TABLE", "VDO_120C_TABLE", "BME280_TEMP" };
+    const char* first[]  = { "BME280_TEMP", "VDO_120C", "VDO_120C" };
+    const char* last[]   = { "VDO_120C", "VDO_120C", "BME280_TEMP" };
     const uint8_t pins[] = { 0xF0, 14, 19 };
 
     writeStore(first, pins, 3);
@@ -392,7 +393,7 @@ static void test_both_buses_can_be_needed_at_once(void) {
 // A board with only analog inputs must keep its SDA/SCL free — bringing a bus
 // up "just in case" is the behaviour break this whole change has to avoid.
 static void test_analog_only_config_asks_for_nothing(void) {
-    const char* sensors[] = { "VDO_120C_TABLE", "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C", "VDO_120C" };
     const uint8_t pins[]  = { 18, 19 };
     writeStore(sensors, pins, 2);
 
@@ -517,7 +518,7 @@ static void test_store_corrupt_only_in_the_rules_section_asks_for_nothing(void) 
 
 static void test_stored_input_is_seen_before_inputs_table_is_live(void) {
     inputsTableIsLive = false;   // the exact state at the top of setup()
-    const char* sensors[] = { "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C" };
     const uint8_t pins[]  = { 7 };
     writeStore(sensors, pins, 1);
 
@@ -532,7 +533,7 @@ static void test_stored_input_is_seen_before_inputs_table_is_live(void) {
 // STORED (not-yet-loaded) input occupies must still be refused.
 static void test_bus_claim_refused_against_a_stored_input_before_load(void) {
     inputsTableIsLive = false;
-    const char* sensors[] = { "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C" };
     const uint8_t pins[]  = { 19 };
     writeStore(sensors, pins, 1);
 
@@ -546,7 +547,7 @@ static void test_bus_claim_refused_against_a_stored_input_before_load(void) {
 // card never mounted, and the advice to CLEAR the input couldn't be followed.
 static void test_corrupt_store_holds_no_pin_before_load(void) {
     inputsTableIsLive = false;
-    const char* sensors[] = { "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C" };
     const uint8_t pins[]  = { 10 };   // say, SD_PIN
     writeStore(sensors, pins, 1);
     TEST_ASSERT_TRUE(inputHoldsPin(10));   // sound store: held
@@ -561,7 +562,7 @@ static void test_corrupt_store_holds_no_pin_before_load(void) {
 // The remembered answer follows the store: SAVE and RESET forget it.
 static void test_save_and_reset_refresh_the_remembered_answer(void) {
     inputsTableIsLive = false;
-    const char* sensors[] = { "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C" };
     const uint8_t pins[]  = { 7 };
     writeStore(sensors, pins, 1);
     TEST_ASSERT_TRUE(inputHoldsPin(7));    // remembered: valid
@@ -598,7 +599,7 @@ static void test_loadInputConfig_does_not_self_conflict_its_own_records(void) {
     // initInputManager() runs, inputs[] is not live yet, which is exactly the
     // condition that has to hold for this regression to be reachable at all.
     inputsTableIsLive = false;
-    const char* sensors[] = { "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C" };
     const uint8_t pins[]  = { 7 };
     writeValidStore(sensors, pins, 1);
 
@@ -611,7 +612,7 @@ static void test_loadInputConfig_does_not_self_conflict_its_own_records(void) {
 // just whichever happens to be checked first.
 static void test_loadInputConfig_does_not_self_conflict_multiple_records(void) {
     inputsTableIsLive = false;
-    const char* sensors[] = { "VDO_120C_TABLE", "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C", "VDO_120C" };
     const uint8_t pins[]  = { 7, 9 };
     writeValidStore(sensors, pins, 2);
 
@@ -624,7 +625,7 @@ static void test_loadInputConfig_does_not_self_conflict_multiple_records(void) {
 // caught — self-exclusion must be scoped to exactly the record being checked,
 // not to "any record sharing this pin".
 static void test_loadInputConfig_still_catches_a_genuine_duplicate_pin(void) {
-    const char* sensors[] = { "VDO_120C_TABLE", "VDO_120C_TABLE" };
+    const char* sensors[] = { "VDO_120C", "VDO_120C" };
     const uint8_t pins[]  = { 7, 7 };
     writeValidStore(sensors, pins, 2);
 

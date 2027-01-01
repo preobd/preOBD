@@ -191,7 +191,7 @@ try:
         temp = [e for e in json_list("LIST SENSORS TEMPERATURE JSON") if e.get("measurementType") == "TEMPERATURE"]
         apps = {e["name"]: e for e in json_list("LIST APPLICATIONS JSON")}
         check("1a. MPX4250AP is ABSOLUTE", sens.get("MPX4250AP", {}).get("reference") == "ABSOLUTE")
-        check("1b. VDO_2BAR_CURVE is GAUGE", sens.get("VDO_2BAR_CURVE", {}).get("reference") == "GAUGE")
+        check("1b. VDO_2BAR is GAUGE", sens.get("VDO_2BAR", {}).get("reference") == "GAUGE")
         check("1c. a temperature sensor has no reference key", bool(temp) and all("reference" not in e for e in temp),
               f"{len(temp)} temperature sensors checked")
         check("1d. MAP_PRESSURE is ABSOLUTE", apps.get("MAP_PRESSURE", {}).get("reference") == "ABSOLUTE")

@@ -146,7 +146,7 @@ ground. On the bench, a fixed resistor stands in for the sender.
 In the serial monitor, type:
 
 ```
-SET A0 COOLANT_TEMP VDO_120C_TABLE
+SET A0 COOLANT_TEMP VDO_120C
 ```
 
 This tells preOBD that pin A0 measures **coolant temperature** (the
