@@ -1082,7 +1082,7 @@
     <div class="panel-header">
       <div class="inputs-header">
         <span class="panel-title">Inputs</span>
-        <span class="badge badge-warning" id="unsavedBadge" style="display:none">Unsaved</span>
+        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
       </div>
     </div>
     <div class="table-scroll">
@@ -1159,8 +1159,24 @@
         <button class="btn secondary" id="ctlAddBtn">+ Add Rule</button>
         <button class="btn primary" id="ctlSaveEeprom">Save to EEPROM</button>
         <button class="btn secondary" id="ctlRevert">Revert</button>
-        <span class="badge badge-warning" id="ctlUnsavedBadge" style="display:none;margin-left:auto;align-self:center">Unsaved</span>
+        <span class="badge badge-warning unsaved-badge" style="display:none;margin-left:auto;align-self:center">Unsaved</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Device settings (#575): SYSTEM UNITS / SEA_LEVEL, DISPLAY TYPE, SYSTEM REBOOT -->
+  <div class="panel" id="settingsPanel" style="display:none">
+    <div class="panel-header" id="settingsPanelHeader" style="cursor:pointer">
+      <div class="inputs-header">
+        <span class="panel-title">Settings</span>
+        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
+      </div>
+      <button class="panel-collapse-btn" id="btnSettingsToggle" title="Collapse settings">▲</button>
+    </div>
+    <div class="panel-body" style="padding:12px" id="settingsForm"></div>
+    <div class="config-actions">
+      <button class="btn primary" id="btnSettingsSave">Save settings</button>
+      <button class="btn secondary" id="btnRestart">Restart device</button>
     </div>
   </div>
 
@@ -1312,6 +1328,17 @@ let configStaleNoticeShown = false;
 // unknown / older device). A change the loaded config already reflects — e.g.
 // Revert's own re-read landing while a deferred reload waited — skips the dump.
 let loadedConfigGen = null;   // "changed on the device" said once while edits are pending
+// "A reboot would lose changes", as the device reports it: the status
+// extension's CONFIG_DIRTY bit, or firmware.unsaved in the dump on a link
+// without status frames. null = the firmware doesn't say (the mega2560).
+const STATUS_FLAG_CONFIG_DIRTY = 0x04;
+let deviceUnsaved = null;
+// SYSTEM REBOOT was sent and the device isn't back yet: queued commands wait,
+// since one written while it boots is lost and its reply would never come.
+let restarting = false;
+let restartTimer = null;
+const RESTART_REPLY_MS = 1500;        // SYSTEM REBOOT ends without a prompt
+const RESTART_MAX_MS = 15000;         // no status frames to show it's back: carry on after this
 const actionState = new Map(); // actionId -> last-seen PreobdActionState fields
 
 // Command queue
@@ -1506,6 +1533,9 @@ function onDisconnected() {
   lastStatusNotifyMs = 0;
   statusExt = null;
   loadedConfigGen = null;
+  deviceUnsaved = null;
+  clearTimeout(restartTimer);
+  restarting = false;
   ackEdgeToken++;
   clearTimeout(configSettleTimer);
   configSettleTimer = null;
@@ -1543,7 +1573,56 @@ function onDisconnected() {
   catalog = { applications: [], sensors: [], units: [] };   // next device may run other firmware
   inputState.clear();
   document.getElementById('inputsPanel').style.display = 'none';
+  document.getElementById('settingsPanel').style.display = 'none';
   canTeardown();
+}
+
+// --- Unsaved changes ---
+
+// Everything SAVE would write counts, whoever changed it: this page's own
+// applied edits show at once, and the device's flag covers the rest.
+function hasUnsaved() {
+  return deviceUnsaved === true || ctlDirty || [...inputState.values()].some(s => s === 'applied');
+}
+
+function updateUnsavedBadges() {
+  const show = hasUnsaved();
+  document.querySelectorAll('.unsaved-badge').forEach(el => { el.style.display = show ? '' : 'none'; });
+}
+
+// A status frame's flag. "Nothing unsaved" also clears this page's own marks
+// (saved from another client, or changed back), unless the frame may be older
+// than a write we just made. Firmware from before the flag always sends 0;
+// its dump has no firmware.unsaved, so the flag means nothing there.
+function noteDeviceUnsaved(unsaved) {
+  if (originalConfig?.firmware?.unsaved === undefined) return;
+  deviceUnsaved = unsaved;
+  if (!unsaved && configWriteDepth === 0 && Date.now() >= ownWriteUntil && hasUnsaved()) noteSaved();
+  else updateUnsavedBadges();
+}
+
+function noteDump(dump) {
+  deviceUnsaved = dump?.firmware?.unsaved ?? null;
+  updateUnsavedBadges();
+}
+
+// SAVE writes the whole configuration, so it settles every panel's changes.
+function noteSaved() {
+  deviceUnsaved = deviceUnsaved === null ? null : false;
+  ctlDirty = false;
+  for (const [pin, st] of [...inputState]) if (st === 'applied') inputState.delete(pin);
+  renderInputsPanel();   // ends in updateUnsavedBadges()
+}
+
+// SAVE persists all of device RAM. Edits not applied yet aren't there and would
+// look saved; other changes waiting in RAM would be saved along. False = don't.
+function okToSaveAll(what) {
+  if ([...inputState.values()].some(s => s === 'dirty')) {
+    alert('You have Inputs edits that are not applied yet. Apply or revert them first, then save the ' + what + '.');
+    return false;
+  }
+  return !hasUnsaved() ||
+    confirm('Saving also writes your other unsaved changes (inputs, rules, actions) to EEPROM. Continue?');
 }
 
 function setConnected(connected) {
@@ -1720,14 +1799,20 @@ function applySystemStatus(val) {
 function applyStatusExt(val, uptime) {
   if (val.byteLength < 40 || val.getUint8(32) !== STATUS_EXT_LAYOUT) return;
   const next = { ackGen: val.getUint8(34), configGen: val.getUint16(36, true), uptime };
+  const unsaved = !!(val.getUint8(33) & STATUS_FLAG_CONFIG_DIRTY);
   const prev = statusExt;
   // A value up to 5 s older than the last one is a stale GATT read delivered
   // after a newer notify, not a reboot (which restarts uptime near 0): ignore
   // it whole rather than regress the baseline.
   if (prev && uptime < prev.uptime && prev.uptime - uptime <= 5) return;
   statusExt = next;
+  noteDeviceUnsaved(unsaved);
   if (!prev) return;   // first v2 frame: connect already read both
   const rebooted = uptime < prev.uptime;
+  if (rebooted) {
+    loadedConfigGen = null;   // the counter starts over: an equal number proves nothing
+    endRestart();
+  }
   if (rebooted || next.ackGen !== prev.ackGen) refreshAckOnEdge();
   if (rebooted || next.configGen !== prev.configGen) onConfigGenerationChanged();
 }
@@ -1770,7 +1855,7 @@ async function reloadDeviceConfig() {
     return;
   }
   const editorOpen = document.getElementById('inputEditor')?.style.display !== 'none';
-  if (editorOpen || ctlFormMode !== null || [...inputState.values()].some(s => s === 'dirty')) {
+  if (editorOpen || ctlFormMode !== null || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty')) {
     // Never overwrite unapplied edits or an open form (a re-render would drop
     // what is being typed): say so once, and keep checking — the reload runs
     // as soon as the edits are applied or discarded and the forms are closed.
@@ -1785,12 +1870,14 @@ async function reloadDeviceConfig() {
     const askedAt = statusExt ? statusExt.configGen : null;
     const dumpResp = await sendQueued('SYSTEM DUMP JSON', { quiet: true });
     originalConfig = parseJsonResponse(dumpResp);
+    noteDump(originalConfig);
     loadedConfigGen = askedAt;
     localConfig = JSON.parse(JSON.stringify(originalConfig));
     for (const p of canUi.pendingPins) inputState.set(p, 'applied');   // CAN imports (#515)
     canUi.pendingPins.clear();
     renderInputsPanel();
     renderControlPanel();
+    renderSettings();
     appendInfo('Configuration changed on the device — reloaded.');
   } catch (_) { /* disconnect / parse failure: the next change retries */ }
 }
@@ -2405,7 +2492,7 @@ function renderControlPanel() {
   else renderActionsTab();
 
   document.getElementById('ctlFooter').style.display = '';
-  document.getElementById('ctlUnsavedBadge').style.display = ctlDirty ? '' : 'none';
+  updateUnsavedBadges();
 }
 
 // Re-read only the control-engine tables from the device (config-only). Skips the
@@ -2414,6 +2501,7 @@ function renderControlPanel() {
 // waste. Inputs staging (localConfig.inputs + inputState) is left untouched.
 async function reloadControlConfig() {
   const parsed = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON'));
+  noteDump(parsed);
   if (originalConfig) { originalConfig.rules = parsed.rules; originalConfig.actions = parsed.actions; }
   if (localConfig)    { localConfig.rules = parsed.rules;    localConfig.actions = parsed.actions; }
   renderControlPanel();
@@ -2639,7 +2727,7 @@ async function ctlSaveEeprom() {
   setCtlBusy(true);
   try {
     await withConfigMode(() => sendChecked('SAVE'));
-    ctlDirty = false;
+    noteSaved();
     appendInfo('Saved to EEPROM.');
     renderControlPanel();
   } catch (e) { appendErr('Save to EEPROM failed: ' + e.message); }
@@ -2650,7 +2738,7 @@ async function ctlSaveEeprom() {
 // affects all config, so this mirrors the Inputs panel's Revert (full re-read +
 // clear input staging) to keep both panels consistent with the device.
 async function ctlRevert() {
-  if (ctlDirty && !confirm('Reload from EEPROM? Unsaved Rule/Action changes will be discarded.')) return;
+  if (hasUnsaved() && !confirm('Reload from EEPROM? All unsaved changes will be discarded.')) return;
   setCtlBusy(true);
   try {
     await withConfigMode(() => sendChecked('LOAD EEPROM'));
@@ -3196,11 +3284,13 @@ function scrollToBottom() {
 //           inside onRxData — between JSON IMPORT's prompt and the payload
 //           write, landing in the middle of the byte stream (the same hazard
 //           the mobile app closed in its transport).
+//   noReply — resolve after RESTART_REPLY_MS if no prompt came (SYSTEM REBOOT
+//           ends without one), and hold the queue until the device is back.
 function sendQueued(cmd, opts) {
   const quiet = !!(opts && opts.quiet);
   const hold = !!(opts && opts.hold);
   return new Promise((resolve, reject) => {
-    cmdQueue.push({ cmd, resolve, reject, quiet, hold });
+    cmdQueue.push({ cmd, resolve, reject, quiet, hold, noReply: !!(opts && opts.noReply) });
     drainQueue();
   });
 }
@@ -3254,8 +3344,8 @@ function releaseHeldSlot() {
 }
 
 function drainQueue() {
-  if (cmdPending || !cmdQueue.length || !txChar) return;
-  const { cmd, resolve, reject, quiet, hold } = cmdQueue.shift();
+  if (cmdPending || restarting || !cmdQueue.length || !txChar) return;
+  const { cmd, resolve, reject, quiet, hold, noReply } = cmdQueue.shift();
   cmdPending = true;
   pendingResolve = resolve;
   pendingReject = reject;
@@ -3263,6 +3353,36 @@ function drainQueue() {
   pendingHold = hold;
   inflight.push({ direct: false, at: Date.now(), cmd });
   sendText(cmd, quiet);
+  if (noReply) setTimeout(() => {
+    if (pendingResolve !== resolve) return;   // it was refused, or we disconnected
+    beginRestart();
+    pendingResolve = null;
+    pendingReject = null;
+    resolve('');
+  }, RESTART_REPLY_MS);
+}
+
+// The device is rebooting. The link often stays up (the nRF52840 isn't reset),
+// so hold the queue until a status frame shows the uptime started over, or for
+// RESTART_MAX_MS where there are no status frames.
+function beginRestart() {
+  restarting = true;
+  inflight.length = 0;
+  rxBuffer = '';
+  cmdPending = false;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(endRestart, RESTART_MAX_MS);
+}
+
+async function endRestart() {
+  if (!restarting) return;
+  clearTimeout(restartTimer);
+  restarting = false;
+  rxBuffer = '';           // boot messages, not part of the next reply
+  inputState.clear();      // the device came up with what was saved
+  ctlDirty = false;
+  setSettingsBusy(false);
+  await fetchInitialState();
 }
 
 // Raw bytes with no command framing, for a JSON IMPORT payload.
@@ -3348,6 +3468,7 @@ async function fetchInitialState() {
     const askedAt = statusExt ? statusExt.configGen : null;
     const dumpResp = await sendQueued('SYSTEM DUMP JSON');
     originalConfig = parseJsonResponse(dumpResp);
+    noteDump(originalConfig);
     loadedConfigGen = askedAt;
     localConfig = JSON.parse(JSON.stringify(originalConfig));
     // The catalogs are compiled into the firmware — fixed for a connection —
@@ -3369,6 +3490,7 @@ async function fetchInitialState() {
     }
     renderInputsPanel();
     renderControlPanel();   // Rules/Actions tables now have localConfig to render
+    renderSettings();
     appendInfo('Configuration loaded.');
   } catch(e) {
     tbody.innerHTML = '<tr><td colspan="10" class="empty-row" style="color:var(--red)">Failed to load: ' + escHtml(e.message) + '</td></tr>';
@@ -3413,8 +3535,7 @@ function renderInputsPanel() {
       tbody.appendChild(tr);
     }
   }
-  const anyApplied = [...inputState.values()].some(s => s === 'applied');
-  document.getElementById('unsavedBadge').style.display = anyApplied ? '' : 'none';
+  updateUnsavedBadges();
 }
 
 // Event delegation for table Edit / Remove buttons (avoids inline handlers with user data)
@@ -4004,7 +4125,7 @@ document.getElementById('btnSaveEEPROM').addEventListener('click', async () => {
       if (ctlTablesStale) { ctlTablesStale = false; await reloadControlConfig(); }
       originalConfig = JSON.parse(JSON.stringify(localConfig));
       inputState.clear();
-      renderInputsPanel();
+      noteSaved();
       appendInfo('Configuration saved to EEPROM.');
     });
   } catch(e) {
@@ -4015,12 +4136,12 @@ document.getElementById('btnSaveEEPROM').addEventListener('click', async () => {
 });
 
 document.getElementById('btnRevert').addEventListener('click', async () => {
-  const anyApplied = [...inputState.values()].some(s => s === 'applied');
-  if (anyApplied && !confirm('Reload from EEPROM? This will discard applied-but-unsaved changes.')) return;
+  if (hasUnsaved() && !confirm('Reload from EEPROM? All unsaved changes will be discarded.')) return;
   setConfigBusy(true);
   try {
     await withConfigMode(() => sendChecked('LOAD EEPROM'));
     inputState.clear();
+    ctlDirty = false;
     await fetchInitialState();   // reload in RUN (reads are RUN-legal)
   } catch(e) {
     appendErr('Revert failed: ' + e.message);
@@ -4106,6 +4227,7 @@ document.getElementById('importFile').addEventListener('change', async e => {
 
       if (confirm('Import complete. Save to EEPROM now?')) {
         await sendChecked('SAVE');
+        noteSaved();
       }
     });
     await fetchInitialState();   // reload in RUN (reads are RUN-legal)
@@ -4182,6 +4304,136 @@ document.getElementById('ctlTableWrap').addEventListener('click', e => {
     case 'act-off':   ctlActionManual(id, ACTION_CMD_MANUAL_OFF); break;
     case 'act-auto':  ctlActionManual(id, ACTION_CMD_AUTO); break;
   }
+});
+
+// --- Settings panel (#575) ---
+
+const SETTINGS_UNITS = [
+  // [CLI word, key in system.display.defaultUnits, LIST UNITS JSON type, label]
+  ['TEMP',      'temperature', 'TEMPERATURE', 'Temperature'],
+  ['PRESSURE',  'pressure',    'PRESSURE',    'Pressure'],
+  ['ELEVATION', 'elevation',   'ELEVATION',   'Elevation'],
+  ['SPEED',     'speed',       'SPEED',       'Speed'],
+];
+const SEA_LEVEL_MIN = 850, SEA_LEVEL_MAX = 1100;   // SEA_LEVEL_PRESSURE_*_HPA
+
+// What the device shows on: a disabled display reads as None here.
+function settingsDisplay(sys) {
+  return sys?.display?.enabled ? (sys.display.type || 'NONE') : 'NONE';
+}
+
+function renderSettings() {
+  const panel = document.getElementById('settingsPanel');
+  const sys = originalConfig?.system;
+  if (!sys?.display?.defaultUnits) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const units = SETTINGS_UNITS.map(([word, key, type, label]) =>
+    ctlField(label, `<select id="set${word}">` + catalog.units.filter(u => u.measurementType === type)
+      .map(u => `<option value="${escHtml(u.name)}" ${unitMatches(u, sys.display.defaultUnits[key]) ? 'selected' : ''}>` +
+                `${escHtml(u.symbol || u.name)}</option>`).join('') + '</select>')).join('');
+  const caps = originalConfig.firmware?.capabilities || [];
+  const shown = settingsDisplay(sys);
+  const types = [['NONE', 'None']];
+  if (caps.includes('lcd') || shown === 'LCD') types.push(['LCD', 'LCD']);
+  if (caps.includes('oled') || shown === 'OLED') types.push(['OLED', 'OLED']);
+  document.getElementById('settingsForm').innerHTML =
+    '<div class="ctl-subhead">Units for new inputs</div><div class="editor-grid">' + units + '</div>' +
+    '<p class="editor-hint" style="margin-top:10px">Inputs you already have keep their units.</p>' +
+    '<div class="ctl-subhead" style="margin-top:14px">Device</div><div class="editor-grid">' +
+      ctlField('Sea-level pressure (hPa)', `<input type="number" id="setSeaLevel" min="${SEA_LEVEL_MIN}" max="${SEA_LEVEL_MAX}" step="any" ` +
+        `value="${escHtml(String(sys.constants?.seaLevelPressure ?? ''))}">`) +
+      (types.length > 1 ? ctlField('Display', '<select id="setDisplay">' + types.map(([v, l]) =>
+        `<option value="${v}" ${v === shown ? 'selected' : ''}>${l}</option>`).join('') + '</select>') : '') +
+    '</div>' +
+    '<p class="editor-hint" style="margin-top:10px">Sea-level pressure is used to work out elevation. ' +
+      'A display change takes effect after a restart.</p>';
+}
+
+// The commands that take the device from its settings to the form's; [] when
+// nothing was edited (or the panel isn't there).
+function settingsCommands() {
+  const sys = originalConfig?.system;
+  const cmds = [];
+  if (!sys || document.getElementById('settingsPanel').style.display === 'none') return cmds;
+  for (const [word, key] of SETTINGS_UNITS) {
+    const u = catalog.units.find(x => x.name === document.getElementById('set' + word)?.value);
+    if (u && !unitMatches(u, sys.display.defaultUnits[key])) cmds.push(`SYSTEM UNITS ${word} ${u.name}`);
+  }
+  const sea = document.getElementById('setSeaLevel')?.value.trim();
+  if (sea != null && sea !== String(sys.constants?.seaLevelPressure ?? '')) cmds.push('SYSTEM SEA_LEVEL ' + sea);
+  const disp = document.getElementById('setDisplay')?.value;
+  if (disp && disp !== settingsDisplay(sys)) {
+    cmds.push('DISPLAY TYPE ' + disp);
+    if (disp !== 'NONE' && !sys.display.enabled) cmds.push('DISPLAY ENABLE');
+  }
+  return cmds;
+}
+
+function setSettingsBusy(b) {
+  document.querySelectorAll('#settingsPanel .btn, #settingsForm input, #settingsForm select').forEach(x => { x.disabled = b; });
+}
+
+async function saveSettings() {
+  const cmds = settingsCommands();
+  if (!cmds.length) { appendInfo('No settings to save.'); return; }
+  const sea = document.getElementById('setSeaLevel').value.trim();
+  if (sea === '' || !(+sea >= SEA_LEVEL_MIN && +sea <= SEA_LEVEL_MAX)) {
+    alert(`Sea-level pressure must be ${SEA_LEVEL_MIN}–${SEA_LEVEL_MAX} hPa.`);
+    return;
+  }
+  if (!okToSaveAll('settings')) return;
+  setSettingsBusy(true);
+  try {
+    try {
+      await withConfigMode(async () => {
+        for (const c of cmds) await sendChecked(c);
+        await sendChecked('SAVE');
+      });
+      noteSaved();
+      renderControlPanel();
+      appendInfo('Settings saved.' + (cmds.some(c => c.startsWith('DISPLAY TYPE')) ? ' Restart the device to use the new display setting.' : ''));
+    } catch (e) {
+      appendErr('Saving settings failed: ' + e.message);
+    }
+    // Show what the device has now, whether all, some or none of it took
+    const dump = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
+    noteDump(dump);
+    originalConfig.system = dump.system;
+    localConfig.system = JSON.parse(JSON.stringify(dump.system));
+    renderSettings();
+  } catch (e) {
+    if (e.message !== 'Disconnected') appendErr('Reading settings back failed: ' + e.message);
+  } finally {
+    setSettingsBusy(false);
+  }
+}
+
+async function restartDevice() {
+  const lose = hasUnsaved() || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty');
+  if (!confirm('Restart the device? Outputs and relays stop while it restarts.' +
+               (lose ? '\n\nChanges you have not saved will be lost.' : ''))) return;
+  setSettingsBusy(true);
+  const priorMode = await readDeviceMode();
+  try {
+    await sendChecked('CONFIG');
+    const resp = await sendQueued('SYSTEM REBOOT', { noReply: true });
+    if (/^\s*ERROR:/m.test(resp)) throw new Error(resp.trim());
+    appendInfo('Restarting…');   // endRestart() reloads and re-enables the panel
+  } catch (e) {
+    setSettingsBusy(false);
+    if (e.message === 'Disconnected') return;   // built-in Bluetooth restarts with the board
+    appendErr('Restart failed: ' + e.message);
+    if (priorMode !== 'CONFIG') { try { await sendChecked('RUN'); } catch (_) { /* best-effort */ } }
+  }
+}
+
+document.getElementById('btnSettingsSave').addEventListener('click', saveSettings);
+document.getElementById('btnRestart').addEventListener('click', restartDevice);
+wirePanelCollapse('settingsPanelHeader', 'settingsPanel', 'btnSettingsToggle', 'settings');
+document.getElementById('btnSettingsToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setPanelCollapsed('settingsPanel', 'btnSettingsToggle', 'settings',
+                    !document.getElementById('settingsPanel').classList.contains('collapsed'));
 });
 
 // --- CAN bus panel (#510 / #511) ---
@@ -4614,7 +4866,7 @@ async function canImportSelected() {
 async function canReloadInputs(pins) {
   if (!pins.length || !originalConfig) return;
   const editorOpen = document.getElementById('inputEditor')?.style.display !== 'none';
-  if (editorOpen || ctlFormMode !== null || [...inputState.values()].some(s => s === 'dirty')) {
+  if (editorOpen || ctlFormMode !== null || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty')) {
     // Never overwrite pending edits or an open form: hand the re-read to
     // reloadDeviceConfig(), which waits until they are applied or discarded
     // and then marks these pins unsaved (canUi.pendingPins)
@@ -4628,11 +4880,13 @@ async function canReloadInputs(pins) {
   try {
     const askedAt = statusExt ? statusExt.configGen : null;
     originalConfig = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
+    noteDump(originalConfig);
     loadedConfigGen = askedAt;
     localConfig = JSON.parse(JSON.stringify(originalConfig));
     for (const p of pins) inputState.set(p, 'applied');
     renderInputsPanel();
     renderControlPanel();
+    renderSettings();
   } catch (_) { /* the Inputs table catches up on the next reload */ }
 }
 
@@ -4670,14 +4924,7 @@ async function canSaveBus() {
     alert('LISTEN can’t share the OBD output’s bus: listen-only stops every transmit on it, including OBD-II answers. Pick another bus or ENABLE.');
     return;
   }
-  // SAVE persists everything in device RAM. Unapplied Inputs edits aren't
-  // there, so saving would leave them looking saved: apply or discard first.
-  if ([...inputState.values()].some(s => s === 'dirty')) {
-    alert('You have Inputs edits that are not applied yet. Apply or revert them first, then save the bus settings.');
-    return;
-  }
-  const anyApplied = [...inputState.values()].some(s => s === 'applied');
-  if ((anyApplied || ctlDirty) && !confirm('Saving also writes your other applied-but-unsaved changes (inputs, rules, actions) to EEPROM. Continue?')) return;
+  if (!okToSaveAll('bus settings')) return;
   // One set of settings per bus (#612 phase 2a): the speed first, so a
   // running bus never restarts in its new mode at the old speed; then the
   // mode, then CAN input onto it (which moves it off any other bus)
@@ -4695,9 +4942,7 @@ async function canSaveBus() {
     });
     // Nothing was dirty (checked above), so localConfig is exactly what was saved
     originalConfig = JSON.parse(JSON.stringify(localConfig));
-    inputState.clear();
-    ctlDirty = false;
-    renderInputsPanel();
+    noteSaved();
     renderControlPanel();
     appendInfo('CAN bus settings applied and saved.');
     canUi.form = null;

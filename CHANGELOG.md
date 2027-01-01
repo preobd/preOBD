@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Web console: a Settings panel for default units, sea-level pressure and the display type, and a button to restart the device
+
+### Fixed
+- Web console: "Unsaved" shows whenever a restart would lose changes, including ones made from another device or before you connected
+
 ## [0.19.0-beta] - 2026-12-23
 
 ### Added
