@@ -71,6 +71,8 @@ FLASHMEM JsonArray canBusStatusToJson(const CanBusSnapshot& s, JsonObject out) {
     JsonArray pollMs = caps["pollMs"].to<JsonArray>();
     pollMs.add(CAN_POLL_MS_MIN);
     pollMs.add(CAN_POLL_MS_MAX);
+    JsonArray formats = caps["formats"].to<JsonArray>();
+    for (uint8_t i = 0; i < CAN_JSON_MAX_FORMATS && s.formats[i]; i++) formats.add(s.formats[i]);
 
     // One entry per bus this board has (#612 phase 2a)
     JsonArray buses = out["buses"].to<JsonArray>();

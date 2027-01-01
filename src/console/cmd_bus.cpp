@@ -795,6 +795,13 @@ static FLASHMEM void emitBusCanJson() {
     memset(&s, 0, sizeof(s));
     s.buses = NUM_CAN_BUSES;
     s.maxScanResults = MAX_SCAN_RESULTS;
+    // What OUTPUT ADD <format> CAN<n> takes here: a client replaces an output with
+    // DEL + ADD, so it must know the ADD will be understood before the DEL (#822)
+    uint8_t nf = 0;
+    for (uint8_t f = 0; f < NUM_FORMATS && nf < CAN_JSON_MAX_FORMATS; f++) {
+        const OutputFormat fmt = (OutputFormat)f;
+        if (outputFormatBuilt(fmt) && outputTransportAllowed(fmt, OT_CAN1)) s.formats[nf++] = outputFormatName(fmt);
+    }
     for (uint8_t b = 0; b < NUM_CAN_BUSES && b < 3; b++) {
         s.bus[b].mode = systemConfig.buses.can[b].mode;
         s.bus[b].baudrate = canBaudFromIndex(systemConfig.buses.can[b].baudIndex);

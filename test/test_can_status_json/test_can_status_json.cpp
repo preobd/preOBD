@@ -80,6 +80,7 @@ static void test_bus_can_json(void) {
     CanBusSnapshot s;
     memset(&s, 0, sizeof(s));
     s.buses = 2; s.maxScanResults = 32;
+    s.formats[0] = "OBD"; s.formats[1] = "MAXXECU";
     // CAN1 NORMAL 500k, up, CAN input and OBD on it; CAN2 LISTEN 250k, idle (#612)
     s.bus[0] = {1, 500000, 2, true, true, true};
     s.bus[1] = {2, 250000, 1, false, false, false};   // pins used by another function (#633)
@@ -102,6 +103,10 @@ static void test_bus_can_json(void) {
     TEST_ASSERT_EQUAL_UINT16(60000, doc["caps"]["scanMs"][1]);
     TEST_ASSERT_EQUAL_UINT16(50, doc["caps"]["pollMs"][0]);     // BUS CAN POLL's range (#633)
     TEST_ASSERT_EQUAL_UINT16(1000, doc["caps"]["pollMs"][1]);
+
+    TEST_ASSERT_EQUAL_UINT32(2, doc["caps"]["formats"].size());   // the CAN output formats in the image (#822)
+    TEST_ASSERT_EQUAL_STRING("OBD", doc["caps"]["formats"][0]);
+    TEST_ASSERT_EQUAL_STRING("MAXXECU", doc["caps"]["formats"][1]);
 
     TEST_ASSERT_EQUAL_UINT32(2, doc["buses"].size());
     TEST_ASSERT_EQUAL_UINT8(0, doc["buses"][0]["bus"]);

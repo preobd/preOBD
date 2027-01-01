@@ -69,10 +69,12 @@ struct CanBusEntrySnapshot {
     bool     layout;            // a layout output (PREOBD, HALTECH) attached; emitted with INCLUDE_CAN_LAYOUTS
 };
 
+#define CAN_JSON_MAX_FORMATS 8
 struct CanBusSnapshot {
     // caps
     uint8_t  buses;
     uint8_t  maxScanResults;
+    const char* formats[CAN_JSON_MAX_FORMATS];   // the output formats a CAN bus can carry in this image; nullptr ends it
     CanBusEntrySnapshot bus[3];
     // input
     uint8_t  inBus;             // 255 = none
