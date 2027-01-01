@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mega: alternator (W-phase) RPM works on its default settings (12 poles, 3:1); before, it showed an error unless you had set your own with `CAL RPM`
 - Mega: commands longer than 9 words are read whole; before, a long `RULE ADD` lost its last words without an error (a rule set to `NONE` or `INFO` became an `ALARM`), and `CAL RPM` and `CAL SPEED` were refused with a multiplier
 - Engine RPM and Fuel Pressure are offered when you add an input in the web console; before, they could only be set by typing the command
+- `MPX5700AP` and `MPX4250AP` read true to their datasheets; before, the MPX5700AP read about 13 kPa (1.9 psi) high at normal air pressure, and the MPX4250AP up to 5 kPa high near 250 kPa, where it could also show a fault
 
 ## [0.19.0-beta] - 2026-12-23
 
