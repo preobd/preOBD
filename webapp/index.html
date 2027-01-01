@@ -831,6 +831,8 @@
     margin: 0; font-size: 11px; line-height: 1.4; color: var(--dim);
   }
   .editor-hint b { color: var(--text); font-weight: 600; }
+  .editor-hint a, .app-footer a { color: var(--brand); }
+  select + .editor-hint { margin-top: 5px; }
 
   .editor-field input[type="text"],
   .editor-field input[type="number"],
@@ -1259,7 +1261,7 @@
   </div>
 
   <footer class="app-footer">
-    <span id="webappBuild">build: --</span>
+    <a href="sensors.html" target="_blank" rel="noopener">Sensor lookup</a> · <span id="webappBuild">build: --</span>
   </footer>
 
 </main>
@@ -3865,6 +3867,7 @@ function buildEditorHTML(pinStr, inp, isAdd) {
   <div class="editor-field">
     <label>Sensor</label>
     <select id="edSensor">${sensOptions}</select>
+    <p class="editor-hint"><a href="sensors.html" target="_blank" rel="noopener">Which sensor do I pick?</a></p>
   </div>
   <div class="editor-field">
     <label>Units</label>

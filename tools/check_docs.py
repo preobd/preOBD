@@ -17,6 +17,10 @@ application names, and checks them against the firmware source:
   - retired commands            <- RELAY (deprecated), SELFTEST (now SYSTEM DIAG INTEGRITY),
                                    and removed multi-word forms (RETIRED_FORMS: BUS CAN INPUT, ...)
 
+It also checks webapp/sensors.html, the part lookup page: every sensor in the
+library is listed, with the same name and description, and no part number is
+listed twice.
+
 Everything is derived from the source each run, so the checker itself can't
 drift from the firmware. It's a text scan, not a parser: it only looks at
 code blocks and inline `code` that start with a known command word.
@@ -30,6 +34,7 @@ Usage:
 """
 
 import glob
+import json
 import os
 import re
 import sys
@@ -304,6 +309,64 @@ def check_file(cat, path):
     return problems
 
 
+LOOKUP = "webapp/sensors.html"
+
+
+def c_string(literals):
+    """The text of adjacent C string literals; \\xNN are UTF-8 bytes."""
+    out = b""
+    for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', literals):
+        for part in re.findall(r'\\x[0-9A-Fa-f]+|\\.|[^\\]+', lit):
+            if part.startswith("\\x"):
+                out += bytes([int(part[2:], 16)])
+            else:
+                out += part.lstrip("\\").encode()
+    return out.decode()
+
+
+def library_text():
+    """{command name: (label, description)} from the sensor library."""
+    out = {}
+    for path in glob.glob(os.path.join(ROOT, "src/sensors/sensor_library/sensors/*.h")):
+        text = open(path, encoding="utf-8").read()
+        text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("//"))
+        strings = {k: c_string(v) for k, v in
+                   re.findall(r'(PSTR_\w+)\[\]\s*PROGMEM\s*=\s*((?:"(?:[^"\\]|\\.)*"\s*)+);', text)}
+        for name, label, desc in re.findall(r'X_SENSOR\((PSTR_\w+),\s*(\w+),\s*(\w+)', text):
+            if name in strings and strings[name] != "NONE":
+                out[strings[name]] = (strings.get(label), strings.get(desc))
+    return out
+
+
+def check_lookup(html, library):
+    m = re.search(r'const DATA = (\[\n.*?\n\]);', html, re.S)
+    if not m:
+        return [f"{LOOKUP}: no DATA list found"]
+    try:
+        data = json.loads(m.group(1))
+    except ValueError as e:
+        return [f"{LOOKUP}: DATA isn't valid JSON: {e}"]
+    problems, seen, listed = [], {}, set()
+    for s in data:
+        for p in s["parts"]:
+            key = re.sub(r'[^A-Z0-9]', '', p["no"].upper())
+            if key in seen:
+                problems.append(f"{LOOKUP}: part {p['no']} is on both {seen[key]} and {s['name']}")
+            seen[key] = s["name"]
+        if s.get("no"):
+            continue                                       # known part, not supported
+        cmd = s["cmd"]
+        if cmd in listed:
+            problems.append(f"{LOOKUP}: {cmd} is listed twice")
+        listed.add(cmd)
+        if cmd not in library:
+            problems.append(f"{LOOKUP}: unknown sensor {cmd}")
+        elif (s["name"], s["desc"]) != library[cmd]:
+            problems.append(f"{LOOKUP}: {cmd} reads {s['name']!r}, {s['desc']!r}; the firmware says {library[cmd][0]!r}, {library[cmd][1]!r}")
+    problems += [f"{LOOKUP}: sensor {n} is missing" for n in sorted(set(library) - listed)]
+    return problems
+
+
 def main():
     cat = load_catalog()
     if len(sys.argv) > 1:
@@ -314,6 +377,8 @@ def main():
     problems = []
     for f in files:
         problems += check_file(cat, f)
+    if len(sys.argv) == 1:
+        problems += check_lookup(read(LOOKUP), library_text())
     for p in problems:
         print(p)
     if problems:

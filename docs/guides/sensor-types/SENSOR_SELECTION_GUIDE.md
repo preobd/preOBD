@@ -2,6 +2,9 @@
 
 **How to choose and configure sensors for preOBD**
 
+**Have a sensor in your hand?** The [sensor lookup page](https://preobd.github.io/preOBD/sensors.html)
+finds the name to pick from its part number, the car it came from, or its resistance.
+
 ---
 
 ## Quick Start

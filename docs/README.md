@@ -39,6 +39,7 @@ lists every command.
 ### Sensors
 | Guide | Covers |
 |-------|--------|
+| [Sensor lookup](https://preobd.github.io/preOBD/sensors.html) | Which sensor name to pick, by part number, car or resistance |
 | [Sensor Selection](guides/sensor-types/SENSOR_SELECTION_GUIDE.md) | Every supported sensor and application |
 | [Thermistors](guides/sensor-types/THERMISTOR_GUIDE.md) | VDO, Smiths, AC Delco, Bosch, Jeep senders; generic NTC |
 | [Thermocouples](guides/sensor-types/THERMOCOUPLE_GUIDE.md) | MAX6675 / MAX31855 for CHT and EGT |

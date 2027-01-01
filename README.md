@@ -9,6 +9,7 @@
   <a href="docs/getting-started/GETTING_STARTED.md">Getting Started</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="https://preobd.github.io/preOBD/">Web Bluetooth page</a> ·
+  <a href="https://preobd.github.io/preOBD/sensors.html">Sensor lookup</a> ·
   <a href="docs/reference/SERIAL_COMMANDS.md">Command reference</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>

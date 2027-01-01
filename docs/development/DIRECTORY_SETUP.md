@@ -73,7 +73,7 @@ preOBD/
 │   └── core/                   # Messaging, logging, system mode, platform, watchdog
 │
 ├── nrf_firmware/               # Firmware for the optional nRF52840 BLE coprocessor
-├── webapp/                     # Web Bluetooth configuration page
+├── webapp/                     # Website: Web Bluetooth configuration page, sensor lookup page
 ├── test/                       # Host-side unit tests (pio test -e native)
 ├── tools/                      # Registry generators, validators, checks
 └── docs/                       # Documentation

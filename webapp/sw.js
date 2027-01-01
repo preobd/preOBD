@@ -8,6 +8,7 @@ const CACHE_NAME = `preobd-${CACHE_VERSION}`;
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './sensors.html',
   './logo.png',
   './favicon.ico',
   './manifest.json',

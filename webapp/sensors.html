@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>preOBD sensor lookup</title>
+<meta name="description" content="Find which preOBD sensor to pick from the part number on a temperature, pressure or fuel level sender.">
+<meta name="theme-color" content="#1E351E">
+<link rel="icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--dark:#1E351E;--brand:#2B4A2B;--bg:#F0E8D8;--card:#FAF4EA;--line:#C8B896;--ink:#22381F;--soft:#55644C;--hit:#F2CF63;--warn:#8E2A2A;--mono:'DM Mono','Courier New',monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,-apple-system,sans-serif;overflow-x:clip}
+.in{max-width:920px;margin:auto;padding-inline:16px}
+header{background:var(--dark);color:#F5EDE0;padding-block:16px 32px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:12px;font-weight:300;font-size:18px}
+.mark b{font-weight:700}
+.mark img{height:32px;background:#EDE0C8;border-radius:6px;padding:3px 6px}
+header a{color:#E6D9BC;padding-block:10px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.08;font-weight:700;margin:26px 0 8px}
+header p{margin:0 0 18px;max-width:60ch;color:#DDD3BD}
+label{display:block;font-weight:500;margin-bottom:6px}
+.find{display:flex;gap:8px}
+input{flex:1;font:500 20px var(--mono);padding:13px 14px;border:2px solid #E6D9BC;border-radius:8px;background:#FFFBF2;color:var(--ink)}
+input::placeholder{color:#82795F;font-weight:400}
+button{font:500 15px Roboto,sans-serif;min-height:44px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+:focus-visible{outline:3px solid #D9A520;outline-offset:2px}
+.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:15px;color:#DDD3BD}
+.try button{background:transparent;color:#F5EDE0;border-color:#6F8A68;font-family:var(--mono);font-weight:400}
+main{padding-block:22px 48px}
+#count{margin:0 0 6px;color:var(--soft)}
+h2{font-size:24px;line-height:1.2;margin:34px 0 10px}
+.s{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.s h3{font-size:19px;line-height:1.3;margin:0}
+.s p{margin:3px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:6px;font-size:15px;color:var(--soft)}
+.meta code{color:var(--ink)}
+code{font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}
+.parts{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid #DDD0B8;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:4px 18px;font-size:15px}
+.parts span{color:var(--soft)}
+.parts li{display:flex;flex-wrap:wrap;gap:0 10px;padding:2px 0}
+mark{background:var(--hit);color:inherit;border-radius:3px;box-shadow:0 0 0 2px var(--hit)}
+details summary{cursor:pointer;padding-block:10px 4px;font-size:15px;font-weight:500}
+.cars{margin:10px 0 0;padding:8px 0 0 18px;border-top:1px solid #DDD0B8;font-size:15px}
+.cars span{color:var(--soft)}
+.no{border-color:var(--warn)}.no h3{color:var(--warn)}
+.none{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.none p{margin:0 0 8px}
+.r{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #DDD0B8}
+.r i{height:14px;border-radius:3px;background:var(--brand);display:block}
+.r b{font-family:var(--mono);font-weight:500;text-align:right}
+footer{background:var(--dark);color:#DDD3BD;padding-block:22px;font-size:15px}
+footer a{color:#F5EDE0}
+@media(max-width:560px){.r{grid-template-columns:minmax(0,1fr) auto}.r i{grid-row:2;grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<div class="top"><span class="mark"><img src="logo.png" alt=""><span>pre<b>OBD</b></span></span><a href="./">Web Bluetooth page</a></div>
+<h1>Which sensor do I pick?</h1>
+<p>Type the number printed on your sensor, or a name or car. Spaces and dashes don't matter.</p>
+<label for="q">Part number, name or car</label>
+<div class="find"><input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="323-801-010-003K"></div>
+<div class="try">Try <button type="button">ERR2081</button><button type="button">323-801-010</button><button type="button">GTR104</button><button type="button">Volvo 240</button></div>
+</div></header>
+<main class="in">
+<p id="count" aria-live="polite"></p>
+<div id="list"></div>
+
+<section id="measure">
+<h2>No number on a temperature sensor?</h2>
+<p>Unplug it and measure its resistance at room temperature (20°C, 68°F). It rises quickly as the sensor gets colder, so take the temperature too.</p>
+<div id="ohms"></div>
+<p>This narrows it down but doesn't prove a match: a VDO 120C and a Smiths GTR104 measure almost the same. Check a second point in hot water before you trust the reading.</p>
+</section>
+
+<section>
+<h2>No number on a pressure sender?</h2>
+<p>With no pressure, VDO's 2 to 28 bar senders all measure about 10Ω (5Ω if made for two gauges), so a meter can't tell the ranges apart. Go by the range printed on the sender or on the gauge it came with.</p>
+</section>
+
+</main>
+<footer><div class="in">Part numbers come from the makers' own sheets and catalogues (VDO, Bosch, Stewart-Warner), or for Smiths from a published guide. “Cross-reference” means a parts seller or guide lists it as equivalent; check its resistance before you trust it. “Owner's figures” means someone measured the sender in their own car. Know a part that belongs here? <a href="https://github.com/preobd/preOBD/issues">Tell us on GitHub</a> what is printed on it and what it measures at a known temperature.</div></footer>
+<script>
+{
+// One sensor a line. tools/check_docs.py checks names, descriptions and command
+// names against the firmware's sensor library, and that no part is listed twice.
+//   parts: number and what it is; cars: known fits, with the source
+//   ohm: ohms at 20 °C, worked out from the firmware's curve
+//   old: names before 0.20, so a search still finds them; no: not supported
+const DATA = [
+  {"group": "Temperature", "name": "VDO 120C", "desc": "Temperature sender, usually coolant. 0 to 150°C", "cmd": "VDO_120C", "parts": [{"no": "323-801-001-006K/N", "note": "M14x1.5, 120°C"}, {"no": "323-801-001-007N", "note": "3/8-18 NPTF, 120°C"}, {"no": "323-801-001-008N", "note": "5/8-18 UNF-3A, 120°C"}, {"no": "323-801-001-009N", "note": "1/4-18 NPTF, 120°C"}, {"no": "323-801-001-010K/N", "note": "1/2-14 NPTF, 120°C"}, {"no": "323-801-001-015N", "note": "3/8-18 Dryseal NPTF, 120°C"}, {"no": "323-801-001-022K/N", "note": "M18x1.5, 120°C"}, {"no": "323-801-001-026K/N", "note": "M14x1.5, 120°C"}, {"no": "323-801-001-029N", "note": "M16x1.5, 120°C"}, {"no": "323-801-001-033N", "note": "5/8-18 UNF-2A, taper seat, 120°C"}, {"no": "323-801-001-040B/N", "note": "M16x1.5, 120°C"}, {"no": "323-801-001-054D", "note": "M14x1.5, 120°C"}, {"no": "323-801-001-058C", "note": "R 3/8 taper, 120°C"}, {"no": "323-801-005-001D", "note": "1/8-27 NPTF, 120°C"}, {"no": "323-801-005-005D", "note": "M10x1, 120°C"}, {"no": "323-801-008-002D", "note": "M10x1, 120°C"}, {"no": "323-801-017-001K/N", "note": "M10x1 short taper, 120°C"}, {"no": "323-803-001-001D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-002D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-001-004D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-006D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-007D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-008D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-009D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-011D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-001-012D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-001-013D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-016D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-019D", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-020D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-022D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-023D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-025D", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-028D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-001-030D", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-032D", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-036D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-001-059D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-001-060D", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-062C", "note": "1/2-14 NPTF, with warning contact, 120°C"}, {"no": "323-803-001-064C", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-004-001D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-004-002D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-004-003D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-004-007D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-803-004-009D", "note": "5/8-18 NF-3, with warning contact, 120°C"}, {"no": "323-803-004-011D", "note": "M14x1.5, with warning contact, 120°C"}, {"no": "323-805-001-001K/N", "note": "M14x1.5, 120°C"}, {"no": "323-805-001-002C", "note": "5/8-18 UNF-2A, taper seat, 120°C"}, {"no": "323-805-001-004K/N", "note": "1/2-14 NPTF, 120°C"}, {"no": "323-805-001-005N", "note": "3/8-18 Dryseal NPTF, 120°C"}, {"no": "323-805-001-007N", "note": "1/4-18 NPTF, 120°C"}, {"no": "323-805-001-015N", "note": "M18x1.5, 120°C"}, {"no": "323-805-017-002C", "note": "M14x1.5, 130°C"}], "old": ["VDO_120C_STEINHART", "VDO_120C_TABLE"], "ohm": 677},
+  {"group": "Temperature", "name": "VDO 150C", "desc": "Temperature sender, usually oil. 0 to 180°C", "cmd": "VDO_150C", "parts": [{"no": "323-801-004-002N", "note": "M14x1.5, 150°C"}, {"no": "323-801-004-003D", "note": "R 1/2, 150°C"}, {"no": "323-801-004-006D", "note": "1/2-14 NPTF, 150°C"}, {"no": "323-801-004-007D", "note": "1/2-14 NPTF, 150°C"}, {"no": "323-801-004-009D", "note": "5/8-18 UNF-3A, 150°C"}, {"no": "323-801-004-012C", "note": "M16x1.5, 150°C"}, {"no": "323-801-004-017D", "note": "1/4-18 NPTF, 150°C"}, {"no": "323-801-004-036K", "note": "M24x1.5, 150°C"}, {"no": "323-801-004-039D/K", "note": "M14x1.5, 14 mm thread, 150°C"}, {"no": "323-801-004-040D", "note": "M14x1.5, 150°C"}, {"no": "323-801-009-001D", "note": "1/8-27 NPTF, 150°C"}, {"no": "323-801-009-003D", "note": "M10x1 short taper, 150°C"}, {"no": "323-801-010-001D", "note": "M10x1.5, 150°C"}, {"no": "323-801-010-003K", "note": "M12x1.5, 150°C"}, {"no": "323-801-012-001D", "note": "M16x1.5, 150°C"}, {"no": "323-801-012-002D/K", "note": "M14x1.5, 150°C"}, {"no": "323-801-012-003D/K", "note": "M18x1.5, 150°C"}, {"no": "323-801-012-011D", "note": "3/4-16 UNF-3A, 150°C"}, {"no": "323-803-002-002D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-007D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-010C", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-016D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-017D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-019D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-002-020D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-006-002C", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-014-002D", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-803-014-007C", "note": "M14x1.5, with warning contact, 150°C"}, {"no": "323-805-003-001N", "note": "M14x1.5, 150°C"}, {"no": "323-805-003-002N", "note": "1/4-18 NPTF, 150°C"}, {"no": "323-805-003-003N", "note": "5/8-18 UNF-2A, taper seat, 150°C"}, {"no": "460191", "note": "Volvo, dash sender"}], "old": ["VDO_150C_STEINHART", "VDO_150C_TABLE"], "cars": [{"car": "Volvo 240, and 700 series to 1986: temperature sender for the dash gauge, 1 pin", "note": "Volvo's service manual figures, within 3°C; Volvo allows ±15% on the sender"}], "ohm": 1169},
+  {"group": "Temperature", "name": "VDO 200C", "desc": "Cylinder temperature sender. 10 to 250°C", "cmd": "VDO_200C", "parts": [{"no": "323-801-003-001D", "note": "M10x1.5"}, {"no": "323-801-003-002D", "note": "M10x1"}, {"no": "323-801-007-002D", "note": "M14x1.5"}, {"no": "323-801-013-001D", "note": "1/8-27 NPTF"}, {"no": "323-801-018-001D", "note": "1/8-27 NPTF"}, {"no": "1362645", "note": "Volvo, dash sender"}], "old": ["VDO_200C_TABLE"], "cars": [{"car": "Volvo 740, 1987 on: temperature sender for the dash gauge, 2 pins", "note": "owner's figures, within 2°C"}], "ohm": 3040},
+  {"group": "Temperature", "name": "VDO 120C, dual-station", "desc": "Temperature sender made for two gauges. 0 to 150°C", "cmd": "VDO_120C_DUAL", "parts": [{"no": "325-801-002-002D", "note": "M18x1.5"}, {"no": "325-801-002-004C", "note": "3/8-18 Dryseal NPTF"}, {"no": "325-805-003-001C", "note": "1/4-18 NPTF"}, {"no": "325-805-003-002C", "note": "5/8-18 UNF-2A, taper seat"}, {"no": "325-805-003-003C", "note": "3/8-18 NPTF"}], "ohm": 367},
+  {"group": "Temperature", "name": "VDO 120C, curve 6", "desc": "Temperature sender. 0 to 150°C", "cmd": "VDO_TEMP_CURVE_6", "parts": [{"no": "323-804-015-005D", "note": "1/8-27 Dryseal NPTF"}], "ohm": 987},
+  {"group": "Temperature", "name": "VDO 130C, curve 11", "desc": "Temperature sender. 5 to 130°C. Needs 2.49kΩ resistor", "cmd": "VDO_TEMP_CURVE_11", "parts": [{"no": "323-805-039-001C", "note": "M14x1.5"}], "ohm": 53934},
+  {"group": "Temperature", "name": "VDO 140C, curve 15", "desc": "Temperature sender. 0 to 140°C", "cmd": "VDO_TEMP_CURVE_15", "parts": [{"no": "323-805-042-001C", "note": "M14x1.5"}], "ohm": 1318},
+  {"group": "Temperature", "name": "VDO 130C, curve 18", "desc": "Temperature sender. 0 to 150°C. Needs 2.49kΩ resistor", "cmd": "VDO_TEMP_CURVE_18", "parts": [{"no": "323-805-034-002B", "note": "M14x1.5"}], "ohm": 1917},
+  {"group": "Temperature", "name": "Bosch NTC 2.5kΩ Temp Sensor", "desc": "Coolant or intake air. Volvo, VW, Audi, BMW. -40 to 130°C. Needs 2.49kΩ resistor", "cmd": "BOSCH_NTC_2K5", "parts": [{"no": "0 280 130 026", "note": "Bosch"}, {"no": "0 280 130 023", "note": "Bosch"}, {"no": "0 280 130 032", "note": "Bosch"}, {"no": "0 280 130 039", "note": "Bosch"}, {"no": "0 280 130 092", "note": "Bosch"}, {"no": "0 280 130 093", "note": "Bosch"}, {"no": "0 281 002 170", "note": "Bosch"}, {"no": "0 281 002 209", "note": "Bosch"}, {"no": "0 281 002 412", "note": "Bosch"}, {"no": "ERR2081", "note": "Land Rover, Rover"}, {"no": "13621284397", "note": "BMW, cross-reference"}, {"no": "13621357414", "note": "BMW, cross-reference"}, {"no": "13621401945", "note": "BMW, cross-reference"}, {"no": "13621709966", "note": "BMW, cross-reference"}, {"no": "13621709967", "note": "BMW, cross-reference"}, {"no": "92860612501", "note": "Porsche, cross-reference"}, {"no": "94460612500", "note": "Porsche, cross-reference"}, {"no": "025906041", "note": "VW, Audi, cross-reference"}, {"no": "026906161", "note": "VW, Audi, cross-reference"}, {"no": "9357021", "note": "Saab, cross-reference"}, {"no": "UKC2525", "note": "Jaguar, cross-reference"}, {"no": "1338443", "note": "Opel, cross-reference"}, {"no": "1338444", "note": "Opel, cross-reference"}, {"no": "60523383", "note": "Alfa Romeo, Fiat, cross-reference"}], "old": ["BOSCH_NTC_M12"], "cars": [{"car": "BMW E30 and S14 engine temperature sensor (for the ECU)", "note": "owner's figures, within 1°C"}, {"car": "Volvo 240 and 740 LH injection engine temperature sensor (for the ECU)", "note": "owner's figures, within 1°C"}], "ohm": 2500},
+  {"group": "Temperature", "name": "Smiths TT6811 Coolant Temp", "desc": "Mini, MG, Triumph, Austin-Healey. 2.5 to 120°C", "cmd": "SMITHS_TT6811_TEMP", "parts": [{"no": "GTR101", "note": "Unipart, Mini 1970-1990"}, {"no": "TT6811/01", "note": "Smiths"}, {"no": "TT3803/00A", "note": "Smiths"}, {"no": "TT4803/00A", "note": "Smiths"}, {"no": "TT6801/00", "note": "Smiths"}, {"no": "GTR108", "note": "cross-reference"}, {"no": "XTT15", "note": "cross-reference"}, {"no": "XTT13", "note": "cross-reference"}, {"no": "SNB103", "note": "cross-reference"}, {"no": "SNB106", "note": "cross-reference"}, {"no": "CTS6077", "note": "cross-reference"}, {"no": "CTS6075", "note": "cross-reference"}, {"no": "STT004", "note": "cross-reference"}, {"no": "STT010", "note": "cross-reference"}, {"no": "31490", "note": "FAE, cross-reference"}, {"no": "31210", "note": "FAE, cross-reference"}, {"no": "7.3046", "note": "Facet, cross-reference"}, {"no": "7.3047", "note": "Facet, cross-reference"}, {"no": "52760", "note": "Intermotor, cross-reference"}, {"no": "52730", "note": "Intermotor, cross-reference"}]},
+  {"group": "Temperature", "name": "Smiths TT4201 Coolant Temp", "desc": "Jaguar E-Type. 30 to 110°C", "cmd": "SMITHS_TT4201_TEMP", "parts": [{"no": "TT4201/00A", "note": "Smiths"}, {"no": "TT4801/00A", "note": "Smiths"}, {"no": "TT3804/00A", "note": "Smiths"}, {"no": "TT6800/00", "note": "Smiths"}, {"no": "GTR114", "note": "cross-reference"}, {"no": "XTT14", "note": "cross-reference"}, {"no": "SNB108", "note": "cross-reference"}, {"no": "CTS6076", "note": "cross-reference"}, {"no": "STT008", "note": "cross-reference"}, {"no": "32080", "note": "FAE, cross-reference"}, {"no": "7.3010", "note": "Facet, cross-reference"}, {"no": "52770", "note": "Intermotor, cross-reference"}]},
+  {"group": "Temperature", "name": "Smiths GTR104 Coolant Temp", "desc": "Generic British gauge sender. 20 to 100°C, approximate", "cmd": "SMITHS_GTR104_TEMP", "parts": [{"no": "GTR104", "note": "Unipart"}, {"no": "TT3802/00A", "note": "Smiths"}, {"no": "TT4802/00A", "note": "Smiths"}, {"no": "TT6811/00", "note": "Smiths"}, {"no": "TT6802/00", "note": "Smiths"}, {"no": "TT6810/00", "note": "Smiths"}, {"no": "TT6812/00", "note": "Smiths"}, {"no": "GTR106", "note": "cross-reference"}, {"no": "XTT11", "note": "cross-reference"}, {"no": "XTT12", "note": "cross-reference"}, {"no": "SNB102", "note": "cross-reference"}, {"no": "SNB105", "note": "cross-reference"}, {"no": "STT005", "note": "cross-reference"}, {"no": "STT034", "note": "cross-reference"}, {"no": "31190", "note": "FAE, cross-reference"}, {"no": "31200", "note": "FAE, cross-reference"}, {"no": "7.3021", "note": "Facet, cross-reference"}, {"no": "52710", "note": "Intermotor, cross-reference"}, {"no": "52720", "note": "Intermotor, cross-reference"}, {"no": "7954935", "note": "Delco Remy, cross-reference"}, {"no": "7966267", "note": "Delco Remy, cross-reference"}], "ohm": 675},
+  {"group": "Temperature", "name": "AC Delco GM Coolant Temp Sender, pre-1979", "desc": "1967-1978 trucks. 40 to 120°C, approximate", "cmd": "ACDELCO_TEMP_PRE79", "parts": []},
+  {"group": "Temperature", "name": "AC Delco GM Coolant Temp Sender, 1979+", "desc": "1979-1990 trucks. 20 to 120°C, approximate. Needs 2.49kΩ resistor", "cmd": "ACDELCO_TEMP_POST79", "parts": []},
+  {"group": "Temperature", "name": "Jeep 4.0L Coolant Temp Sender (Gauge)", "desc": "Cherokee XJ, 1984-1996. 0 to 130°C. Needs 2.49kΩ resistor", "cmd": "JEEP_4_0_TEMP_GAUGE", "parts": []},
+  {"group": "Temperature", "name": "Jeep Renix ECU Coolant Temp Sensor", "desc": "Cherokee XJ 4.0L, 1987-1990. -40 to 130°C. Needs 2.49kΩ resistor", "cmd": "JEEP_RENIX_CTS", "parts": [], "ohm": 3400},
+  {"group": "Temperature", "name": "Jeep CJ Coolant Temp Sender", "desc": "For the dash gauge. 1972-1986. 49 to 127°C, approximate", "cmd": "JEEP_CJ_TEMP_GAUGE", "parts": [{"no": "J3177594", "note": "Crown"}]},
+  {"group": "Temperature", "name": "Generic NTC", "desc": "Enter your own Beta or Steinhart-Hart values", "cmd": "GENERIC_NTC", "parts": [], "old": ["GENERIC_NTC_STEINHART", "GENERIC_NTC_BETA", "GENERIC_NTC_TABLE"]},
+  {"group": "Temperature", "name": "0.5-4.5V linear (-40 to 150°C)", "desc": "Temperature sensor with a standard voltage output", "cmd": "GENERIC_TEMP_LINEAR", "parts": []},
+  {"group": "Temperature", "name": "K-Type Thermocouple (MAX6675)", "desc": "0 to 1024°C", "cmd": "MAX6675", "parts": []},
+  {"group": "Temperature", "name": "K-Type Thermocouple (MAX31855)", "desc": "-200 to 1350°C", "cmd": "MAX31855", "parts": []},
+  {"group": "Pressure", "name": "VDO 2 Bar", "desc": "Pressure sender, 10-184Ω", "cmd": "VDO_2BAR", "parts": [{"no": "360-081-032-011C", "note": "M12x1.5, insulated return"}, {"no": "360-081-032-025C", "note": "1/8-27 NPTF, insulated return"}, {"no": "360-081-032-058C", "note": "M18x1.5, insulated return"}], "old": ["VDO_2BAR_CURVE", "VDO_2BAR_TABLE"]},
+  {"group": "Pressure", "name": "VDO 3 Bar", "desc": "Pressure sender, 10-184Ω", "cmd": "VDO_3BAR", "parts": [{"no": "360-081-029-087C", "note": "M12x1.5"}, {"no": "360-081-052-003C", "note": "M12x1.5"}], "cars": [{"car": "Mercedes-Benz 102, 103, 602 and 603 engines (190E W201, W124): oil pressure sender for the dash gauge", "note": "figures from owners' forums; check before you trust it"}]},
+  {"group": "Pressure", "name": "VDO 5 Bar", "desc": "Pressure sender, 10-184Ω", "cmd": "VDO_5BAR", "parts": [{"no": "360-081-029-001B/C/K", "note": "M10x1 short taper"}, {"no": "360-081-029-004B/C", "note": "1/8-27 NPTF"}, {"no": "360-081-029-008C", "note": "1/4-18 NPTF"}, {"no": "360-081-029-025C/K", "note": "M18x1.5"}, {"no": "360-081-029-026B/C/K", "note": "M14x1.5"}, {"no": "360-081-029-041C", "note": "1/8-27 NPTF"}, {"no": "360-081-029-059C", "note": "M18x1.5"}, {"no": "360-081-029-065C", "note": "M14x1.5"}, {"no": "360-081-029-085C", "note": "M12x1.5"}, {"no": "360-081-029-099C", "note": "M12x1.25"}, {"no": "360-081-030-001C/K", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-002C/K", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-004C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-008C", "note": "M12x1.5, with warning contact"}, {"no": "360-081-030-010C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-014C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-018C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-025C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-028C/K", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-033C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-036C/K", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-049C/K", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-053C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-065K", "note": "R 1/8 taper, with warning contact"}, {"no": "360-081-030-071C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-085C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-086C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-097C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-119C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-157C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-032-001C", "note": "1/8-27 NPTF, insulated return"}, {"no": "360-081-032-002C", "note": "M10x1 short taper, insulated return"}, {"no": "360-081-032-007C", "note": "1/8-27 NPTF, insulated return"}, {"no": "360-081-032-013C", "note": "M18x1.5, insulated return"}, {"no": "360-081-032-016C", "note": "1/4-18 NPTF, insulated return"}, {"no": "360-081-032-059C", "note": "M18x1.5, insulated return"}, {"no": "360-081-032-060C", "note": "M14x1.5, insulated return"}, {"no": "360-081-034-002C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-034-004C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-039-002C", "note": "1/8-27 Dryseal NPTF, with warning contact"}, {"no": "360-081-039-015C", "note": "1/8-27 Dryseal NPTF, with warning contact"}, {"no": "360-081-062-002A", "note": "M14x1.5, with warning contact"}, {"no": "360-081-062-004A", "note": "M14x1.5, with warning contact"}, {"no": "360-081-064-001C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-064-003C", "note": "M18x1.5, with warning contact"}], "old": ["VDO_5BAR_CURVE", "VDO_5BAR_TABLE"]},
+  {"group": "Pressure", "name": "VDO 10 Bar", "desc": "Pressure sender, 10-184Ω", "cmd": "VDO_10BAR", "parts": [{"no": "360-081-029-010C/K", "note": "M10x1 short taper"}, {"no": "360-081-029-012C/K", "note": "1/8-27 NPTF"}, {"no": "360-081-029-013C/K", "note": "M12x1.5"}, {"no": "360-081-029-020C", "note": "1/4-18 NPTF"}, {"no": "360-081-029-033C", "note": "M14x1.5"}, {"no": "360-081-029-038C", "note": "M14x1.5"}, {"no": "360-081-029-042C", "note": "1/8-27 NPTF"}, {"no": "360-081-029-062C", "note": "R 1/8 taper"}, {"no": "360-081-030-009C/K", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-015C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-017C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-019C", "note": "M12x1.5, with warning contact"}, {"no": "360-081-030-022C", "note": "M12x1.5, with warning contact"}, {"no": "360-081-030-030C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-031C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-032C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-037C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-039C", "note": "M10x1, with warning contact"}, {"no": "360-081-030-041C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-030-052C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-063C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-070C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-074C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-075C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-078C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-030-100C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-106C", "note": "M10x1, with warning contact"}, {"no": "360-081-030-107C", "note": "M16x1.5, with warning contact"}, {"no": "360-081-030-112C", "note": "M10x1, with warning contact"}, {"no": "360-081-030-122C", "note": "M18x1.5, with warning contact"}, {"no": "360-081-030-138C", "note": "1/8-27 NPTF, with warning contact"}, {"no": "360-081-030-152C", "note": "M10x1 short taper, with warning contact"}, {"no": "360-081-032-003C", "note": "M10x1 short taper, insulated return"}, {"no": "360-081-032-004C", "note": "M12x1.5, insulated return"}, {"no": "360-081-032-006C", "note": "M14x1.5, insulated return"}, {"no": "360-081-032-008C", "note": "M18x1.5, insulated return"}, {"no": "360-081-032-014C", "note": "1/8-27 NPTF, insulated return"}, {"no": "360-081-032-053C", "note": "M12x1.5, insulated return"}, {"no": "360-081-032-057C", "note": "R 1/8 taper, insulated return"}, {"no": "360-081-039-003C", "note": "1/8-27 Dryseal NPTF, with warning contact"}, {"no": "360-081-039-007C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-039-008C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-061-002C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-061-003C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-061-006C", "note": "M12x1.5 short taper, with warning contact"}, {"no": "360-081-062-003C", "note": "M14x1.5, with warning contact"}, {"no": "360-081-062-005A", "note": "M14x1.5, with warning contact"}, {"no": "360-081-063-001C", "note": "M12x1.5, with warning contact"}, {"no": "360-081-064-004C", "note": "M18x1.5, with warning contact"}], "old": ["VDO_10BAR_CURVE", "VDO_10BAR_TABLE"]},
+  {"group": "Pressure", "name": "VDO 16 Bar", "desc": "Pressure sender, 10-184Ω", "cmd": "VDO_16BAR", "parts": [{"no": "360-081-037-006C", "note": "M14x1.5"}, {"no": "360-081-037-007C", "note": "1/8-27 NPTF"}, {"no": "360-081-037-019C", "note": "M12x1.5"}, {"no": "360-081-038-014C", "note": "M14x1.5, insulated return"}]},
+  {"group": "Pressure", "name": "VDO 25/28 Bar", "desc": "Pressure sender, often gear oil, 10-201Ω", "cmd": "VDO_25BAR", "parts": [{"no": "360-081-037-003C", "note": "M18x1.5, 25 bar"}, {"no": "360-081-037-008C", "note": "M10x1 short taper, 25 bar"}, {"no": "360-081-037-010C", "note": "1/8-27 NPTF, 25 bar"}, {"no": "360-081-037-011C", "note": "M10x1 short taper, 25 bar"}, {"no": "360-081-037-013C", "note": "M14x1.5, 25 bar"}, {"no": "360-081-037-017C", "note": "M14x1.5, 25 bar"}, {"no": "360-081-037-018C", "note": "M18x1.5, 25 bar"}, {"no": "360-081-038-001C", "note": "M14x1.5, insulated return, 25 bar"}, {"no": "360-081-038-002C", "note": "3/8-18 Dryseal NPTF, insulated return, 25 bar"}, {"no": "360-081-038-003C", "note": "1/8-27 NPTF, insulated return, 25 bar"}, {"no": "360-081-038-005C", "note": "M18x1.5, insulated return, 25 bar"}, {"no": "360-081-038-008C", "note": "1/8-27 NPTF, insulated return, 28 bar"}, {"no": "360-081-053-001C", "note": "1/8-27 NPTF, with warning contact, 25 bar"}, {"no": "360-081-053-003C", "note": "M18x1.5, with warning contact, 25 bar"}, {"no": "360-081-053-004C", "note": "1/8-27 NPTF, with warning contact, 25 bar"}], "old": ["VDO_25BAR_TABLE"]},
+  {"group": "Pressure", "name": "VDO 5 Bar, dual-station", "desc": "Pressure sender made for two gauges, 5-92Ω", "cmd": "VDO_5BAR_DUAL", "parts": [{"no": "362-081-001-001K", "note": "1/8-27 NPTF"}]},
+  {"group": "Pressure", "name": "VDO 10 Bar, dual-station", "desc": "Pressure sender made for two gauges, 5-92Ω", "cmd": "VDO_10BAR_DUAL", "parts": [{"no": "362-081-001-002C/K", "note": "1/8-27 NPTF"}, {"no": "362-081-003-002K", "note": "1/8-27 NPTF"}]},
+  {"group": "Pressure", "name": "VDO 25/28 Bar, dual-station", "desc": "Pressure sender made for two gauges, 5-100Ω", "cmd": "VDO_25BAR_DUAL", "parts": [{"no": "362-081-002-001K", "note": "25 bar, 1/8-27 NPTF"}, {"no": "362-081-004-001C", "note": "25 bar"}, {"no": "362-081-002-003C", "note": "28 bar, 1/8-27 NPTF"}, {"no": "362-081-002-004C", "note": "28 bar, 1/8-27 NPTF"}]},
+  {"group": "Pressure", "name": "VDO 80 PSI", "desc": "US oil pressure sender, 240-34Ω", "cmd": "VDO_80PSI", "parts": [], "old": ["VDO_80PSI_TABLE"]},
+  {"group": "Pressure", "name": "Smiths Oil Pressure Sender", "desc": "For BP and ACP gauges. MG, Triumph. 0 to 80 PSI, approximate", "cmd": "SMITHS_OIL_PRESSURE_BP", "parts": []},
+  {"group": "Pressure", "name": "Stewart-Warner Oil Pressure Sender", "desc": "0 to 80 PSI, 240-33.5Ω, approximate", "cmd": "SW_OIL_PRESSURE", "parts": [{"no": "279A", "note": "80 PSI"}, {"no": "82892", "note": "80 PSI"}]},
+  {"group": "Pressure", "name": "Stewart-Warner 15 PSI Pressure Sender", "desc": "240-33.5Ω, approximate", "cmd": "SW_PRESSURE_15PSI", "parts": [{"no": "82504-F", "note": "15 PSI"}]},
+  {"group": "Pressure", "name": "Stewart-Warner 100 PSI Pressure Sender", "desc": "240-33.5Ω, approximate", "cmd": "SW_PRESSURE_100PSI", "parts": [{"no": "279B-F", "note": "100 PSI"}, {"no": "82893", "note": "100 PSI"}]},
+  {"group": "Pressure", "name": "Stewart-Warner 150 PSI Pressure Sender", "desc": "240-33.5Ω, approximate", "cmd": "SW_PRESSURE_150PSI", "parts": [{"no": "279C", "note": "150 PSI"}, {"no": "82894", "note": "150 PSI"}]},
+  {"group": "Pressure", "name": "Jeep 4.0L Oil Pressure Sender", "desc": "For the dash gauge. Cherokee XJ, 1993 manual; not confirmed for 1984-1991. 0 to 80 PSI", "cmd": "JEEP_4_0_OIL_GAUGE", "parts": []},
+  {"group": "Pressure", "name": "Jeep CJ Oil Pressure Sender, 1\" Gauge", "desc": "Thin gauge, about 1982-1986. 0 to 80 PSI", "cmd": "JEEP_CJ_OIL_THIN", "parts": []},
+  {"group": "Pressure", "name": "Jeep CJ Oil Pressure Sender, 2\" Gauge", "desc": "Deep gauge, 1976 to about 1982. 0 to 80 PSI", "cmd": "JEEP_CJ_OIL_DEEP", "parts": []},
+  {"group": "Pressure", "name": "0.5-4.5V linear (0-150 PSI)", "desc": "Standard 3-wire sensor, 10 bar. Includes AEM 30-2130-150", "cmd": "GENERIC_PRESSURE_150PSI", "parts": [{"no": "30-2130-150", "note": "AEM"}], "old": ["AEM_30_2130_150"]},
+  {"group": "Pressure", "name": "0.5-4.5V linear (0-5 bar)", "desc": "Standard 3-wire sensor. Can't read vacuum", "cmd": "GENERIC_BOOST", "parts": []},
+  {"group": "Pressure", "name": "Freescale/NXP MPX4250AP", "desc": "20 to 250 kPa absolute", "cmd": "MPX4250AP", "parts": []},
+  {"group": "Pressure", "name": "Freescale/NXP MPX5700AP", "desc": "15 to 700 kPa absolute", "cmd": "MPX5700AP", "parts": []},
+  {"group": "Fuel level", "name": "VDO Fuel Level 3-180Ω", "desc": "European. Resistance rises as the tank fills", "cmd": "VDO_FUEL_LEVEL_180", "parts": [], "cars": [{"car": "Volvo 122 (Amazon) fuel tank sender", "note": "owner's figures; only empty (10Ω) and full (180Ω) checked"}]},
+  {"group": "Fuel level", "name": "VDO Fuel Level 240-34Ω", "desc": "European. Resistance falls as the tank fills", "cmd": "VDO_FUEL_LEVEL_240", "parts": []},
+  {"group": "Fuel level", "name": "VDO Fuel Level 75-3Ω", "desc": "Tubular sender. Resistance falls as the tank fills", "cmd": "VDO_FUEL_LEVEL_75", "parts": []},
+  {"group": "Fuel level", "name": "VDO Fuel Level 0-90Ω", "desc": "US standard. Resistance rises as the tank fills", "cmd": "VDO_FUEL_LEVEL_90", "parts": []},
+  {"group": "Fuel level", "name": "Stewart-Warner Fuel Level 240-33Ω", "desc": "US. Resistance falls as the tank fills. Approximate", "cmd": "SW_FUEL_LEVEL_240", "parts": [{"no": "385AB-P", "note": "240-33.5Ω"}, {"no": "385B-F", "note": "240-33.5Ω"}, {"no": "385C-F", "note": "240-33.5Ω"}, {"no": "391A-F", "note": "240-33.5Ω"}, {"no": "391B-F", "note": "240-33.5Ω"}, {"no": "391C-D", "note": "240-33.5Ω"}, {"no": "391D-D", "note": "240-33.5Ω"}, {"no": "391PX-D", "note": "240-33.5Ω"}]},
+  {"group": "Fuel level", "name": "Ford/Chrysler Fuel Level 73-10Ω", "desc": "US, 1960s-1980s. Resistance falls as the tank fills. Approximate", "cmd": "SW_FORD_FUEL_LEVEL", "parts": []},
+  {"group": "Fuel level", "name": "Jeep CJ Fuel Level 73-10Ω", "desc": "1972-1986. Resistance falls as the tank fills", "cmd": "JEEP_CJ_FUEL_LEVEL", "parts": []},
+  {"group": "Everything else", "name": "0.5-4.5V linear (throttle)", "desc": "Throttle position, 0 to 100%", "cmd": "GENERIC_TPS", "parts": []},
+  {"group": "Everything else", "name": "Battery Voltage", "desc": "Measured through a 12V divider", "cmd": "VOLTAGE_DIVIDER", "parts": []},
+  {"group": "Everything else", "name": "W-phase alternator RPM", "desc": "From the alternator's W terminal", "cmd": "W_PHASE_RPM", "parts": []},
+  {"group": "Everything else", "name": "Tach output / ignition coil RPM", "desc": "From ignition pulses", "cmd": "COIL_RPM", "parts": []},
+  {"group": "Everything else", "name": "Hall Effect Speed Sensor", "desc": "3-wire vehicle speed sensor", "cmd": "HALL_SPEED", "parts": []},
+  {"group": "Everything else", "name": "Float Switch, NO", "desc": "Normally open: closes on low level", "cmd": "FLOAT_SWITCH_NO", "parts": []},
+  {"group": "Everything else", "name": "Float Switch, NC", "desc": "Normally closed: opens on low level", "cmd": "FLOAT_SWITCH_NC", "parts": []},
+  {"group": "Everything else", "name": "BME280 Temperature", "desc": "Air temperature, I2C", "cmd": "BME280_TEMP", "parts": []},
+  {"group": "Everything else", "name": "BME280 Barometric Pressure", "desc": "Absolute air pressure, I2C", "cmd": "BME280_PRESSURE", "parts": []},
+  {"group": "Everything else", "name": "BME280 Relative Humidity", "desc": "Air humidity, I2C", "cmd": "BME280_HUMIDITY", "parts": []},
+  {"group": "Everything else", "name": "BME280 Altitude", "desc": "Worked out from air pressure, I2C", "cmd": "BME280_ELEVATION", "parts": []},
+  {"group": "Everything else", "name": "CAN Bus Import", "desc": "OBD-II, J1939 or custom protocol", "cmd": "CAN_IMPORT", "parts": []},
+  {"group": "Not supported", "no": 1, "name": "Smiths senders for \"TC\" gauges", "desc": "Early 1960s cars. Much lower resistance than the later senders: 11 to 15Ω at 100°C.", "cmd": "", "parts": [{"no": "TT3800/00A", "note": "Smiths"}, {"no": "TT4800/00A", "note": "Smiths"}, {"no": "TT4200/00A", "note": "Smiths"}, {"no": "TT3200/00A", "note": "Smiths"}, {"no": "TT3201/00A", "note": "Smiths"}, {"no": "GTR102", "note": "cross-reference"}, {"no": "7.3020", "note": "Facet, cross-reference"}, {"no": "52700", "note": "Intermotor, cross-reference"}, {"no": "121997", "note": "Triumph, cross-reference"}]},
+  {"group": "Not supported", "no": 1, "name": "Bosch 0 280 130 085", "desc": "Air temperature sensor on a different curve from the 2.5kΩ sensor.", "cmd": "", "parts": [{"no": "0 280 130 085", "note": "Bosch"}]}
+];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// "…006K/N" is two part numbers: 006K and 006N
+const forms = no => { const m = no.match(/^(32\d-.*?|36\d-.*?)([A-Z](?:\/[A-Z])+)$/); return m ? m[2].split('/').map(x => m[1] + x) : [no]; };
+const partHit = (p, n) => n.length > 2 && (forms(p.no).some(f => norm(f).includes(n)) || (p.alt || []).some(a => norm(a).includes(n)));
+
+function part(p, hit) {
+  const no = `<code>${esc(p.no)}</code>`;
+  return `<li>${hit ? `<mark>${no}</mark>` : no}<span>${esc(p.note)}</span></li>`;
+}
+
+function card(s, n) {
+  const hits = n ? s.parts.filter(p => partHit(p, n)) : [];
+  const rest = s.parts.filter(p => !hits.includes(p));
+  const list = (a, h) => a.length ? `<ul class="parts">${a.map(p => part(p, h)).join('')}</ul>` : '';
+  const more = rest.length > 4 ? `<details><summary>${hits.length ? rest.length + ' other' : rest.length} part numbers</summary>${list(rest)}</details>` : hits.length ? '' : list(rest);
+  const cars = s.cars ? `<ul class="cars" aria-label="Known fits">${s.cars.map(c => `<li>${esc(c.car)} <span>(${esc(c.note)})</span></li>`).join('')}</ul>` : '';
+  return `<article class="s${s.no ? ' no' : ''}"><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p>` +
+    (s.no ? '' : `<div class="meta"><span>Command name <code>${esc(s.cmd)}</code></span>${s.ohm ? `<span>About ${s.ohm.toLocaleString('en-US')}Ω at 20°C</span>` : ''}</div>`) +
+    cars + list(hits, true) + more + '</article>';
+}
+
+function find(q) {
+  const n = norm(q), words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!n) return DATA.map(s => [s, '']);
+  const byPart = DATA.filter(s => s.parts.some(p => partHit(p, n)));
+  if (byPart.length && /\d{3}/.test(n)) return byPart.map(s => [s, n]);
+  return DATA.filter(s => {
+    const t = [s.name, s.desc, s.cmd, s.group, ...(s.old || []), ...(s.cars || []).map(c => c.car)].join(' ').toLowerCase();
+    return words.every(w => t.includes(w)) || norm(t).includes(n) && n.length > 3 || byPart.includes(s);
+  }).map(s => [s, n]);
+}
+
+function show() {
+  const q = $('q').value.trim();
+  let found = find(q), near = false;
+  // Same number, different last letter
+  const cut = norm(q).match(/^(3(?:2[35]|6[02])\d{9})[a-z]+$/);
+  if (!found.length && cut) { found = find(cut[1]); near = found.length > 0; }
+  $('count').textContent = near ? 'No exact match. This has the same number with a different last letter, so check its resistance before you trust it.'
+    : q ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : `${DATA.filter(s => !s.no).length} supported sensors`;
+  let group = '';
+  $('list').innerHTML = found.length ? found.map(([s, n]) => {
+    const h = s.group !== group ? `<h2>${esc(group = s.group)}</h2>` : '';
+    return h + card(s, n);
+  }).join('') : `<div class="none"><p><b>That number isn't listed yet.</b></p><p>It may still work. Search by the car or maker instead, or measure the sensor as described below. A temperature rating alone isn't enough to pick by.</p></div>`;
+}
+
+const temps = DATA.filter(s => s.ohm < 10000).sort((a, b) => a.ohm - b.ohm), top = temps[temps.length - 1].ohm;
+$('ohms').innerHTML = temps.map(s => `<div class="r"><span>${esc(s.name)}</span><i style="width:${s.ohm / top * 100}%"></i><b>${s.ohm.toLocaleString('en-US')}Ω</b></div>`).join('');
+$('q').addEventListener('input', show);
+document.querySelectorAll('.try button').forEach(b => b.addEventListener('click', () => { $('q').value = b.textContent; show(); }));
+show();
+}
+</script>
+</body>
+</html>
