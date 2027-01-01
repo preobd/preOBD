@@ -20,6 +20,9 @@
 #include "../../src/sensors/drivers/level/table.cpp"
 #include "../../src/sensors/sensor_calibration_data/nxp/nxp_calibrations.h"
 #include "../../src/sensors/sensor_calibration_data/vdo/vdo_calibrations.h"
+#include "../../src/sensors/sensor_calibration_data/jeep/jeep_calibrations.h"
+#include "../../src/sensors/sensor_calibration_data/smiths/smiths_calibrations.h"
+#include "../../src/sensors/sensor_calibration_data/stewart_warner/sw_calibrations.h"
 
 static int nextAdc = 0;
 int readAnalogPin(int, bool* isValid) { *isValid = true; return nextAdc; }
@@ -156,6 +159,35 @@ static void test_vdo_fuel_level(void) {
     checkCurve("0-90", readLevelTable, CAL_LEVEL_TABLE, &vdo_fuel90_table_cal, curve2_4, 0.01f);
 }
 
+// ---- Jeep service manuals, and the PSI senders (#844) ----
+
+static const float PSI = 0.0689476f;   // the drivers read in bar
+
+// 1993 Cherokee, instrument panel: the oil sender rises with pressure
+static void test_jeep_40(void) {
+    static const Pt oil[] = {{0,1},{20,23.5f},{40,46},{60,66.5f},{80,87}};
+    static const Pt temp[] = {{37.8f,1365},{104.4f,93.5f},{126.7f,55.1f}};
+    checkCurve("4.0L oil", readPressureTable, CAL_PRESSURE_TABLE, &jeep40_oil_gauge_cal, oil, 0.001f, PSI);
+    checkCurve("4.0L gauge", readThermistorLookup, CAL_THERMISTOR_TABLE, &jeep40_temp_gauge_cal, temp, 0.1f);
+}
+
+// Renix manual, in F there
+static void test_jeep_renix(void) {
+    static const Pt pts[] = {{-40,100700},{-17.8f,25000},{-6.7f,13500},{4.4f,7500},{21.1f,3400},{37.8f,1600},{71.1f,450},{100,185}};
+    checkCurve("Renix", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &renix_cts_cal, pts, 0.8f);
+}
+
+static void test_psi_senders_read_bar(void) {
+    static const Pt thin[] = {{80,9},{60,14},{40,23},{20,33},{0,70}};
+    static const Pt deep[] = {{80,33.5f},{60,67},{40,103},{20,153},{0,240}};
+    static const Pt smiths[] = {{80,20},{40,130},{0,240}};
+    static const Pt sw[] = {{80,33.5f},{40,136.8f},{0,240}};
+    checkCurve("CJ thin", readPressureTable, CAL_PRESSURE_TABLE, &jeep_cj_oil_thin_cal, thin, 0.001f, PSI);
+    checkCurve("CJ deep", readPressureTable, CAL_PRESSURE_TABLE, &jeep_cj_oil_deep_cal, deep, 0.001f, PSI);
+    checkCurve("Smiths", readPressureTable, CAL_PRESSURE_TABLE, &smiths_oil_bp_cal, smiths, 0.001f, PSI);
+    checkCurve("Stewart-Warner", readPressureTable, CAL_PRESSURE_TABLE, &sw_oil_pressure_cal, sw, 0.001f, PSI);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_vdo_temperature);
@@ -163,6 +195,9 @@ int main(int, char**) {
     RUN_TEST(test_vdo_pressure);
     RUN_TEST(test_custom_polynomial_shapes);
     RUN_TEST(test_vdo_fuel_level);
+    RUN_TEST(test_jeep_40);
+    RUN_TEST(test_jeep_renix);
+    RUN_TEST(test_psi_senders_read_bar);
     RUN_TEST(test_mpx4250ap);
     RUN_TEST(test_mpx5700ap);
     RUN_TEST(test_no_signal_is_nan);

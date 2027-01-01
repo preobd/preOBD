@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Teensy and Feather STM32F405: startup is 2 s faster when no computer is connected over USB, as in a car. With a computer it still waits up to 3 s for a terminal
 
 ### Fixed
+- `JEEP_4_0_OIL_GAUGE`, `JEEP_CJ_OIL_THIN`, `JEEP_CJ_OIL_DEEP`, `SMITHS_OIL_PRESSURE_BP` and `SW_OIL_PRESSURE` read the right pressure; before, they read 14.5 times too high, so a low oil pressure alarm could not sound. The Jeep 4.0L sender also read backwards, high with the engine off
+- `JEEP_4_0_TEMP_GAUGE` and `JEEP_RENIX_CTS` match the Jeep service manuals; before, at normal engine temperature the 4.0L gauge sender read about 20 °C too high, and the Renix sensor up to 80 °C
 - `VDO_200C_TABLE` (cylinder temperature) reads from 10 to 250 °C on VDO's full table; before, it stopped at 60 and 200 °C, and in between read up to 5 °C low or 2.5 °C high
 - `VDO_2BAR_CURVE`, `VDO_5BAR_CURVE` (the default for oil pressure) and `VDO_10BAR_CURVE` read the right pressure; before, they read far too high (about 99 bar at rest on the 5 bar sender), so a low oil pressure alarm could not sound
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect

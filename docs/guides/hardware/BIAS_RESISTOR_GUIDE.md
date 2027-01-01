@@ -54,12 +54,12 @@ These are mechanical gauge senders designed to drive a D'Arsonval or air-core ga
 | Pre-EFI Ford | Gauge temp sender | ~10–78Ω | | Pre-1980s classic Ford |
 | Classic GM | Gauge temp sender (1967–1978) | ~46–350Ω | | Pre-EFI trucks and cars |
 | Jeep CJ (AMC era, 1972–1986) | Coolant temp | 73Ω cold | 9Ω hot | |
-| Mopar 56026779 | Jeep 4.0 oil pressure | 90Ω at 0 psi | 2Ω at 80 psi | Near-rail at max pressure with 100Ω bias |
+| Jeep 4.0L | Oil pressure | 1Ω at 0 psi | 87Ω at 80 psi | Near-rail at zero pressure with 100Ω bias |
 | Marine gauge senders | Various | ~10–300Ω | | |
 
 **Recommended bias resistor: 100Ω**
 
-> **Why not lower?** The geometric mean of VDO's operating resistance range is ~47–57Ω. However, 100Ω is preferred because it is a standard value, keeps the ADC voltage well within range at the cold end, and avoids rail-saturation risk on very-low-resistance senders like the Mopar oil pressure sender (2Ω at full scale). 47Ω would give slightly better mid-range resolution but risks clipping.
+> **Why not lower?** The geometric mean of VDO's operating resistance range is ~47–57Ω. However, 100Ω is preferred because it is a standard value, keeps the ADC voltage well within range at the cold end, and avoids rail-saturation risk on very-low-resistance senders like the Jeep 4.0L oil pressure sender (1Ω at zero pressure). 47Ω would give slightly better mid-range resolution but risks clipping.
 
 > **Why not 470Ω or 1kΩ?** At 470Ω bias, the VDO coolant sender at 90°C (about 38Ω) produces only 30–40 ADC counts of swing across a 20°C span — noticeably degraded resolution. At 1kΩ the situation is worse. These values were studied and rejected.
 
@@ -72,10 +72,10 @@ These are mechanical gauge senders designed to drive a D'Arsonval or air-core ga
 | VDO coolant, 120°C | ~22Ω | ~740 |
 | VDO pressure, 0 bar | 10Ω | ~370 |
 | VDO pressure, 5 bar | 184Ω | ~2,650 |
-| Jeep oil, 0 psi | 90Ω | ~1,940 |
-| Jeep oil, 80 psi | 2Ω | ~80 (near rail) |
+| Jeep 4.0L oil, 0 psi | 1Ω | ~40 (near rail) |
+| Jeep 4.0L oil, 80 psi | 87Ω | ~1,910 |
 
-The Mopar oil pressure sender at maximum pressure (2Ω) approaches the ADC rail. This is inherent to the sensor's design and not a problem with the bias resistor choice — it is within firmware's `ADC_RAIL_MARGIN` guard and readings at that point have inherently lower precision.
+The Jeep 4.0L oil pressure sender at zero pressure (1Ω) comes close to the ADC rail. This is inherent to the sensor's design and not a problem with the bias resistor choice: it is still outside the firmware's 3-count `ADC_RAIL_MARGIN`, so it reads as 0 psi and not as a fault.
 
 ---
 
@@ -90,8 +90,8 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 | GM TBI/TPI (1979–1995) | ECT sensor | ~9,420Ω at 0°C | ~177Ω at high temp | Used in EFI retrofit builds |
 | AC Delco (GM 1979+) | ECT / CLT | Same GM curve | | |
 | Bosch NTC M12 | Coolant temp | ~2,500–9,000Ω cold | ~100–300Ω hot | Common Euro EFI |
-| Jeep XJ / Mopar 56027012 | Coolant temp gauge sender | 7,800Ω at 0°C | 135Ω at 120°C | Misleadingly looks like a gauge sender but is high-impedance NTC |
-| Jeep Renix CTS (1987–1990) | ECT (ECU sensor) | ~9,400Ω at −20°C | ~200Ω at 180°C | Renault-designed Jeep 4.0 EFI |
+| Jeep XJ / Mopar 56027012 | Coolant temp gauge sender | ~7,700Ω at 0°C | 55Ω at 127°C | Misleadingly looks like a gauge sender but is high-impedance NTC |
+| Jeep Renix CTS (1987–1990) | ECT (ECU sensor) | 25,000Ω at −18°C | 185Ω at 100°C | Renault-designed Jeep 4.0 EFI |
 | Haltech / aftermarket EFI | CLT/IAT | Varies, typically GM-curve | | |
 
 **Recommended bias resistor: 2.49kΩ** (use 2.4kΩ or 2.5kΩ standard values — 2.49kΩ is the E96 standard value and matches MegaSquirt calibration tables)
@@ -108,9 +108,9 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 | GM ECT, 20°C | ~3,500Ω | ~2,390 |
 | GM ECT, 80°C | ~470Ω | ~650 |
 | GM ECT, 120°C | ~177Ω | ~270 |
-| Mopar 56027012, 0°C | 7,800Ω | ~3,100 |
-| Mopar 56027012, 80°C | ~370Ω | ~530 |
-| Mopar 56027012, 120°C | 135Ω | ~210 |
+| Mopar 56027012, 0°C | ~7,700Ω | ~3,100 |
+| Mopar 56027012, 80°C | ~222Ω | ~340 |
+| Mopar 56027012, 120°C | ~64Ω | ~100 |
 
 ---
 
@@ -124,12 +124,12 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 | Pre-EFI Ford gauge senders | 10–78Ω | **100Ω** |
 | Pre-EFI GM gauge senders (pre-1979) | 46–350Ω | **100Ω** |
 | Jeep CJ / AMC (1972–1986) | 9–73Ω | **100Ω** |
-| Mopar 56026779 Jeep oil pressure | 2–90Ω | **100Ω** |
+| Jeep 4.0L oil pressure | 1–87Ω | **100Ω** |
 | Marine senders | 10–300Ω | **100Ω** |
 | GM EFI ECT (1979+) | 177–9,420Ω | **2.49kΩ** |
 | Bosch NTC M12 | 100–9,000Ω | **2.49kΩ** |
-| Mopar 56027012 / Jeep XJ temp | 135–7,800Ω | **2.49kΩ** |
-| Jeep Renix CTS | 200–9,400Ω | **2.49kΩ** |
+| Mopar 56027012 / Jeep XJ temp | 50–7,800Ω | **2.49kΩ** |
+| Jeep Renix CTS | 185–25,000Ω | **2.49kΩ** |
 | Haltech CLT/IAT (GM-curve) | 177–9,420Ω | **2.49kΩ** |
 
 ---
@@ -175,8 +175,8 @@ A sender puts the pin above 2.6V when its resistance is more than about 3.7 time
 | VDO 200°C cylinder head | Above about 70°C |
 | GM EFI | Above about 0°C |
 | Bosch NTC M12 | Above about −10°C |
-| Jeep Renix CTS | Above about −20°C |
-| Jeep 4.0L gauge sender | Whole range (0–120°C) |
+| Jeep Renix CTS | Above about 0°C |
+| Jeep 4.0L gauge sender | Whole range (0–130°C) |
 | VDO pressure and fuel level (up to 240Ω) | Whole range |
 
 Normal running temperatures are not affected. If you need accurate cold readings from a VDO temperature sender, use another board, or a larger bias resistor and tell the firmware its value: `SET <pin> CAL BIAS <ohms>`. A larger resistor gives less resolution when hot.

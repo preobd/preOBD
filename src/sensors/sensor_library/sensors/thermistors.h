@@ -58,9 +58,9 @@ static const char PSTR_BOSCH_NTC_M12_DESC[] PROGMEM = "Bosch NTC M12 (0 280 130 
 
 // Jeep/AMC
 static const char PSTR_JEEP_4_0_TEMP_GAUGE[] PROGMEM = "JEEP_4_0_TEMP_GAUGE";
-static const char PSTR_JEEP_4_0_TEMP_GAUGE_LABEL[] PROGMEM = "Jeep 4.0L Coolant Temp Sender (Gauge) (0-120" "\xC2\xB0" "C)";
+static const char PSTR_JEEP_4_0_TEMP_GAUGE_LABEL[] PROGMEM = "Jeep 4.0L Coolant Temp Sender (Gauge) (0-130" "\xC2\xB0" "C)";
 static const char PSTR_JEEP_RENIX_CTS[] PROGMEM = "JEEP_RENIX_CTS";
-static const char PSTR_JEEP_RENIX_CTS_LABEL[] PROGMEM = "Jeep Renix ECU Coolant Temp Sensor (-20-180" "\xC2\xB0" "C)";
+static const char PSTR_JEEP_RENIX_CTS_LABEL[] PROGMEM = "Jeep Renix ECU Coolant Temp Sensor (-40-130" "\xC2\xB0" "C)";
 static const char PSTR_JEEP_CJ_TEMP_GAUGE[] PROGMEM = "JEEP_CJ_TEMP_GAUGE";
 static const char PSTR_JEEP_CJ_TEMP_GAUGE_LABEL[] PROGMEM = "Jeep CJ Coolant Temp Sender (Gauge) (49-127" "\xC2\xB0" "C, approx)";
 
@@ -110,9 +110,9 @@ static const char PSTR_GENERIC_TEMP_LINEAR_LABEL[] PROGMEM = "0.5-4.5V linear (-
              MEASURE_TEMPERATURE, CAL_THERMISTOR_STEINHART, &bosch_ntc_m12_cal, SENSOR_READ_INTERVAL_MS, -40.0, 130.0, 0xC847, PIN_ANALOG, REF_NONE) \
     /* Jeep/AMC */ \
     X_SENSOR(PSTR_JEEP_4_0_TEMP_GAUGE, PSTR_JEEP_4_0_TEMP_GAUGE_LABEL, nullptr, readThermistorLookup, nullptr, \
-             MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &jeep40_temp_gauge_cal, SENSOR_READ_INTERVAL_MS, 0.0, 120.0, 0x29E8, PIN_ANALOG, REF_NONE) \
-    X_SENSOR(PSTR_JEEP_RENIX_CTS, PSTR_JEEP_RENIX_CTS_LABEL, nullptr, readThermistorLookup, nullptr, \
-             MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &renix_cts_cal, SENSOR_READ_INTERVAL_MS, -20.0, 180.0, 0x34F7, PIN_ANALOG, REF_NONE) \
+             MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &jeep40_temp_gauge_cal, SENSOR_READ_INTERVAL_MS, 0.0, 130.0, 0x29E8, PIN_ANALOG, REF_NONE) \
+    X_SENSOR(PSTR_JEEP_RENIX_CTS, PSTR_JEEP_RENIX_CTS_LABEL, nullptr, readThermistorSteinhart, nullptr, \
+             MEASURE_TEMPERATURE, CAL_THERMISTOR_STEINHART, &renix_cts_cal, SENSOR_READ_INTERVAL_MS, -40.0, 130.0, 0x34F7, PIN_ANALOG, REF_NONE) \
     X_SENSOR(PSTR_JEEP_CJ_TEMP_GAUGE, PSTR_JEEP_CJ_TEMP_GAUGE_LABEL, nullptr, readThermistorLookup, nullptr, \
              MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &jeep_cj_temp_gauge_cal, SENSOR_READ_INTERVAL_MS, 49.0, 127.0, 0xCDF2, PIN_ANALOG, REF_NONE) \
     /* Linear temperature */ \

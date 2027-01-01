@@ -61,6 +61,26 @@ static bool namedAbsolute(const char* name) {
     return false;
 }
 
+// A table's values are what the driver returns, so they must be in bar and inside
+// the sensor's own limits. PSI typed into one reads 14.5 times too high (#844).
+static void test_pressure_tables_are_within_limits(void) {
+    uint8_t tables = 0;
+    for (uint8_t i = 0; i < NUM_SENSORS; i++) {
+        SensorInfo info;
+        memcpy_P(&info, &SENSOR_LIBRARY[i], sizeof(info));
+        if (info.calibrationType != CAL_PRESSURE_TABLE || !info.defaultCalibration) continue;
+        tables++;
+        PressureTableCalibration cal;
+        memcpy_P(&cal, info.defaultCalibration, sizeof(cal));
+        for (uint8_t k = 0; k < cal.table_size; k++) {
+            float bar = pgm_read_float(&cal.pressure_table[k]);
+            TEST_ASSERT_TRUE_MESSAGE(bar >= info.minValue - 0.01f, getSensorNameByIndex(i));
+            TEST_ASSERT_TRUE_MESSAGE(bar <= info.maxValue + 0.01f, getSensorNameByIndex(i));
+        }
+    }
+    TEST_ASSERT_TRUE(tables >= 9);
+}
+
 static void test_every_row_has_its_reference(void) {
     uint8_t pressure = 0, absolute = 0;
     for (uint8_t i = 0; i < NUM_SENSORS; i++) {
@@ -233,6 +253,7 @@ static void test_baro_input_not_converted(void) {
 
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_pressure_tables_are_within_limits);
     RUN_TEST(test_every_row_has_its_reference);
     RUN_TEST(test_out_of_range_index);
     RUN_TEST(test_baro_default);

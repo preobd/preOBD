@@ -105,13 +105,14 @@ See [THERMISTOR_GUIDE.md](THERMISTOR_GUIDE.md) for detailed setup.
 
 | Sensor ID | Description | Range | Era | Bias Position |
 |-----------|-------------|-------|-----|---------------|
-| `JEEP_4_0_TEMP_GAUGE` | XJ Cherokee 4.0L coolant gauge sender (Mopar 56027012) | 0–120°C | 1984–1996 | **2.49kΩ** |
-| `JEEP_RENIX_CTS` | XJ Cherokee 4.0L Renix ECU coolant temp sensor | -20–180°C | 1987–1990 | **2.49kΩ** |
-| `JEEP_CJ_TEMP_GAUGE` | Jeep CJ coolant gauge sender (Crown J3212002) | 49–127°C (approx) | 1972–1986 | 100Ω |
+| `JEEP_4_0_TEMP_GAUGE` | XJ Cherokee 4.0L coolant gauge sender (Mopar 56027012) | 0–130°C | 1984–1996 | **2.49kΩ** |
+| `JEEP_RENIX_CTS` | XJ Cherokee 4.0L Renix ECU coolant temp sensor | -40–130°C | 1987–1990 | **2.49kΩ** |
+| `JEEP_CJ_TEMP_GAUGE` | Jeep CJ coolant gauge sender (Crown J3177594) | 49–127°C (approx) | 1972–1986 | 100Ω |
 
 **Important — XJ vs CJ distinction:**
-- The XJ 4.0L gauge sender (56027012, 135–7800Ω) is **not** the same family as the CJ-era sender (9–73Ω). They require different bias positions.
+- The XJ 4.0L gauge sender (56027012, about 50–7800Ω) is **not** the same family as the CJ-era sender (9–73Ω). They require different bias positions.
 - `JEEP_CJ_TEMP_GAUGE` temperature calibration is community-derived (AMC FSM documents gauge positions, not R-vs-T). Accuracy ±5°C.
+- `JEEP_4_0_TEMP_GAUGE` follows the 1993 service manual, which gives three points (38, 104 and 127°C). Readings below 38°C are an estimate.
 
 **Bias:**
 ```
@@ -148,14 +149,14 @@ See [ADVANCED_CALIBRATION_GUIDE.md](../configuration/ADVANCED_CALIBRATION_GUIDE.
 | `AEM_30_2130_150` | AEM 30-2130-150 | 0-150 PSI |
 | `MPX4250AP` | Freescale MAP sensor | 20-250 kPa |
 | `MPX5700AP` | Freescale MAP sensor | 15-700 kPa |
-| `JEEP_4_0_OIL_GAUGE` | XJ Cherokee 4.0L oil pressure sender (Mopar 56026779) | 0–80 PSI |
+| `JEEP_4_0_OIL_GAUGE` | XJ Cherokee 4.0L oil pressure sender (rises with pressure) | 0–80 PSI |
 | `JEEP_CJ_OIL_THIN` | Jeep CJ oil pressure sender, 1" thin gauge (Crown #3212004) | 0–80 PSI |
 | `JEEP_CJ_OIL_DEEP` | Jeep CJ oil pressure sender, 2" deep gauge (1976–~1982) | 0–80 PSI |
 
 **Best for:** Oil pressure, boost pressure, fuel pressure
 
 **Jeep oil sender selection:**
-- **XJ Cherokee (1984–1996):** use `JEEP_4_0_OIL_GAUGE` (2–90Ω, 100Ω bias)
+- **XJ Cherokee 4.0L:** use `JEEP_4_0_OIL_GAUGE` (1Ω at rest, 87Ω at 80 PSI, 100Ω bias). The figures are from the 1993 service manual. Vehicles up to 1991 have a different sender (53005218) that we have no figures for: check it against a mechanical gauge before you rely on it
 - **Jeep CJ with 1" thin gauge (~1982–1986):** use `JEEP_CJ_OIL_THIN` (9–70Ω, 100Ω bias)
 - **Jeep CJ with 2" deep gauge (1976–~1982):** use `JEEP_CJ_OIL_DEEP` (33–240Ω, 100Ω bias)
 
@@ -393,8 +394,8 @@ Every sensor in the firmware library, by category (`LIST SENSORS <category>` sho
 | `ACDELCO_TEMP_PRE79` | AC Delco GM Coolant Temp Sender, pre-1979 (1967-1978 trucks) | Temperature |
 | `ACDELCO_TEMP_POST79` | AC Delco GM Coolant Temp Sender, 1979+ (1979-1990 trucks) | Temperature |
 | `BOSCH_NTC_M12` | Bosch NTC M12 EFI Temp Sensor (-40 to 130°C) | Temperature |
-| `JEEP_4_0_TEMP_GAUGE` | Jeep 4.0L Coolant Temp Sender (Gauge) (0-120°C) | Temperature |
-| `JEEP_RENIX_CTS` | Jeep Renix ECU Coolant Temp Sensor (-20-180°C) | Temperature |
+| `JEEP_4_0_TEMP_GAUGE` | Jeep 4.0L Coolant Temp Sender (Gauge) (0-130°C) | Temperature |
+| `JEEP_RENIX_CTS` | Jeep Renix ECU Coolant Temp Sensor (-40-130°C) | Temperature |
 | `JEEP_CJ_TEMP_GAUGE` | Jeep CJ Coolant Temp Sender (Gauge) (49-127°C, approx) | Temperature |
 | `GENERIC_TEMP_LINEAR` | 0.5-4.5V linear (-40 to 150°C) | Temperature |
 

@@ -102,7 +102,8 @@ static const float smiths_oil_bp_resistance[] PROGMEM = {
      20.0,  56.6,  93.4, 130.0, 166.6, 203.4, 240.0
 };
 static const float smiths_oil_bp_pressure[] PROGMEM = {
-     80.0,  66.7,  53.3,  40.0,  26.7,  13.3,   0.0
+    PSI_TO_BAR(80), PSI_TO_BAR(66.7), PSI_TO_BAR(53.3), PSI_TO_BAR(40),
+    PSI_TO_BAR(26.7), PSI_TO_BAR(13.3), PSI_TO_BAR(0)
 };
 
 static const PROGMEM PressureTableCalibration smiths_oil_bp_cal = {

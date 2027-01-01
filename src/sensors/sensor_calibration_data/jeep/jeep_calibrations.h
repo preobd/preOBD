@@ -4,12 +4,8 @@
  * Calibration data for Jeep CJ/SJ (1970s-1980s) and XJ Cherokee 4.0L (1984-1996)
  * sensors. Covers both gauge-cluster senders and Renix EFI ECU sensors.
  *
- * Data source: FSM resistance tables, community bench measurements, and
- * cross-reference to aftermarket equivalent part numbers. These curves are
- * community-derived rather than factory-published precision data like VDO.
- *
- * Part number families: Multiple Mopar/aftermarket PNs alias to the same
- * curve — this is consistent with how Detroit-era sensors were sourced.
+ * Data source: Jeep service manuals where noted; the CJ temperature curve is
+ * community-derived. Each table names its own source.
  */
 
 #ifndef JEEP_CALIBRATIONS_H
@@ -24,79 +20,70 @@
 // positions on the preOBD PCB.
 
 // ===== JEEP 4.0L COOLANT TEMP GAUGE SENDER =====
-// Mopar 56027012 family: gauge sender for 1984-1996 XJ Cherokee 4.0L
-// Aliases: SMP TS158, Wells TU108, NTK EF0008
-// Electrical: single-wire NTC, body-grounded, drives analog gauge (NOT ECU)
-// Valid range: 0-120°C in 5°C steps (25 points)
-// NOTE: Despite being a "gauge sender," the 56027012 is a high-impedance NTC
-// (135Ω @ 120°C to 7800Ω @ 0°C). It requires the 2.49kΩ bias position on
-// the preOBD custom PCB, NOT the 100Ω VDO/low-impedance position.
-// On Arduino/Teensy builds, recommended bias resistor: 2.2kΩ–2.49kΩ.
+// Drives the dash gauge, not the ECU. Single-wire NTC, body-grounded.
+// Source: 1993 Cherokee service manual, instrument panel, temperature gauge
+//   resistance table: 1365 ohms at 100F, 93.5 at 220F, 55.1 at 260F.
+// The manual gives only those three points. Between them the table follows the
+// usual NTC law (constant beta); below 38C and above 127C it is extrapolated,
+// with beta 3900 on the cold side. A Steinhart-Hart fit of the three points is
+// no use: it never reads below about 23C.
+// Bias: 2.49k position on the preOBD PCB.
 static const float jeep40_temp_resistance[] PROGMEM = {
-    7800, 6200, 5000, 4000, 3200, 2600, 2100, 1700, 1400,
-    1150,  950,  800,  680,  580,  500,  430,  370,  320,  280,
-     245,  215,  190,  170,  150,  135
+    7743.0, 5990.0, 4677.0, 3682.0, 2923.0, 2339.0, 1885.0, 1530.0, 1365.0, 1227.0,
+     968.0,  769.0,  615.0,  496.0,  402.0,  328.0,  269.0,  222.0,  184.2,  153.6,
+     128.7,  108.4,   93.5,   81.4,   72.2,   64.2,   57.2,   55.1,   51.2
 };
 static const float jeep40_temp_temperature[] PROGMEM = {
-      0,   5,  10,  15,  20,  25,  30,  35,  40,
-     45,  50,  55,  60,  65,  70,  75,  80,  85,  90,
-     95, 100, 105, 110, 115, 120
+       0.0,    5.0,   10.0,   15.0,   20.0,   25.0,   30.0,   35.0,   37.8,   40.0,
+      45.0,   50.0,   55.0,   60.0,   65.0,   70.0,   75.0,   80.0,   85.0,   90.0,
+      95.0,  100.0,  104.4,  110.0,  115.0,  120.0,  125.0,  126.7,  130.0
 };
 
 static const PROGMEM ThermistorLookupCalibration jeep40_temp_gauge_cal = {
     .bias_resistor = SENSOR_BIAS_HIGH_Z,
     .resistance_table = jeep40_temp_resistance,
     .temperature_table = jeep40_temp_temperature,
-    .table_size = 25
+    .table_size = 29
 };
 
 // ===== JEEP RENIX ECU COOLANT TEMP SENSOR =====
-// Renix EFI ECU CTS for 1987-1990 XJ Cherokee 4.0L (DISTINCT from gauge sender)
-// Aliases: SMP TX18, Renix-era Mopar variants
-// Electrical: 2-wire NTC, 5V pull-up in ECU; higher cold resistance than gauge sender
-// Valid range: -20-180°C (11 points)
-// Bias: 2.49kΩ position on preOBD custom PCB (high-impedance NTC, 200–9400Ω)
-static const float renix_cts_resistance[] PROGMEM = {
-    9400, 5800, 3700, 2400, 1600, 1100, 750, 520, 370, 270, 200
-};
-static const float renix_cts_temperature[] PROGMEM = {
-    -20,   0,   20,   40,   60,   80,  100, 120, 140, 160, 180
-};
-
-static const PROGMEM ThermistorLookupCalibration renix_cts_cal = {
+// Renix EFI ECU sensor, 1987-1990 Cherokee 4.0L (not the gauge sender).
+// 2-wire NTC.
+// Source: Renix service manual, coolant temperature sensor table: 100700 ohms at
+//   -40F, 25000 at 0F, 13500 at 20F, 7500 at 40F, 3400 at 70F, 1600 at 100F,
+//   450 at 160F, 185 at 212F. The fit is within 0.8C of all eight.
+// Bias: 2.49k position on the preOBD PCB.
+static const PROGMEM ThermistorSteinhartCalibration renix_cts_cal = {
     .bias_resistor = SENSOR_BIAS_HIGH_Z,
-    .resistance_table = renix_cts_resistance,
-    .temperature_table = renix_cts_temperature,
-    .table_size = 11
+    .steinhart_a = 1.438703e-03f,
+    .steinhart_b = 2.359986e-04f,
+    .steinhart_c = 8.381295e-08f
 };
 
 // ===== JEEP 4.0L OIL PRESSURE GAUGE SENDER =====
-// Mopar 56026779 family: oil pressure sender for 1984-1996 XJ Cherokee 4.0L
-// Aliases: SMP PS133, Wells PS131
-// Electrical: variable-resistance sender, ~90Ω @ 0 psi, decreasing to ~2Ω @ 80 psi
-// Resistance stored ASCENDING (2→90Ω) with pressure DESCENDING (80→0 psi)
-// to satisfy readPressureTable()'s interpolateAscending() requirement.
-// Valid range: 0-80 psi (17 points)
-// Bias: 100Ω position on preOBD custom PCB (low-impedance sender, 2–90Ω)
+// Resistance rises with pressure.
+// Source: 1993 Cherokee service manual, instrument panel, oil pressure gauge
+//   resistance table: 1 ohm at 0 PSI, 46 at 40, 87 at 80.
+// 1984-1991 vehicles use a different sender (53005218), whose resistance we
+// have found no published figures for.
+// Bias: 100 ohm position on the preOBD PCB.
 static const float jeep40_oil_resistance[] PROGMEM = {
-     2,  5, 10, 15, 20, 25, 30, 36, 42,
-    48, 54, 60, 66, 72, 78, 84, 90
+     1.0, 46.0, 87.0
 };
 static const float jeep40_oil_pressure[] PROGMEM = {
-    80, 75, 70, 65, 60, 55, 50, 45, 40,
-    35, 30, 25, 20, 15, 10,  5,  0
+    PSI_TO_BAR(0), PSI_TO_BAR(40), PSI_TO_BAR(80)
 };
 
 static const PROGMEM PressureTableCalibration jeep40_oil_gauge_cal = {
     .bias_resistor = SENSOR_BIAS_LOW_Z,
     .resistance_table = jeep40_oil_resistance,
     .pressure_table = jeep40_oil_pressure,
-    .table_size = 17
+    .table_size = 3
 };
 
 // ===== JEEP CJ COOLANT TEMP GAUGE SENDER (1972-1986) =====
 // AMC-era single-wire NTC, body-grounded gauge sender
-// OE part: varies by year (Crown J3212002 and equivalents)
+// OE part: Crown J3177594 and equivalents
 // Electrical: 9-73Ω low-resistance NTC, drives analog gauge via pulsed voltage regulator
 // Source: AMC FSM resistance specs + community temperature correlation
 // WARNING: Temperature mapping is approximate — FSM only documents gauge positions,
@@ -127,7 +114,8 @@ static const float jeep_cj_oil_thin_resistance[] PROGMEM = {
      9.0, 14.0, 23.0, 33.0, 70.0
 };
 static const float jeep_cj_oil_thin_pressure[] PROGMEM = {
-    80.0, 60.0, 40.0, 20.0,  0.0
+    PSI_TO_BAR(80), PSI_TO_BAR(60), PSI_TO_BAR(40), PSI_TO_BAR(20),
+    PSI_TO_BAR(0)
 };
 
 static const PROGMEM PressureTableCalibration jeep_cj_oil_thin_cal = {
@@ -149,7 +137,8 @@ static const float jeep_cj_oil_deep_resistance[] PROGMEM = {
      33.5,  67.0, 103.0, 153.0, 240.0
 };
 static const float jeep_cj_oil_deep_pressure[] PROGMEM = {
-    80.0, 60.0, 40.0, 20.0,  0.0
+    PSI_TO_BAR(80), PSI_TO_BAR(60), PSI_TO_BAR(40), PSI_TO_BAR(20),
+    PSI_TO_BAR(0)
 };
 
 static const PROGMEM PressureTableCalibration jeep_cj_oil_deep_cal = {

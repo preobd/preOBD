@@ -34,7 +34,8 @@ static const float sw_oil_pressure_resistance[] PROGMEM = {
      33.5,  85.1, 136.8, 188.4, 214.2, 240.0
 };
 static const float sw_oil_pressure_pressure[] PROGMEM = {
-     80.0,  60.0,  40.0,  20.0,  10.0,   0.0
+    PSI_TO_BAR(80), PSI_TO_BAR(60), PSI_TO_BAR(40), PSI_TO_BAR(20),
+    PSI_TO_BAR(10), PSI_TO_BAR(0)
 };
 
 static const PROGMEM PressureTableCalibration sw_oil_pressure_cal = {

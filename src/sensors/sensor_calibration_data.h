@@ -30,6 +30,10 @@
 #define SENSOR_BIAS_LOW_Z    100.0f   // Low-impedance senders (VDO, Smiths, SW, pre-EFI Ford/GM): 10–500Ω
 #define SENSOR_BIAS_HIGH_Z  2490.0f   // High-impedance NTC senders (Jeep XJ, GM EFI, Bosch NTC): 135–9400Ω
 
+// Pressure tables are in bar, the base unit. Wrap the values of a sender specified
+// in PSI, so the table still reads like its source.
+#define PSI_TO_BAR(psi) ((psi) * 0.0689476f)
+
 // ===== CALIBRATION DATA BY MANUFACTURER =====
 // Include modular calibration files organized by manufacturer
 
