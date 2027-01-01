@@ -3034,7 +3034,7 @@ function ctlInputOptions(selectedPin) {
 function openRuleForm(id) {
   if (applying) return;
   const r = id != null ? (localConfig?.rules || []).find(x => x.id === id) : null;
-  ctlFormMode = { kind: 'rule', id: r ? r.id : null };
+  ctlFormMode = { kind: 'rule', id: r ? r.id : null, base: JSON.stringify(r) };
   const band = r && (r.condition === 'OUTSIDE' || r.condition === 'INSIDE');
   // The RULE ADD CLI can only create ABOVE / BELOW / OUTSIDE. An INSIDE-band rule
   // (reachable only via JSON import) has no editable CLI form — block Save so the
@@ -3113,6 +3113,14 @@ async function saveRuleForm(save) {
   cmd += ' ' + sev;
 
   const oldId = ctlFormMode?.id;
+  if (oldId != null) {
+    const now = (localConfig?.rules || []).find(x => x.id === oldId);
+    if (JSON.stringify(now) !== ctlFormMode.base) {   // the input form changes an alarm too
+      alert('Rule #' + oldId + ' has changed since you opened it.' + (now ? ' The form now shows the current one.' : ''));
+      if (now) openRuleForm(oldId); else closeCtlForm();
+      return;
+    }
+  }
   const ok = await applyChange('ctlForm', 'Rule', save, async () => {
     // No in-place RULE edit exists; replace = ADD + DEL. Order matters: ADD
     // the replacement FIRST so a validation failure (e.g. HYST too wide) can't
@@ -3883,6 +3891,10 @@ function routeOutputs() {
   const outs = (localConfig || originalConfig)?.system?.outputs;
   return Array.isArray(outs) ? outs : [];
 }
+// The input as it was when the editor opened. What differs from this is what
+// the user changed: the device's own value may have moved on (its alarm is a
+// rule, with a form of its own).
+let editingBase = null;
 // The input the editor has open (null when adding one)
 function editingInput() {
   return editingPin === null ? null
@@ -3899,6 +3911,7 @@ function escHtml(s) {
 function openEditor(pinStr) {
   editingPin = pinStr;
   const inp = localConfig.inputs.find(i => pinNumToStr(i.pin) === pinStr);
+  editingBase = JSON.parse(JSON.stringify(inp));
   const editor = document.getElementById('inputEditor');
   editor.innerHTML = buildEditorHTML(pinStr, inp, false);
   updateEditorDropdowns();
@@ -4133,7 +4146,7 @@ async function saveInput(save) {
     routeMask: [...document.querySelectorAll('.edRoute')].reduce((m, el) => {
       const bit = 1 << Number(el.dataset.id);
       return el.checked ? (m | bit) : (m & ~bit);
-    }, (editingInput()?.routeMask ?? 0xFF)),
+    }, ((isAdd ? null : editingBase)?.routeMask ?? 0xFF)),
     obd2: obdPid ? { pid: obdPid, length: obdLength } : { pid: 0, length: 0 },
   };
 
@@ -4143,11 +4156,16 @@ async function saveInput(save) {
     return;
   }
   const pinStr = isAdd ? newPin : editingPin;
-  const orig = isAdd ? null : editingInput();
-  if (!isAdd && !orig) { alert('Input ' + pinStr + ' is no longer on the device.'); closeEditor(); return; }
+  const orig = isAdd ? null : editingBase, was = isAdd ? null : editingInput();
+  if (!isAdd && !was) { alert('Input ' + pinStr + ' is no longer on the device.'); closeEditor(); return; }
   const before = new Set(originalConfig.inputs.map(i => i.pin));
   const ok = await applyChange('inputEditor', 'Input ' + pinStr, save, () => sendInput(pinStr, { ...orig, ...changes }, orig));
-  if (!ok) return;
+  if (!ok) {
+    // Refused partway: what the batch did change is no longer the user's edit
+    const now = isAdd ? null : editingInput();
+    if (now) for (const k of Object.keys(now)) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) orig[k] = now[k];
+    return;
+  }
   closeEditor();
   if (hasUnsaved() && localConfig) {
     for (const i of localConfig.inputs) if (isAdd ? !before.has(i.pin) : i.pin === orig.pin) inputState.set(pinNumToStr(i.pin), 'applied');
