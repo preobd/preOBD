@@ -621,7 +621,9 @@
   #terminal.collapsed .panel-body { display: none; }
   .panel.collapsed .panel-body { display: none; }
   .panel.collapsed .panel-header { border-bottom: 0; }
-  #canPanel.collapsed > :not(.panel-header) { display: none; }
+  #canPanel.collapsed > :not(.panel-header),
+  #outputsPanel.collapsed > :not(.panel-header),
+  #settingsPanel.collapsed > :not(.panel-header) { display: none !important; }
   .panel-collapse-btn {
     background: none;
     border: none;
@@ -999,7 +1001,7 @@
     background: rgba(184,134,11,0.10); border: 1px solid rgba(184,134,11,0.3); color: #6b4d00;
   }
   .can-notice b { font-weight: 600; }
-  #canForm {
+  #canForm, #outputForm {
     padding: 14px 16px; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);
     background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, var(--surface-raised) 100%);
   }
@@ -1017,6 +1019,7 @@
   .can-age-ok { color: var(--green); }
   .can-age-stale { color: var(--red); }
   .ctl-table tr.can-disabled td { color: var(--dim-light); }
+  .out-interval { width: 76px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; background: #fff; font-family: var(--mono); font-size: 12px; }
   .ctl-table td input[type="checkbox"] { accent-color: var(--brand-light); }
   @media (prefers-reduced-motion: reduce) {
     .can-progress.indeterminate > div { animation: none; width: 100%; opacity: 0.5; }
@@ -1161,6 +1164,24 @@
         <button class="btn secondary" id="ctlRevert">Revert</button>
         <span class="badge badge-warning unsaved-badge" style="display:none;margin-left:auto;align-self:center">Unsaved</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Outputs: the table OUTPUT LIST shows (add, remove, on/off, interval) -->
+  <div class="panel" id="outputsPanel" style="display:none">
+    <div class="panel-header" id="outputsPanelHeader" style="cursor:pointer">
+      <div class="inputs-header">
+        <span class="panel-title">Outputs</span>
+        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
+      </div>
+      <button class="panel-collapse-btn" id="btnOutputsToggle" title="Collapse outputs">▲</button>
+    </div>
+    <div class="table-scroll"><div id="outputsWrap"></div></div>
+    <div id="outputForm" style="display:none"></div>
+    <div id="outputsNotice" class="can-notice" style="display:none;margin:12px"></div>
+    <div class="config-actions">
+      <button class="btn secondary" id="btnOutputAdd">+ Add Output</button>
+      <button class="btn primary" id="btnOutputsSave">Save to EEPROM</button>
     </div>
   </div>
 
@@ -1574,6 +1595,9 @@ function onDisconnected() {
   inputState.clear();
   document.getElementById('inputsPanel').style.display = 'none';
   document.getElementById('settingsPanel').style.display = 'none';
+  document.getElementById('outputsPanel').style.display = 'none';
+  outUi.running = null; outUi.form = false; outUi.busy = false; outUi.error = '';
+  renderOutputForm();
   canTeardown();
 }
 
@@ -1878,6 +1902,7 @@ async function reloadDeviceConfig() {
     renderInputsPanel();
     renderControlPanel();
     renderSettings();
+    await loadOutputs();
     appendInfo('Configuration changed on the device — reloaded.');
   } catch (_) { /* disconnect / parse failure: the next change retries */ }
 }
@@ -3491,6 +3516,7 @@ async function fetchInitialState() {
     renderInputsPanel();
     renderControlPanel();   // Rules/Actions tables now have localConfig to render
     renderSettings();
+    await loadOutputs();
     appendInfo('Configuration loaded.');
   } catch(e) {
     tbody.innerHTML = '<tr><td colspan="10" class="empty-row" style="color:var(--red)">Failed to load: ' + escHtml(e.message) + '</td></tr>';
@@ -4304,6 +4330,232 @@ document.getElementById('ctlTableWrap').addEventListener('click', e => {
     case 'act-off':   ctlActionManual(id, ACTION_CMD_MANUAL_OFF); break;
     case 'act-auto':  ctlActionManual(id, ACTION_CMD_AUTO); break;
   }
+});
+
+// --- Outputs panel ---
+//
+// Changes go to the device at once, like Rules and Actions; Save to EEPROM
+// keeps them. The device decides what may run where and says why not, so the
+// form offers only what its configuration makes possible and shows its answer.
+
+const OUTPUT_FORMATS = {
+  // label, transports it can use, shortest interval in ms (absent: it answers requests)
+  CSV:      { label: 'CSV readings',          on: ['stream', 'sd'],     min: t => t === 'SD' ? 1 : 100 },
+  REALDASH: { label: 'RealDash',              on: ['stream', 'ble'],    min: t => t === 'BLE' ? 100 : 50 },
+  OBD:      { label: 'OBD-II on CAN',         on: ['can'] },
+  ELM327:   { label: 'ELM327 (OBD-II apps)',  on: ['serial', 'ble'] },
+  PREOBD:   { label: 'preOBD CAN messages',   on: ['can'],              min: () => 20 },
+  HALTECH:  { label: 'Haltech CAN messages',  on: ['can'],              min: () => 20 },
+};
+const OUTPUT_INTERVAL_MAX = 60000;
+const outUi = { running: null, form: false, busy: false, error: '' };   // running: Map id -> bool, null = unknown
+
+function outputTransportLabel(t) {
+  if (t === 'BLE') return 'Bluetooth';
+  if (t === 'ESP32_BT') return 'Bluetooth (built in)';
+  if (t === 'SD') return 'SD card';
+  return t.replace(/^SERIAL(\d)$/, 'Serial $1');
+}
+
+// Where `format` could go with the buses and ports this device has turned on
+function outputTransports(format) {
+  const sys = originalConfig?.system || {}, on = OUTPUT_FORMATS[format].on, list = [];
+  const ports = (sys.serial?.ports || []).filter(p => p.enabled);
+  const esp32 = /^esp32/.test(originalConfig?.firmware?.env || '');
+  if (on.includes('stream')) list.push('USB');
+  if (on.includes('stream') || on.includes('serial')) {
+    for (const p of ports) if (!p.framed) list.push('SERIAL' + p.port);
+    if (esp32) list.push('ESP32_BT');
+  }
+  if (on.includes('ble') && ports.some(p => p.framed)) list.push('BLE');
+  if (on.includes('sd') && (originalConfig?.firmware?.capabilities || []).includes('sd')) list.push('SD');
+  if (on.includes('can')) for (const c of sys.buses?.can || []) {
+    if (c.mode !== 'NORMAL') continue;
+    if (format !== 'OBD' && c.input) continue;                     // CAN input's bus takes no broadcasts
+    if (format === 'HALTECH' && c.baudrate !== 1000000) continue;
+    list.push('CAN' + (c.bus + 1));
+  }
+  return list;
+}
+
+// The dump lists the outputs; only OUTPUT LIST JSON says which are running
+async function loadOutputs() {
+  try {
+    const list = parseJsonResponse(await sendQueued('OUTPUT LIST JSON', { quiet: true }));
+    outUi.running = new Map(list.map(o => [o.id, o.running]));
+  } catch (e) {
+    if (e.message === 'Disconnected') throw e;
+    outUi.running = null;
+  }
+  renderOutputs();
+}
+
+function renderOutputs() {
+  const outs = originalConfig?.system?.outputs;
+  document.getElementById('outputsPanel').style.display = Array.isArray(outs) ? '' : 'none';
+  if (!Array.isArray(outs)) return;
+  const dis = outUi.busy ? 'disabled' : '';
+  document.getElementById('outputsWrap').innerHTML = '<table class="ctl-table"><thead><tr>' +
+    '<th>ID</th><th>Output</th><th>Goes to</th><th>Sends every</th><th>Status</th><th></th></tr></thead><tbody>' +
+    (outs.length ? outs.map(o => {
+      const f = OUTPUT_FORMATS[o.format];
+      const run = outUi.running?.get(o.id);
+      const status = !o.enabled ? 'Off'
+        : run === false ? '<span style="color:var(--red)" title="On, but not running: OUTPUT ' + o.id + ' in the terminal says why">Not running</span>'
+        : run ? 'Running' : 'On';
+      return `<tr><td>${o.id}</td><td>${escHtml(f?.label || o.format)}${o.csv === 'LONG' ? ' (long)' : ''}</td>` +
+        `<td>${escHtml(outputTransportLabel(o.transport))}</td>` +
+        `<td>${o.interval != null ? `<input type="number" class="out-interval" data-id="${o.id}" value="${o.interval}" ` +
+            `min="${f?.min ? f.min(o.transport) : 1}" max="${OUTPUT_INTERVAL_MAX}" aria-label="Interval in ms" ${dis}> ms` : 'on request'}</td>` +
+        `<td>${status}</td><td class="ctl-actions-cell">` +
+          `<button class="btn secondary row-btn" data-out="${o.enabled ? 'off' : 'on'}" data-id="${o.id}" ${dis}>Turn ${o.enabled ? 'off' : 'on'}</button> ` +
+          `<button class="btn danger row-btn" data-out="del" data-id="${o.id}" ${dis}>Remove</button></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-row">No outputs. Click "+ Add Output" to add one.</td></tr>') +
+    '</tbody></table>';
+  document.getElementById('btnOutputAdd').disabled = outUi.busy;
+  document.getElementById('btnOutputsSave').disabled = outUi.busy;
+  const notice = document.getElementById('outputsNotice');
+  notice.style.display = outUi.error ? '' : 'none';
+  notice.textContent = outUi.error;
+  updateUnsavedBadges();
+}
+
+function renderOutputForm() {
+  const el = document.getElementById('outputForm');
+  el.style.display = outUi.form ? '' : 'none';
+  if (!outUi.form) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="ctl-subhead">Add output</div><div class="editor-grid">' +
+    ctlField('Output', '<select id="outFormat">' + Object.entries(OUTPUT_FORMATS)
+      .map(([k, f]) => `<option value="${k}">${f.label}</option>`).join('') + '</select>') +
+    ctlField('Goes to', '<select id="outTransport"></select>') +
+    ctlField('Sends every (ms)', `<input type="number" id="outInterval" max="${OUTPUT_INTERVAL_MAX}" placeholder="default">`, 'outIntervalField') +
+    '</div><p class="editor-hint" id="outHint" style="margin-top:10px"></p>' +
+    '<div class="editor-actions"><button class="btn primary" id="btnOutputCreate">Add</button>' +
+    '<button class="btn secondary" id="btnOutputCancel">Cancel</button></div>';
+  onOutputFormatChange();
+}
+
+function onOutputFormatChange() {
+  const f = document.getElementById('outFormat').value, ts = outputTransports(f);
+  document.getElementById('outTransport').innerHTML =
+    ts.map(t => `<option value="${t}">${escHtml(outputTransportLabel(t))}</option>`).join('');
+  document.getElementById('btnOutputCreate').disabled = !ts.length;
+  document.getElementById('outHint').textContent = ts.length
+    ? 'A new output gets every input. To leave one out, edit that input.'
+    : OUTPUT_FORMATS[f].on.includes('can')
+      ? 'It needs a CAN bus that is on (not LISTEN)' + (f === 'OBD' ? '' : ', not used by CAN input') +
+        (f === 'HALTECH' ? ', and running at 1 Mbit/s' : '') + '. HELP BUS in the terminal lists the bus commands.'
+      : 'It needs a serial port that is on. Turn one on in the terminal: CONFIG, then BUS SERIAL 2 ENABLE 115200.';
+  onOutputTransportChange();
+}
+
+function onOutputTransportChange() {
+  const f = OUTPUT_FORMATS[document.getElementById('outFormat').value];
+  document.getElementById('outIntervalField').style.display = f.min ? '' : 'none';
+  if (f.min) document.getElementById('outInterval').min = f.min(document.getElementById('outTransport').value);
+}
+
+// Run one OUTPUT command and take over what it changed. ADD and DEL also set
+// or clear that output's route on every input, so only the route bits that
+// changed on the device are copied: an input edit in progress keeps the rest.
+async function outputCommand(cmd) {
+  if (outUi.busy) return false;
+  if (document.getElementById('inputEditor').style.display !== 'none') {
+    alert('Finish or cancel the input you are editing first: its list of outputs would change.');
+    renderOutputs();   // put an edited interval back
+    return false;
+  }
+  outUi.busy = true; outUi.error = '';
+  renderOutputs();
+  let ok = false;
+  try {
+    try {
+      await withConfigMode(() => sendChecked(cmd));
+      ok = true;
+    } catch (e) {
+      if (e.message === 'Disconnected') throw e;
+      outUi.error = canErrText(e.message);
+    }
+    const dump = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
+    noteDump(dump);
+    for (const cfg of [originalConfig, localConfig]) cfg.system.outputs = JSON.parse(JSON.stringify(dump.system.outputs));
+    for (const now of dump.inputs || []) {
+      const orig = originalConfig.inputs.find(i => i.pin === now.pin);
+      const cur = localConfig.inputs.find(i => i.pin === now.pin);
+      if (!orig || now.routeMask == null) continue;
+      const changed = (orig.routeMask ?? 0xFF) ^ now.routeMask;
+      if (cur) cur.routeMask = ((cur.routeMask ?? 0xFF) & ~changed) | (now.routeMask & changed);
+      orig.routeMask = now.routeMask;
+    }
+    outUi.busy = false;
+    await loadOutputs();
+  } catch (e) {
+    if (e.message !== 'Disconnected') appendErr('Reading the outputs back failed: ' + e.message);
+  } finally {
+    outUi.busy = false;
+    renderOutputs();
+  }
+  return ok;
+}
+
+async function createOutput() {
+  const format = document.getElementById('outFormat').value;
+  const ms = document.getElementById('outInterval').value.trim();
+  const btn = document.getElementById('btnOutputCreate');
+  btn.disabled = true;
+  const ok = await outputCommand(`OUTPUT ADD ${format} ${document.getElementById('outTransport').value}` +
+                                 (ms && OUTPUT_FORMATS[format].min ? ' INTERVAL ' + ms : ''));
+  if (ok) { outUi.form = false; renderOutputForm(); }
+  else if (btn.isConnected) btn.disabled = false;
+}
+
+async function saveOutputs() {
+  // okToSaveAll() would ask about "other" changes; here everything waiting is the point
+  if ([...inputState.values()].some(s => s === 'dirty')) {
+    alert('You have Inputs edits that are not applied yet. Apply or revert them first, then save.');
+    return;
+  }
+  if (outUi.busy) return;
+  outUi.busy = true; renderOutputs();
+  try {
+    await withConfigMode(() => sendChecked('SAVE'));
+    noteSaved();
+    renderControlPanel();
+    appendInfo('Configuration saved to EEPROM.');
+  } catch (e) { appendErr('Save failed: ' + e.message); }
+  finally { outUi.busy = false; renderOutputs(); }
+}
+
+document.getElementById('outputsWrap').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-out]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.out === 'del') {
+    const o = originalConfig.system.outputs.find(x => x.id === +id);
+    if (confirm(`Remove ${OUTPUT_FORMATS[o.format]?.label || o.format} on ${outputTransportLabel(o.transport)}?`)) outputCommand('OUTPUT DEL ' + id);
+  } else {
+    outputCommand(`OUTPUT ${id} ${btn.dataset.out === 'on' ? 'ENABLE' : 'DISABLE'}`);
+  }
+});
+document.getElementById('outputsWrap').addEventListener('change', e => {
+  const box = e.target.closest('input.out-interval');
+  if (box) outputCommand(`OUTPUT ${box.dataset.id} INTERVAL ${box.value.trim() || '?'}`);   // the device names the range
+});
+document.getElementById('outputForm').addEventListener('change', e => {
+  if (e.target.id === 'outFormat') onOutputFormatChange();
+  else if (e.target.id === 'outTransport') onOutputTransportChange();
+});
+document.getElementById('outputForm').addEventListener('click', e => {
+  if (e.target.id === 'btnOutputCreate') createOutput();
+  else if (e.target.id === 'btnOutputCancel') { outUi.form = false; renderOutputForm(); }
+});
+document.getElementById('btnOutputAdd').addEventListener('click', () => { outUi.form = !outUi.form; outUi.error = ''; renderOutputForm(); renderOutputs(); });
+document.getElementById('btnOutputsSave').addEventListener('click', saveOutputs);
+wirePanelCollapse('outputsPanelHeader', 'outputsPanel', 'btnOutputsToggle', 'outputs');
+document.getElementById('btnOutputsToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setPanelCollapsed('outputsPanel', 'btnOutputsToggle', 'outputs',
+                    !document.getElementById('outputsPanel').classList.contains('collapsed'));
 });
 
 // --- Settings panel (#575) ---

@@ -2,7 +2,7 @@
 
 | Tool | What it is |
 |---|---|
-| `webapp/` | Drives `webapp/index.html` in Chrome (needs `playwright-core`, see each file): `webapp_ble.js` over real Web Bluetooth, choosing the device itself; `webapp_usb.js` over a board's USB port when no nRF52840 is around; `settings_check.js` tests the Settings panel. |
+| `webapp/` | Drives `webapp/index.html` in Chrome (needs `playwright-core`, see each file): `webapp_ble.js` over real Web Bluetooth, choosing the device itself; `webapp_usb.js` over a board's USB port when no nRF52840 is around; `settings_check.js` and `outputs_check.js` test those panels. |
 | `obd_ecu_sim/` | Mega 2560 + MCP2515 firmware: an OBD-II ECU on 0x7E8, with serial knobs (silent, listen-only, answer delay, ...). |
 | `ecu_sim_hold.py` | Holds the sim's serial port open (opening it resets the Mega) and passes knobs through `~/.preobd/ecu_sim_fifo`. |
 | `scan_pids_capture.py` | #511: records the exact `SCAN PIDS` / `SCAN SUPPORTED` JSON replies against the ECU sim (one ECU, two, a refused block, silent, and the refusals) as test fixtures. Rerun it when the SCAN wording changes. Never SAVEs. |
