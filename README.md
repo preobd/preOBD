@@ -42,7 +42,7 @@ Feather STM32F405, ESP32-S3 or Arduino Mega and is configured by typing commands
 - Answers OBD-II requests over CAN, so ELM327 adapters and apps such as Torque and OBD Fusion work
 - Emulates an ELM327 over Bluetooth LE, so OBD-II apps can connect with no adapter
 - Streams to RealDash
-- Broadcasts every sensor on CAN for gauges and dashes: preOBD's own frames (`PREOBD`, with a [DBC file](docs/can/preOBD.dbc)) or the broadcast of a Haltech (`HALTECH`), MegaSquirt (`MEGASQUIRT`) or MaxxECU (`MAXXECU`) ECU, for gauges made to read one
+- Broadcasts every sensor on CAN for gauges and dashes: preOBD's own frames (`PREOBD`, with a [DBC file](docs/can/preOBD.dbc)) or the broadcast of a Haltech (`HALTECH`), MegaSquirt (`MEGASQUIRT`), MaxxECU (`MAXXECU`) or AEM (`AEMNET`) ECU, for gauges made to read one
 - Logs to an SD card or the serial port
 - Sounds alarms and switches 12V relays (cooling fans, pumps, warning lights)
 - Can also be configured and monitored from a browser over Bluetooth, with the [Web Bluetooth page](https://preobd.github.io/preOBD/)

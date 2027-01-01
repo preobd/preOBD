@@ -29,7 +29,7 @@
 
 // A layout's IDs are fixed, so admission allows one output of each layout per
 // CAN bus: a port per bus per layout, and never more than there can be outputs
-#define LAYOUT_FORMATS 4   // PREOBD, HALTECH, MEGASQUIRT, MAXXECU
+#define LAYOUT_FORMATS 5   // PREOBD, HALTECH, MEGASQUIRT, MAXXECU, AEMNET
 #define LAYOUT_PORTS (NUM_CAN_BUSES * LAYOUT_FORMATS < MAX_OUTPUTS ? NUM_CAN_BUSES * LAYOUT_FORMATS : MAX_OUTPUTS)
 
 struct LayoutSlot {
@@ -45,6 +45,7 @@ static const CanLayout* layoutOf(uint8_t format) {
     if (format == FMT_HALTECH) return &HALTECH_LAYOUT;
     if (format == FMT_MEGASQUIRT) return &MEGASQUIRT_LAYOUT;
     if (format == FMT_MAXXECU) return &MAXXECU_LAYOUT;
+    if (format == FMT_AEMNET) return &AEMNET_LAYOUT;
     return nullptr;
 }
 
@@ -68,8 +69,9 @@ static uint8_t slotOf(uint8_t id) {
 
 // ---- Bus side of the pass IO ----
 
-static bool ioWrite(void*, uint8_t bus, uint32_t id, const uint8_t* data) {
-    return canBusWrite(bus, id, data, 8, false);
+static bool ioWrite(void* ctx, uint8_t bus, uint32_t id, const uint8_t* data) {
+    const uint8_t s = (uint8_t)(uintptr_t)ctx;
+    return canBusWrite(bus, id, data, 8, (slot[s].layout->flags & CAN_LAYOUT_EXT_ID) != 0);
 }
 
 static bool ioAbort(void*, uint8_t bus) {
@@ -191,6 +193,7 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
     const CanLayout* lp = rec ? layoutOf(rec->format) : nullptr;
     if (!lp) return;
     const CanLayout& L = *lp;
+    const bool ext = (L.flags & CAN_LAYOUT_EXT_ID) != 0;
     msg.control.print(F("  Frames: "));
     msg.control.print(L.frames);
     if (L.frameIds) {
@@ -198,13 +201,12 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
         msg.control.print(F(" at"));
         for (uint8_t f = 0; f < L.frames; f++) {
             // Upper case, as the docs and Haltech's table write them (print(HEX) is lower case on Teensy)
-            const uint16_t fid = canLayoutFrameId(L, f);
-            char hex[6] = {' ', '0', 'x', 0, 0, 0};
+            const uint32_t fid = canLayoutFrameId(L, f);
             static const char D[] = "0123456789ABCDEF";
-            hex[3] = D[(fid >> 8) & 0xF]; hex[4] = D[(fid >> 4) & 0xF]; hex[5] = D[fid & 0xF];
-            for (uint8_t c = 0; c < 6; c++) msg.control.print(hex[c]);
+            msg.control.print(F(" 0x"));
+            for (int8_t shift = ext ? 28 : 8; shift >= 0; shift -= 4) msg.control.print(D[(fid >> shift) & 0xF]);
         }
-        msg.control.print(F(" (11-bit, "));
+        msg.control.print(ext ? F(" (29-bit, ") : F(" (11-bit, "));
         msg.control.print(outputFormatCanBaud(rec->format) / 1000);
         msg.control.print(F(" kbit/s), every interval; see docs/can/"));
         msg.control.print(outputFormatName((OutputFormat)rec->format));
@@ -252,7 +254,7 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
     const uint8_t bus = outputTransportCanBus(rec->transport);
     const uint32_t baud = bus != 0xFF ? canBusRunningBaud(bus) : 0;
     if (baud) {
-        const uint16_t load = canLayoutBusLoadX10(L.frames, rec->interval, baud);
+        const uint16_t load = canLayoutBusLoadX10(L.frames, rec->interval, baud, ext);
         msg.control.print(F("  Bus load: about "));
         msg.control.print(load / 10);
         msg.control.print('.');

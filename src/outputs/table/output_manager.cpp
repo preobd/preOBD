@@ -110,6 +110,7 @@ static FLASHMEM bool startOutput(uint8_t id) {
     case FMT_HALTECH:
     case FMT_MEGASQUIRT:
     case FMT_MAXXECU:
+    case FMT_AEMNET:
         running = canLayoutStart(id);
         break;
 #endif
@@ -163,7 +164,8 @@ static FLASHMEM void stopOutput(uint8_t id) {
     case FMT_PREOBD:
     case FMT_HALTECH:
     case FMT_MEGASQUIRT:
-    case FMT_MAXXECU: canLayoutStop(id); break;
+    case FMT_MAXXECU:
+    case FMT_AEMNET: canLayoutStop(id); break;
 #endif
 #if INCLUDE_ELM327
     case FMT_ELM327:

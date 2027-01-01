@@ -375,7 +375,7 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
             return 1;
         }
 #if INCLUDE_CAN_LAYOUTS
-        // A sender whose protocol fixes the rate (HALTECH: 1 Mbit/s, MEGASQUIRT, MAXXECU: 500 kbit/s) keeps it:
+        // A sender whose protocol fixes the rate (HALTECH: 1 Mbit/s, the other ECU broadcasts: 500 kbit/s) keeps it:
         // refused before anything changes (§14.7 item 3, the same rule as admission)
         const RouteMask senders = outputCanSendersOnBus(bus);
         for (uint8_t id = 0; id < MAX_OUTPUTS; id++) {

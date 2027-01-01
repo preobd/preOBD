@@ -242,6 +242,13 @@ static void test_can_id_overlap(void) {
         TEST_ASSERT_FALSE(outputCanIdsOverlap(o, FMT_MAXXECU));
     }
     TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_MAXXECU, FMT_MAXXECU));
+    // AEMNET's are 29-bit: never equal to an 11-bit one
+    static const OutputFormat besideAem[] = {FMT_OBD, FMT_PREOBD, FMT_HALTECH, FMT_MEGASQUIRT, FMT_MAXXECU};
+    for (OutputFormat o : besideAem) {
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(FMT_AEMNET, o));
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(o, FMT_AEMNET));
+    }
+    TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_AEMNET, FMT_AEMNET));
 }
 
 static void test_maxxecu_format_table(void) {
@@ -258,6 +265,23 @@ static void test_maxxecu_format_table(void) {
     for (uint8_t b = CAN_BAUD_125K; b < NUM_CAN_BAUDS; b++) {
         systemConfig.buses.can[2].baudIndex = b;
         TEST_ASSERT_EQUAL(b == CAN_BAUD_500K, outputCanRateFits(FMT_MAXXECU, OT_CAN1 + 2, systemConfig));
+    }
+}
+
+static void test_aemnet_format_table(void) {
+    TEST_ASSERT_EQUAL(FMT_AEMNET, parseOutputFormat("aemnet"));
+    TEST_ASSERT_EQUAL_STRING("AEMNET", outputFormatName(FMT_AEMNET));
+    TEST_ASSERT_TRUE(outputFormatBuilt(FMT_AEMNET));
+    TEST_ASSERT_TRUE(outputFormatPaced(FMT_AEMNET));
+    TEST_ASSERT_TRUE(outputFormatIsLayout(FMT_AEMNET));
+    TEST_ASSERT_TRUE(outputFormatSendsCan(FMT_AEMNET));
+    TEST_ASSERT_EQUAL_UINT16(20, outputIntervalDefault(FMT_AEMNET, OT_CAN1));
+    TEST_ASSERT_EQUAL_UINT16(20, outputIntervalMin(FMT_AEMNET, OT_CAN1));
+    TEST_ASSERT_FALSE(outputTransportAllowed(FMT_AEMNET, OT_USB));
+    TEST_ASSERT_EQUAL_UINT8(9, (uint8_t)FMT_AEMNET);   // stored: appended, never renumbered
+    for (uint8_t b = CAN_BAUD_125K; b < NUM_CAN_BAUDS; b++) {
+        systemConfig.buses.can[2].baudIndex = b;
+        TEST_ASSERT_EQUAL(b == CAN_BAUD_500K, outputCanRateFits(FMT_AEMNET, OT_CAN1 + 2, systemConfig));
     }
 }
 
@@ -347,6 +371,7 @@ int main(int, char**) {
     RUN_TEST(test_haltech_needs_a_1mbit_bus);
     RUN_TEST(test_megasquirt_format_table);
     RUN_TEST(test_maxxecu_format_table);
+    RUN_TEST(test_aemnet_format_table);
     RUN_TEST(test_preobd_format_table);
     RUN_TEST(test_add_takes_the_lowest_free_id);
     RUN_TEST(test_a_full_table_takes_nothing);

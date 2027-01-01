@@ -61,8 +61,9 @@
  *                negative responses only there; 0x7DF gets silence)
  *   b <mode>     a one-byte request (`01 <mode>`) to 0x7DF, as an ELM327
  *                sends for a bare `03`, or `01` with no PID (#528)
- *   m            toggle the frame monitor: every other standard frame prints
- *                as `<ID> <B0> .. <B7>` (hex, the ELM327 ATMA form, so
+ *   m            toggle the frame monitor: every other frame prints as
+ *                `<ID> <B0> .. <B7>` (hex, the ELM327 ATMA form; a 29-bit
+ *                ID as 8 digits, so
  *                tools/bench/haltech_decode.py reads a capture as it is).
  *                115200 baud carries ~350 such lines/s: slow the sender down
  *                (OUTPUT <id> INTERVAL 200) while it is on, or lines drop
@@ -183,13 +184,19 @@ static void countRequest(uint8_t pid, uint32_t now) {
 // The frame monitor and per-ID counts (m, k): frames that aren't OBD traffic
 static bool monitorOn = false;
 #define FRAME_IDS 24
-static uint16_t frameId[FRAME_IDS];
+static uint32_t frameId[FRAME_IDS];   // CAN_EFF_FLAG kept: 29-bit
 static uint32_t frameCount[FRAME_IDS];
 static uint8_t  frameIdsN = 0;
 static uint32_t frameSinceMs = 0;
-static void countFrame(uint16_t id) {
+static void countFrame(uint32_t id) {
     for (uint8_t i = 0; i < frameIdsN; i++) if (frameId[i] == id) { frameCount[i]++; return; }
     if (frameIdsN < FRAME_IDS) { frameId[frameIdsN] = id; frameCount[frameIdsN++] = 1; }
+}
+// 11-bit: as few digits as it needs (the ATMA form); 29-bit: 8 digits
+static void printFrameId(uint32_t id) {
+    const uint32_t v = id & CAN_EFF_MASK;
+    if (id & CAN_EFF_FLAG) for (uint32_t t = 0x10000000UL; t > 1 && v < t; t >>= 4) Serial.print('0');
+    Serial.print(v, HEX);
 }
 static void printFrameCounts() {
     const uint32_t ms = millis() - frameSinceMs;
@@ -198,7 +205,7 @@ static void printFrameCounts() {
     Serial.print(F(" ms:"));
     for (uint8_t i = 0; i < frameIdsN; i++) {
         Serial.print(' ');
-        Serial.print(frameId[i], HEX);
+        printFrameId(frameId[i]);
         Serial.print('=');
         Serial.print(frameCount[i]);
     }
@@ -576,8 +583,8 @@ void loop() {
 
     can_frame rx;
     while (mcp.readMessage(&rx) == MCP2515::ERROR_OK) {
-        if (rx.can_id & CAN_EFF_FLAG) continue;
-        uint32_t id = rx.can_id & CAN_SFF_MASK;
+        const bool ext = (rx.can_id & CAN_EFF_FLAG) != 0;   // never OBD traffic here: monitor and counts only
+        uint32_t id = ext ? (rx.can_id & (CAN_EFF_MASK | CAN_EFF_FLAG)) : (rx.can_id & CAN_SFF_MASK);
         if (queryUntilMs && id >= 0x7E8 && id <= 0x7EF) {
             Serial.print(F("[query] answer 0x"));
             Serial.print(id, HEX);
@@ -596,9 +603,9 @@ void loop() {
             continue;
         }
         if (id != 0x7DF && id != 0x7E0 && id != 0x7E1) {
-            countFrame((uint16_t)id);
+            countFrame(id);
             if (monitorOn) {
-                Serial.print(id, HEX);
+                printFrameId(id);
                 for (uint8_t i = 0; i < rx.can_dlc; i++) { Serial.print(' '); printHex2(rx.data[i]); }
                 Serial.println();
             }

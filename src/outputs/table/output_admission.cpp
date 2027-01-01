@@ -56,7 +56,7 @@ FLASHMEM bool outputCanRateFits(uint8_t format, uint8_t transport, const SystemC
 
 // The CAN IDs each sending format owns on its bus: OBD 0x7DF/0x7E0/0x7E8,
 // a layout the IDs of its frames (can_layout_ids.h)
-static bool ownsCanId(uint8_t format, uint16_t id) {
+static bool ownsCanId(uint8_t format, uint32_t id) {
     if (format == FMT_OBD) return id == 0x7DF || id == 0x7E0 || id == 0x7E8;
     return layoutFormatOwnsCanId(format, id);
 }

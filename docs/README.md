@@ -80,6 +80,7 @@ lists every command.
 | [HALTECH CAN frames](can/HALTECH.md) | The Haltech ECU broadcast, for gauges and dashes made for a Haltech |
 | [MEGASQUIRT CAN frames](can/MEGASQUIRT.md) | The MegaSquirt CAN broadcast, for gauges and dashes with a MegaSquirt setting |
 | [MAXXECU CAN frames](can/MAXXECU.md) | MaxxECU's default CAN output, for gauges and dashes with a MaxxECU setting |
+| [AEMNET CAN frames](can/AEMNET.md) | An AEM ECU's AEMnet frames, for gauges and dashes that read one |
 | [Data Logging](guides/outputs/DATA_LOGGING_GUIDE.md) | SD card and serial CSV |
 | [Relay Control](guides/outputs/RELAY_CONTROL.md) | Fans, pumps and lights |
 

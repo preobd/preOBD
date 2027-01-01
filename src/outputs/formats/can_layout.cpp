@@ -26,11 +26,11 @@ FLASHMEM void canLayoutSignalAt(const CanLayout& layout, uint8_t i, CanLayoutSig
     memcpy_P(&out, &layout.signals[i], sizeof(CanLayoutSignal));
 }
 
-static uint16_t frameIdOf(uint32_t baseId, const uint16_t* frameIds, uint8_t f) {
-    return frameIds ? (uint16_t)pgm_read_word(&frameIds[f]) : (uint16_t)(baseId + f);
+static uint32_t frameIdOf(uint32_t baseId, const uint32_t* frameIds, uint8_t f) {
+    return frameIds ? (uint32_t)pgm_read_dword(&frameIds[f]) : baseId + f;
 }
 
-FLASHMEM uint16_t canLayoutFrameId(const CanLayout& layout, uint8_t f) {
+FLASHMEM uint32_t canLayoutFrameId(const CanLayout& layout, uint8_t f) {
     return frameIdOf(layout.baseId, layout.frameIds, f);
 }
 
@@ -118,7 +118,7 @@ bool canLayoutBuildFrame(const CanLayout& layout, const uint8_t* map, const Inpu
 
 // ---- Pacing ----
 
-FLASHMEM void layoutPassInit(LayoutPass& p, uint8_t frames, uint32_t baseId, const uint16_t* frameIds) {
+FLASHMEM void layoutPassInit(LayoutPass& p, uint8_t frames, uint32_t baseId, const uint32_t* frameIds) {
     memset(&p, 0, sizeof(p));
     p.frames = frames > LAYOUT_MAX_FRAMES ? LAYOUT_MAX_FRAMES : frames;
     p.baseId = baseId;
@@ -191,9 +191,9 @@ uint8_t layoutTick(LayoutPort* ports, uint8_t n, uint32_t now, const LayoutIO* i
     return drains;
 }
 
-FLASHMEM uint16_t canLayoutBusLoadX10(uint8_t frames, uint16_t intervalMs, uint32_t baud) {
+FLASHMEM uint16_t canLayoutBusLoadX10(uint8_t frames, uint16_t intervalMs, uint32_t baud, bool extended) {
     if (baud == 0 || intervalMs == 0) return 0;
-    const uint64_t bitsPerSecond = (uint64_t)frames * 111u * 1000u / intervalMs;
+    const uint64_t bitsPerSecond = (uint64_t)frames * (extended ? 131u : 111u) * 1000u / intervalMs;
     const uint64_t x10 = bitsPerSecond * 1000u / baud;
     return x10 > 9999 ? 9999 : (uint16_t)x10;
 }

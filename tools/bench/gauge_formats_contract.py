@@ -4,7 +4,7 @@
     python3 tools/bench/gauge_formats_contract.py <preOBD port> > capture.txt
 
 For client fixtures: every refusal, OUTPUT <id>'s detail and BUS CAN JSON for
-MEGASQUIRT and MAXXECU on CAN3 (nothing need be wired there). Standard library
+MEGASQUIRT, MAXXECU and AEMNET on CAN3 (nothing need be wired there). Standard library
 only, about 40 s. Never SAVEs: it ends with SYSTEM REBOOT, which reloads the
 saved settings, and checks OUTPUT LIST and BUS CAN JSON's settings came back.
 """
@@ -43,7 +43,7 @@ run("OUTPUT ADD FOO CAN3")
 run("BUS CAN CAN1 ENABLE")
 run("BUS CAN CAN1 INPUT ENABLE")
 run("BUS CAN CAN3 ENABLE")
-for f in ("MEGASQUIRT", "MAXXECU"):
+for f in ("MEGASQUIRT", "MAXXECU", "AEMNET"):
     print(f"##### {f}")
     run("BUS CAN CAN3 BAUDRATE 1000000")
     run(f"OUTPUT ADD {f} USB")

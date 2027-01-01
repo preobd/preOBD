@@ -139,6 +139,9 @@ against main `21f992f2`: teensy41 +1,876 B of flash and 480 B less stack
 (84,032 to 83,552 B); feather_f405 +1,176 B of flash, +232 B of RAM.
 `MAXXECU` after it: about +0.5 KB of flash; no more stack on the Teensy 4s, whose
 ports are capped at `MAX_OUTPUTS`, and +232 B of RAM on feather_f405.
+`AEMNET` after that (measured 2026-12-27 against main `2f7c9fde`, with 32-bit ID
+tables for its 29-bit IDs): teensy41 +684 B of flash, no stack; feather_f405
++544 B of flash, +232 B of RAM; mega2560 nothing.
 
 ## feather_f405
 

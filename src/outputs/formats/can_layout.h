@@ -50,6 +50,7 @@ struct Input;
 #define LAYOUT_UNITS_NONE     0xFF   // no conversion from the base unit
 
 #define CAN_LAYOUT_ZERO_NO_DATA 0x01   // CanLayout::flags: see the top of this file
+#define CAN_LAYOUT_EXT_ID       0x02   // the frames have 29-bit IDs (AEMNET)
 
 // One signal. 24 bytes, PROGMEM. The array is append-only after release.
 struct CanLayoutSignal {
@@ -70,8 +71,8 @@ struct CanLayout {
     const CanLayoutSignal* signals;   // PROGMEM
     uint8_t  count;
     uint8_t  frames;
-    uint16_t baseId;                  // frame f is baseId + f ...
-    const uint16_t* frameIds;         // ... unless this PROGMEM table (frames entries) names each
+    uint32_t baseId;                  // frame f is baseId + f ...
+    const uint32_t* frameIds;         // ... unless this PROGMEM table (frames entries) names each
     uint8_t  flags;                   // CAN_LAYOUT_*
 };
 
@@ -83,11 +84,12 @@ extern const CanLayout PREOBD_LAYOUT;
 extern const CanLayout HALTECH_LAYOUT;
 extern const CanLayout MEGASQUIRT_LAYOUT;
 extern const CanLayout MAXXECU_LAYOUT;
+extern const CanLayout AEMNET_LAYOUT;
 
 // Row i, copied out of PROGMEM
 void canLayoutSignalAt(const CanLayout& layout, uint8_t i, CanLayoutSignal& out);
 // The CAN ID of frame f
-uint16_t canLayoutFrameId(const CanLayout& layout, uint8_t f);
+uint32_t canLayoutFrameId(const CanLayout& layout, uint8_t f);
 
 // ---- The map (B3) ----
 
@@ -155,7 +157,7 @@ struct LayoutPass {
     bool     primed;      // lastSend is valid
     uint32_t lastSend;    // when the last pass was due (advances by exactly one interval)
     uint32_t baseId;
-    const uint16_t* frameIds;   // PROGMEM, or nullptr: frame f is baseId + f
+    const uint32_t* frameIds;   // PROGMEM, or nullptr: frame f is baseId + f
     uint16_t sendMask;    // frames of this pass to send (bit per frame)
     uint16_t skipped;     // passes not started because the last was still leaving
     uint16_t unacked;     // stalled passes dropped (nobody ACKing, queue full)
@@ -169,7 +171,7 @@ struct LayoutIO {
     void* ctx;
 };
 
-void layoutPassInit(LayoutPass& p, uint8_t frames, uint32_t baseId, const uint16_t* frameIds = nullptr);
+void layoutPassInit(LayoutPass& p, uint8_t frames, uint32_t baseId, const uint32_t* frameIds = nullptr);
 /** The bus restarted: whatever was in flight is gone. Counters stay. */
 void layoutPassReset(LayoutPass& p);
 
@@ -204,7 +206,7 @@ uint8_t layoutTick(LayoutPort* ports, uint8_t n, uint32_t now, const LayoutIO* i
 
 // Frames per second and bus load of a layout at `intervalMs`, for OUTPUT <id>:
 // the load in percent x10 at `baud`, a classic 11-bit data frame being ~111 bits
-// with worst-case stuffing and interframe space.
-uint16_t canLayoutBusLoadX10(uint8_t frames, uint16_t intervalMs, uint32_t baud);
+// and a 29-bit one ~131 (20 more, before stuffing), with interframe space.
+uint16_t canLayoutBusLoadX10(uint8_t frames, uint16_t intervalMs, uint32_t baud, bool extended = false);
 
 #endif // CAN_LAYOUT_H

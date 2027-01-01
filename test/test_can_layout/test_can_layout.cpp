@@ -34,6 +34,7 @@
 #include "../../src/outputs/formats/layout_haltech.cpp"
 #include "../../src/outputs/formats/layout_megasquirt.cpp"
 #include "../../src/outputs/formats/layout_maxxecu.cpp"
+#include "../../src/outputs/formats/layout_aemnet.cpp"
 #include "../../src/outputs/formats/can_layout_ids.cpp"
 #include "../../src/inputs/pressure_reference.cpp"
 #include "../../src/inputs/measurement_compat.cpp"
@@ -442,6 +443,7 @@ static void test_bus_load_estimate(void) {
     const uint16_t x10 = canLayoutBusLoadX10(9, 20, 125000);
     TEST_ASSERT_TRUE(x10 > 380 && x10 < 420);
     TEST_ASSERT_TRUE(canLayoutBusLoadX10(9, 100, 500000) < 30);
+    TEST_ASSERT_EQUAL_UINT16(78, canLayoutBusLoadX10(6, 20, 500000, true));   // 29-bit frames are longer
 }
 
 // ---- J5: the DBC ----
@@ -1085,6 +1087,152 @@ static void test_maxxecu_no_data_and_frame_skip(void) {
     TEST_ASSERT_FALSE(mxFrame(in, 0x520, f));
 }
 
+// ---- AEMNET (#822) ----
+
+static const CanLayout& AN = AEMNET_LAYOUT;
+
+static bool anFrame(const Input* in, uint32_t id, uint8_t* out, uint8_t route = 1, float baro = STD_BARO_BAR) {
+    uint8_t map[CAN_LAYOUT_MAX_SIGNALS];
+    canLayoutBuildMap(AN, in, MAX_INPUTS, map);
+    for (uint8_t f = 0; f < AN.frames; f++) {
+        if (canLayoutFrameId(AN, f) == id) return canLayoutBuildFrame(AN, map, in, MAX_INPUTS, route, f, out, baro);
+    }
+    TEST_FAIL_MESSAGE("no such frame");
+    return false;
+}
+
+// Every field, copied from AEM's AEMNet_170116_Public.pdf (SI units column)
+static void test_aemnet_fields_match_the_document(void) {
+    struct Spec { uint32_t id; uint8_t byte, len; bool sgn; float scale, offset; uint8_t units, app; };
+    static const Spec spec[] = {
+        {0x01F0A000, 0, 2, false, 0.39063f,   0,   0xFF, APP_ENGINE_RPM},
+        {0x01F0A000, 4, 2, false, 0.0015259f, 0,   0xFF, APP_THROTTLE_POSITION},
+        {0x01F0A000, 6, 1, true,  1,          0,   0xFF, APP_INTAKE_AIR_TEMP},
+        {0x01F0A000, 7, 1, true,  1,          0,   0xFF, APP_COOLANT_TEMP},
+        {0x01F0A003, 2, 2, false, 0.0062865f, 0,   0xFF, APP_VEHICLE_SPEED},        // km/h
+        {0x01F0A003, 6, 2, false, 0.0002455f, 0,   0xFF, APP_PRIMARY_BATTERY},
+        {0x01F0A004, 0, 2, false, 0.1f,       0,   4,    APP_MAP_PRESSURE},         // kPa
+        {0x01F0A004, 3, 1, false, 0.040f,     0,   0xFF, APP_FUEL_PRESSURE},        // bar(g)
+        {0x01F0A004, 4, 1, false, 0.040f,     0,   0xFF, APP_OIL_PRESSURE},         // bar(g)
+        {0x01F0A007, 3, 1, false, 0.25f,      50,  4,    APP_BAROMETRIC_PRESSURE},  // kPa
+        {0x01F0A007, 6, 1, false, 1,          -50, 0xFF, APP_OIL_TEMP},
+        {0x01F0A008, 0, 1, false, 1,          -50, 0xFF, APP_TRANS_TEMP},
+        {0x01F0A009, 0, 2, false, 0.006895f,  0,   0xFF, APP_BRAKE_PRESSURE},       // bar(g)
+    };
+    TEST_ASSERT_EQUAL_UINT8(sizeof(spec) / sizeof(spec[0]), AN.count);
+    TEST_ASSERT_EQUAL_UINT8(AEMNET_FRAMES, AN.frames);
+    bool frameUsed[LAYOUT_MAX_FRAMES] = {false};
+    for (uint8_t i = 0; i < AN.count; i++) {
+        CanLayoutSignal s; canLayoutSignalAt(AN, i, s);
+        const char* name = getApplicationNameByIndex(s.app);
+        TEST_ASSERT_EQUAL_HEX32_MESSAGE(spec[i].id, canLayoutFrameId(AN, s.frame), name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].byte, s.startByte, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].len, s.length, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].sgn ? LAYOUT_SIGNED : 0, s.flags, name);   // big-endian
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(spec[i].scale * 2e-5f, spec[i].scale, s.scale, name);   // AEM rounds its factors
+        TEST_ASSERT_EQUAL_FLOAT_MESSAGE(spec[i].offset, s.offset, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].units, s.unitsIndex, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].app, s.app, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, s.instance, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(getApplicationExpectedMeasurementType(s.app), s.measurementType, name);
+        const long rawMax = (1L << (8 * s.length - (spec[i].sgn ? 1 : 0))) - 1;
+        TEST_ASSERT_TRUE_MESSAGE((double)s.rangeMax <= rawMax * (double)s.scale + s.offset + 1e-3, name);
+        frameUsed[s.frame] = true;
+    }
+    for (uint8_t f = 0; f < AN.frames; f++) TEST_ASSERT_TRUE_MESSAGE(frameUsed[f], "a frame with no signal");
+}
+
+static void test_aemnet_known_values(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    setInput(in[0], 1, APP_ENGINE_RPM, 3200);             // 8192 = 0x2000
+    setInput(in[1], 2, APP_THROTTLE_POSITION, 50);        // 32768 = 0x8000
+    setInput(in[2], 3, APP_INTAKE_AIR_TEMP, -10);
+    setInput(in[3], 4, APP_COOLANT_TEMP, 90);
+    setInput(in[4], 5, APP_VEHICLE_SPEED, 100);
+    setInput(in[5], 6, APP_PRIMARY_BATTERY, 13.8f);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A000, f));
+    static const uint8_t f0[8] = {0x20, 0x00, 0, 0, 0x80, 0x00, 0xF6, 90};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(f0, f, 8);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A003, f));
+    TEST_ASSERT_UINT16_WITHIN(1, 15907, (uint16_t)(f[2] << 8 | f[3]));
+    TEST_ASSERT_UINT16_WITHIN(1, 56212, (uint16_t)(f[6] << 8 | f[7]));
+    TEST_ASSERT_EQUAL_HEX8(0, f[0]);                      // lambda: not measured
+    // Oil and fuel are gauge pressure and MAP absolute, whatever the baro
+    clearInputs(in, MAX_INPUTS);
+    setInput(in[0], 1, APP_MAP_PRESSURE, 1.0f);           // 100.0 kPa
+    setInput(in[1], 2, APP_FUEL_PRESSURE, 4.0f);
+    setInput(in[2], 3, APP_OIL_PRESSURE, 3.0f);
+    setInput(in[3], 4, APP_BAROMETRIC_PRESSURE, 0.95f);   // (95 - 50) / 0.25
+    setInput(in[4], 5, APP_OIL_TEMP, 110);
+    setInput(in[5], 6, APP_TRANS_TEMP, -20);
+    setInput(in[6], 7, APP_BRAKE_PRESSURE, 68.95f);       // 10000
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A004, f, 1, 0.8f));
+    static const uint8_t f2[8] = {0x03, 0xE8, 0, 100, 75, 0, 0, 0};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(f2, f, 8);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A007, f));
+    static const uint8_t f3[8] = {0, 0, 0, 180, 0, 0, 160, 0};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(f3, f, 8);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A008, f));
+    TEST_ASSERT_EQUAL_UINT8(30, f[0]);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A009, f));
+    TEST_ASSERT_UINT16_WITHIN(1, 10000, (uint16_t)(f[0] << 8 | f[1]));
+}
+
+// A reading past a field's end stops there: the one-byte fields end early
+static void test_aemnet_clamps(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    setInput(in[0], 1, APP_COOLANT_TEMP, 140);            // the field ends at 127 degC
+    setInput(in[1], 2, APP_THROTTLE_POSITION, 100);       // and at 99.998 %
+    setInput(in[2], 3, APP_PRIMARY_BATTERY, 28);          // and at 16.09 V
+    setInput(in[3], 4, APP_OIL_PRESSURE, 12);             // and at 10.2 bar
+    setInput(in[4], 5, APP_OIL_TEMP, -60);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A000, f));
+    TEST_ASSERT_EQUAL_HEX8(0x7F, f[7]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, f[4]); TEST_ASSERT_EQUAL_HEX8(0xFF, f[5]);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A003, f));
+    TEST_ASSERT_EQUAL_HEX8(0xFF, f[6]); TEST_ASSERT_EQUAL_HEX8(0xFF, f[7]);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A004, f));
+    TEST_ASSERT_EQUAL_HEX8(0xFF, f[4]);
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A007, f));
+    TEST_ASSERT_EQUAL_HEX8(0, f[6]);
+}
+
+static void test_aemnet_no_data_and_frame_skip(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    TEST_ASSERT_EQUAL_UINT8(CAN_LAYOUT_ZERO_NO_DATA | CAN_LAYOUT_EXT_ID, AN.flags);
+    for (uint8_t i = 0; i < AN.frames; i++) TEST_ASSERT_FALSE(anFrame(in, canLayoutFrameId(AN, i), f));
+    setInput(in[0], 1, APP_OIL_TEMP, NAN);
+    memset(f, 0xAA, sizeof(f));
+    TEST_ASSERT_TRUE(anFrame(in, 0x01F0A007, f));
+    for (int i = 0; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0, f[i]);
+    TEST_ASSERT_FALSE(anFrame(in, 0x01F0A000, f));
+}
+
+// The 29-bit IDs reach the bus whole; only AEMNET asks for extended frames
+static void test_aemnet_pass_sends_29_bit_ids(void) {
+    LayoutPass p;
+    layoutPassInit(p, AN.frames, AN.baseId, AN.frameIds);
+    static std::vector<uint32_t> ids;
+    ids.clear();
+    LayoutIO io = {
+        [](void*, uint8_t, uint32_t id, const uint8_t*) { ids.push_back(id); return true; },
+        [](void*, uint8_t, uint8_t* out) { memset(out, 0, 8); return true; },
+        nullptr, nullptr };
+    layoutPassPace(p, 1000, 20, 0, io);
+    TEST_ASSERT_TRUE(layoutPassDrain(p, 0, io));
+    static const uint32_t want[] = {0x01F0A000, 0x01F0A003, 0x01F0A004, 0x01F0A007, 0x01F0A008, 0x01F0A009};
+    TEST_ASSERT_EQUAL_UINT32(6, ids.size());
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(want, ids.data(), 6);
+    const CanLayout* others[] = {&PREOBD_LAYOUT, &HALTECH_LAYOUT, &MEGASQUIRT_LAYOUT, &MAXXECU_LAYOUT};
+    for (const CanLayout* o : others) {
+        TEST_ASSERT_FALSE(o->flags & CAN_LAYOUT_EXT_ID);
+        for (uint8_t f = 0; f < o->frames; f++) TEST_ASSERT_TRUE(canLayoutFrameId(*o, f) <= 0x7FF);
+    }
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_map_pin_order_and_holes);
@@ -1118,6 +1266,11 @@ int main(int, char**) {
     RUN_TEST(test_maxxecu_fields_match_the_dbc);
     RUN_TEST(test_maxxecu_known_values);
     RUN_TEST(test_maxxecu_no_data_and_frame_skip);
+    RUN_TEST(test_aemnet_fields_match_the_document);
+    RUN_TEST(test_aemnet_known_values);
+    RUN_TEST(test_aemnet_clamps);
+    RUN_TEST(test_aemnet_no_data_and_frame_skip);
+    RUN_TEST(test_aemnet_pass_sends_29_bit_ids);
     RUN_TEST(test_pass_skips_frames_and_uses_frame_ids);
     return UNITY_END();
 }

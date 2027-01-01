@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#822 bench: an ECU broadcast output (MEGASQUIRT, MAXXECU) on the wire, checked against the maker's document.
+"""#822 bench: an ECU broadcast output (MEGASQUIRT, MAXXECU, AEMNET) on the wire, checked against the maker's document.
 
     python3 tools/bench/ecu_broadcast_bench.py <format> <preOBD port> <mega port>
 
@@ -20,7 +20,7 @@ SPEC below is copied from the maker's document, NOT from the firmware's table.
 Never sends SAVE: it re-imports the SYSTEM DUMP JSON it took at the start,
 checks the dump came back identical and leaves the board in RUN.
 """
-import copy, json, os, re, select, struct, sys, termios, time, tty
+import copy, json, os, re, select, sys, termios, time, tty
 
 # application: (value to inject in base units, [(CAN ID, first byte, raw value)])
 def f10(c): return round((c * 1.8 + 32) * 10)          # degC -> 0.1 degF
@@ -57,7 +57,25 @@ MX = {   # MaxxECU_Default_CAN_protocol_v1.3.dbc: little-endian
     "TRANS_TEMP":          (80,    [(0x540, 4, 800)]),
     "DIFF_TEMP":           (70,    [(0x540, 6, 700)]),
 }
-FORMATS = {"MEGASQUIRT": dict(spec=MS, order=">h"), "MAXXECU": dict(spec=MX, order="<h")}
+AEM = {   # AEMNet_170116_Public.pdf: 29-bit IDs, big-endian; a 4th item: a one-byte field
+    "ENGINE_RPM":          (3210,  [(0x01F0A000, 0, round(3210 / 0.39063))]),
+    "THROTTLE_POSITION":   (45.6,  [(0x01F0A000, 4, round(45.6 / 0.0015259))]),
+    "INTAKE_AIR_TEMP":     (-30,   [(0x01F0A000, 6, -30, 1)]),
+    "COOLANT_TEMP":        (90,    [(0x01F0A000, 7, 90, 1)]),
+    "VEHICLE_SPEED":       (100.8, [(0x01F0A003, 2, round(100.8 / 0.0062865))]),
+    "PRIMARY_BATTERY":     (13.82, [(0x01F0A003, 6, round(13.82 / 0.0002455))]),
+    "MAP_PRESSURE":        (0.987, [(0x01F0A004, 0, 987)]),               # 0.1 kPa absolute
+    "FUEL_PRESSURE":       (4.0,   [(0x01F0A004, 3, 100, 1)]),            # 0.04 bar gauge
+    "OIL_PRESSURE":        (3.0,   [(0x01F0A004, 4, 75, 1)]),
+    "BAROMETRIC_PRESSURE": (0.95,  [(0x01F0A007, 3, (95 - 50) * 4, 1)]),  # 0.25 kPa from 50 kPa
+    "OIL_TEMP":            (110,   [(0x01F0A007, 6, 110 + 50, 1)]),       # degC from -50
+    "TRANS_TEMP":          (80,    [(0x01F0A008, 0, 80 + 50, 1)]),
+    "BRAKE_PRESSURE":      (60.0,  [(0x01F0A009, 0, round(60 / 0.006895))]),
+}
+# tol: how far a two-byte raw value may be off. AEM prints its factors rounded
+# (0.39063 for 25600/65536), so the last bit of a large value depends on the rounding
+FORMATS = {"MEGASQUIRT": dict(spec=MS, order="big"), "MAXXECU": dict(spec=MX, order="little"),
+           "AEMNET": dict(spec=AEM, order="big", tol=1)}
 
 # application: (pin, sensor) for the temporary inputs, on pins nothing else uses on a Teensy 4.1
 RIG = {
@@ -67,6 +85,7 @@ RIG = {
     "BAROMETRIC_PRESSURE": ("A14", "GENERIC_BOOST"), "FUEL_PRESSURE": ("A15", "GENERIC_BOOST"),
     "TRANS_TEMP": ("A16", "VDO_120C_TABLE"), "COOLANT_TEMP": ("A2", None), "OIL_PRESSURE": ("A3", None),
     "OIL_TEMP": ("A4", None), "EGT": ("34", "MAX6675"), "DIFF_TEMP": ("A17", "VDO_120C_TABLE"),
+    "BRAKE_PRESSURE": ("A17", "GENERIC_BOOST"),   # no format carries both it and DIFF_TEMP
 }
 
 
@@ -109,7 +128,7 @@ def check(name, ok, detail=""):
         print("     " + str(detail).replace("\n", "\n     "))
 
 
-FRAME = re.compile(r"^([0-9A-F]{3})((?: [0-9A-F]{2}){8})\s*$")
+FRAME = re.compile(r"^([0-9A-F]{8}|[0-9A-F]{3})((?: [0-9A-F]{2}){8})\s*$")
 PASSES = re.compile(r"Passes sent: (\d+), skipped \(still leaving\): (\d+), unACKed \(dropped\): (\d+)")
 
 
@@ -156,9 +175,27 @@ def main():
     def expected(apps):
         out = {}
         for app in apps:
-            for fid, first, raw in fmt["spec"][app][1]:
-                struct.pack_into(fmt["order"], out.setdefault(fid, bytearray(8)), first, raw)
+            for fid, first, raw, *n in fmt["spec"][app][1]:
+                n = n[0] if n else 2
+                out.setdefault(fid, bytearray(8))[first:first + n] = (raw % (1 << 8 * n)).to_bytes(n, fmt["order"])
         return {k: bytes(v) for k, v in out.items()}
+
+    def matches(got, app):
+        """Every byte as the document has it; a two-byte field within fmt's tol."""
+        want, tol = expected([app]), fmt.get("tol", 0)
+        if got == want:
+            return True
+        if not tol or got.keys() != want.keys():
+            return False
+        for fid, first, raw, *n in fmt["spec"][app][1]:
+            if n:
+                continue
+            if abs(int.from_bytes(got[fid][first:first + 2], fmt["order"]) - raw) > tol:
+                return False
+            g = bytearray(got[fid])
+            g[first:first + 2] = want[fid][first:first + 2]
+            got = {**got, fid: bytes(g)}
+        return got == want
 
     show = lambda d: " ".join(f"{k:X}[{v.hex(' ')}]" for k, v in sorted(d.items()))
 
@@ -214,7 +251,7 @@ def main():
             cmd(f"SET {pin} ROUTE {oid} ENABLE")
             time.sleep(0.25)
             got, want = capture(0.8), expected([app])
-            check(f"2. {app} alone: {show(want)}", got == want, "got " + show(got))
+            check(f"2. {app} alone: {show(want)}", matches(got, app), "got " + show(got))
             if app == "OIL_PRESSURE":
                 # ---- 3. no data ----
                 cmd(f"TEST INJECT {pin} NAN")

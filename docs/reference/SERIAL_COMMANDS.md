@@ -559,7 +559,7 @@ link over BLE — are always there, take no routes and aren't added or deleted.
 
 ```
 OUTPUT LIST [JSON]                    # The outputs, their ids, and the built-ins (RUN ok)
-OUTPUT <id>                           # One output and the inputs routed to it (RUN ok); the CAN broadcasts (PREOBD, HALTECH, MEGASQUIRT, MAXXECU) add their signal map, bus load and skipped/unACKed counts
+OUTPUT <id>                           # One output and the inputs routed to it (RUN ok); the CAN broadcasts (PREOBD, HALTECH, MEGASQUIRT, MAXXECU, AEMNET) add their signal map, bus load and skipped/unACKed counts
 OUTPUT ADD <format> <transport> [INTERVAL <ms>] [LONG|WIDE]
 OUTPUT <id> ENABLE | DISABLE
 OUTPUT <id> INTERVAL <ms>             # RealDash 50-60000 ms (on BLE 100-60000), CSV 100-60000 ms (CSV on SD 1-60000 ms), the CAN broadcasts 20-60000 ms
@@ -592,6 +592,7 @@ stream to `SD`) is `OUTPUT DEL` and `OUTPUT ADD`.
 | `HALTECH` | `CAN1`–`CAN3` | Haltech's ECU broadcast, for gauges and dashes that listen to a Haltech ECU (every 20 ms by default; frames and rules in [HALTECH](../can/HALTECH.md)). Only on a 1 Mbit/s bus (`BUS CAN <bus> BAUDRATE 1000000`); otherwise as `PREOBD` |
 | `MEGASQUIRT` | `CAN1`–`CAN3` | MegaSquirt's CAN broadcast, for gauges and dashes with a MegaSquirt setting (every 50 ms by default; frames, and where oil pressure goes, in [MEGASQUIRT](../can/MEGASQUIRT.md)). Only on a 500 kbit/s bus; otherwise as `PREOBD` |
 | `MAXXECU` | `CAN1`–`CAN3` | MaxxECU's default CAN output (v1.3), for gauges and dashes with a MaxxECU setting (every 20 ms by default; frames in [MAXXECU](../can/MAXXECU.md)). Only on a 500 kbit/s bus; otherwise as `PREOBD` |
+| `AEMNET` | `CAN1`–`CAN3` | An AEM ECU's AEMnet frames, for gauges and dashes that read one (every 20 ms by default; frames in [AEMNET](../can/AEMNET.md)). Only on a 500 kbit/s bus; otherwise as `PREOBD` |
 | `ELM327` | `SERIAL1`–`SERIAL8`, or `BLE` | An ELM327 emulator for phone OBD apps (Torque, OBD Fusion). On a serial port it needs the port to itself; `BLE` needs the nRF coprocessor on a framed port |
 
 **One format per stream.** A stream can't tell formats apart, so two enabled
@@ -876,7 +877,7 @@ BUS CAN JSON                           # Live CAN status as JSON (works in RUN m
 BUS CAN <CAN1|CAN2|CAN3> ENABLE        # Bus on, normal (ACKs, may transmit)
 BUS CAN <CAN1|CAN2|CAN3> LISTEN        # Bus on, listen-only (never transmits)
 BUS CAN <CAN1|CAN2|CAN3> DISABLE       # Bus off (refused while CAN input or OBD uses it)
-BUS CAN <CAN1|CAN2|CAN3> BAUDRATE <bps>   # 125000, 250000, 500000 or 1000000 (refused under an enabled HALTECH output, which needs 1000000, or MEGASQUIRT or MAXXECU, which need 500000)
+BUS CAN <CAN1|CAN2|CAN3> BAUDRATE <bps>   # 125000, 250000, 500000 or 1000000 (refused under an enabled HALTECH output, which needs 1000000, or MEGASQUIRT, MAXXECU or AEMNET, which need 500000)
 BUS CAN <CAN1|CAN2|CAN3> INPUT ENABLE|DISABLE   # CAN input reads this bus (one bus at a time)
 BUS CAN POLL <ms>                      # CAN input asks the ECU at most this often, 50-1000 ms (default 50)
 BUS SERIAL                       # Show all serial port status
@@ -973,7 +974,7 @@ SCAN RESULTS JSON
 [{"canId":2024,"pid":5,"obd":true,"dataLength":1,"frames":201,"ageMs":4899,"data":"79"},{"canId":2024,"pid":12,"obd":true,"dataLength":2,"frames":200,"ageMs":4909,"data":"0F7C"}]
 
 BUS CAN JSON
-{"caps":{"buses":3,"baudrates":[125000,250000,500000,1000000],"maxScanResults":32,"scanMs":[1000,60000],"pollMs":[50,1000],"formats":["OBD","PREOBD","HALTECH","MEGASQUIRT","MAXXECU"]},"buses":[{"bus":0,"mode":"NORMAL","baudrate":500000,"state":"up","input":true,"obd":true,"pinsFree":true},{"bus":1,"mode":"OFF","baudrate":500000,"state":"off","input":false,"obd":false,"pinsFree":false},{"bus":2,"mode":"OFF","baudrate":500000,"state":"off","input":false,"obd":false,"pinsFree":true}],"input":{"bus":0,"running":true,"pollMs":50,"framesRx":1269,"lastFrameAgeMs":48,"poll":{"active":true,"backoff":false,"missStreak":0,"requests":1269,"answers":1269,"txFail":0}},"imports":[{"pin":192,"pinLabel":"CAN:0","sourceCanId":2024,"sourcePid":12,"dataOffset":0,"polled":true,"ageMs":48}]}
+{"caps":{"buses":3,"baudrates":[125000,250000,500000,1000000],"maxScanResults":32,"scanMs":[1000,60000],"pollMs":[50,1000],"formats":["OBD","PREOBD","HALTECH","MEGASQUIRT","MAXXECU","AEMNET"]},"buses":[{"bus":0,"mode":"NORMAL","baudrate":500000,"state":"up","input":true,"obd":true,"pinsFree":true},{"bus":1,"mode":"OFF","baudrate":500000,"state":"off","input":false,"obd":false,"pinsFree":false},{"bus":2,"mode":"OFF","baudrate":500000,"state":"off","input":false,"obd":false,"pinsFree":true}],"input":{"bus":0,"running":true,"pollMs":50,"framesRx":1269,"lastFrameAgeMs":48,"poll":{"active":true,"backoff":false,"missStreak":0,"requests":1269,"answers":1269,"txFail":0}},"imports":[{"pin":192,"pinLabel":"CAN:0","sourceCanId":2024,"sourcePid":12,"dataOffset":0,"polled":true,"ageMs":48}]}
 ```
 
 - `state` is `idle`, `listening` (`SCAN CAN`), `querying` (`SCAN PIDS`) or `done`. `scanId` increases with every `SCAN CAN` or `SCAN PIDS`, so a client can tell that someone else restarted the scan. `found` changes when a new result appears.
