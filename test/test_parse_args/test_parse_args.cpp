@@ -105,6 +105,7 @@ static void test_a_pin_the_board_lacks_is_refused(void) {
 static void test_virtual_slots(void) {
     TEST_ASSERT_EQUAL_UINT8(0xF0, pin("I2C:0"));   TEST_ASSERT_TRUE(valid);
     TEST_ASSERT_EQUAL_UINT8(0xFC, pin("i2c:12"));  TEST_ASSERT_TRUE(valid);
+    TEST_ASSERT_EQUAL_UINT8(0xC0, pin("Can:0"));   TEST_ASSERT_TRUE(valid);
     TEST_ASSERT_EQUAL_UINT8(0xDF, pin("CAN:31"));  TEST_ASSERT_TRUE(valid);
     TEST_ASSERT_EQUAL_UINT8(0xF0, pin("I2C"));     TEST_ASSERT_TRUE(valid);
     TEST_ASSERT_EQUAL_UINT8(0xC0, pin("can"));     TEST_ASSERT_TRUE(valid);

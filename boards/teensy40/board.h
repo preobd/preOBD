@@ -17,6 +17,9 @@
 // No HAS_BUILTIN_SD: the 4.0 has no built-in slot. SD logging stays off unless
 // an external card is wired (set SD_PIN in wiring.ini → resolve.h enables it).
 
+// Free, but a poor choice: a client offers it last, with the reason (SYSTEM PINS JSON, #817)
+#define BOARD_CAUTION_PINS     { 13, "On-board LED" }
+
 // ===== FEATURE CAPABILITY (what this board CAN do) =====
 // Declared by presence: a board that can't simply omits the line. Never 0.
 // boards/resolve.h turns each of these into the INCLUDE_* flag src/ tests.

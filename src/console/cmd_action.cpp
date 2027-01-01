@@ -131,8 +131,9 @@ static FLASHMEM int actionAdd(int argc, const char* const* argv) {
 
     bool validPin = false;
     uint8_t target = parsePin(argv[3], &validPin);
+    if (!validPin) return 1;   // parsePin() said why
     // A relay needs a real GPIO: parsePin() also accepts virtual pins (I2C, CAN)
-    if (!validPin || !boardHasPin(target)) {
+    if (!boardHasPin(target)) {
         msg.control.println(FTXT("ERROR: invalid target pin"));
         return 1;
     }

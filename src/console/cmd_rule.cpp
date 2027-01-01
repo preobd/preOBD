@@ -342,10 +342,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
 
     bool validPin = false;
     uint8_t pin = parsePin(argv[2], &validPin);
-    if (!validPin) {
-        msg.control.println(FTXT("ERROR: invalid input pin"));
-        return 1;
-    }
+    if (!validPin) return 1;   // parsePin() said why
     if (getInputByPin(pin) == nullptr) {
         msg.control.println(FTXT("ERROR: no input configured on that pin (SET it first)"));
         return 1;

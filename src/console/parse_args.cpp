@@ -87,7 +87,7 @@ FLASHMEM uint8_t parsePin(const char* pinStr, bool* isValid) {
     }
 
     // Handle "I2C:n" format for referencing existing I2C sensors (e.g., "I2C:0", "I2C:1")
-    if (strncmp(pinStr, "I2C:", 4) == 0 || strncmp(pinStr, "i2c:", 4) == 0) {
+    if (strncasecmp(pinStr, "I2C:", 4) == 0) {
         uint16_t i2cIndex;
         if (!parseUint(pinStr + 4, 0xFFFF, &i2cIndex)) return refusePin(pinStr, isValid);
 
@@ -134,7 +134,7 @@ FLASHMEM uint8_t parsePin(const char* pinStr, bool* isValid) {
     }
 
     // Handle "CAN:n" format for referencing existing CAN sensors (e.g., "CAN:0", "CAN:1")
-    if (strncmp(pinStr, "CAN:", 4) == 0 || strncmp(pinStr, "can:", 4) == 0) {
+    if (strncasecmp(pinStr, "CAN:", 4) == 0) {
         uint16_t canIndex;
         if (!parseUint(pinStr + 4, 0xFFFF, &canIndex)) return refusePin(pinStr, isValid);
 

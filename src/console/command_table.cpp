@@ -1020,12 +1020,7 @@ int cmd_test(int argc, const char* const* argv) {
         }
         bool pinOk = false;
         uint8_t pin = parsePin(argv[2], &pinOk);
-        if (!pinOk) {
-            msg.control.print(FTXT("ERROR: invalid pin '"));
-            msg.control.print(argv[2]);
-            msg.control.println(FTXT("'"));
-            return 1;
-        }
+        if (!pinOk) return 1;   // parsePin() said why
         Input* in = requireInput(pin);   // prints standard error if unconfigured
         if (!in) return 1;
         float v = atof(argv[3]);

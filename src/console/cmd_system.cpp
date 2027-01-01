@@ -20,6 +20,7 @@
 #include "../buses/pinctrl/board_pins.h"     // the analog pins the DIAG PINS sweep walks (#570)
 #include "../buses/pinctrl/pin_label.h"      // DIAG INPUTS prints I2C:0, not 240 (#746)
 #include "diag_classify.h"
+#include "pins_json.h"
 #include "../sensors/drivers/environmental/bme280.h"   // why a BME280 reads NaN (#746)
 #include "../config/system_config.h"
 #include "../config/json_config.h"
@@ -99,9 +100,19 @@ static int system_status(int argc, const char* const* argv, int /*tokenIndex*/) 
 // Per-pin detail lives at `INFO <pin>`; the old `SYSTEM PINS <pin>` shape
 // duplicated INFO and was retired in the grammar redesign (#189).
 static int system_pins(int argc, const char* const* argv, int /*tokenIndex*/) {
-    (void)argv;
+    if (argc == 3 && streq_P(argv[2], PSTR("JSON"))) {
+#if SUPPORTS_JSON_EXPORT
+        msg.control.println();
+        writePinsJson(msg.control);
+        msg.control.println();
+        return 0;
+#else
+        msg.control.println(FTXT("ERROR: JSON export not supported on this platform"));
+        return 1;
+#endif
+    }
     if (argc != 2) {
-        msg.control.println(FTXT("ERROR: SYSTEM PINS takes no arguments"));
+        msg.control.println(FTXT("ERROR: SYSTEM PINS takes only JSON"));
         msg.control.println(FTXT("  Use 'INFO <pin>' for per-pin detail"));
         return 1;
     }
@@ -1475,7 +1486,8 @@ static const char PSTR_SYS_UPDATE[] PROGMEM = "UPDATE";
 static const char PSTR_HELP_SYS_STATUS[] PROGMEM =
     "  SYSTEM STATUS                 Show all global configuration";
 static const char PSTR_HELP_SYS_PINS[] PROGMEM =
-    "  SYSTEM PINS                   Show all pin allocations (use INFO <pin> for per-pin detail)";
+    "  SYSTEM PINS                   Show all pin allocations (use INFO <pin> for per-pin detail)\n"
+    "  SYSTEM PINS JSON              Every digital pin, open or what holds it, as JSON";
 static const char PSTR_HELP_SYS_DUMP[] PROGMEM =
     "  SYSTEM DUMP                   Complete configuration dump (human-readable)\n"
     "  SYSTEM DUMP JSON              Export active configuration as JSON\n"

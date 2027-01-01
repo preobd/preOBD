@@ -19,6 +19,14 @@
 #define PROFILE_HAS_NATIVE_CAN 1     // integrated FlexCAN; verify_profile_libs skips MCP2515
 #define HAS_BUILTIN_SD         1     // built-in microSD slot (resolves to SD_PIN=254 BUILTIN_SDCARD)
 
+// Free, but a poor choice: a client offers them last, with the reason (SYSTEM PINS JSON, #817)
+#define BOARD_CAUTION_PINS     { 13, "On-board LED" }, \
+    { 42, "SD card slot" }, { 43, "SD card slot" }, { 44, "SD card slot" }, \
+    { 45, "SD card slot" }, { 46, "SD card slot" }, { 47, "SD card slot" }, \
+    { 48, "Memory chip pads" }, { 49, "Memory chip pads" }, { 50, "Memory chip pads" }, \
+    { 51, "Memory chip pads" }, { 52, "Memory chip pads" }, { 53, "Memory chip pads" }, \
+    { 54, "Memory chip pads" }
+
 // ===== FEATURE CAPABILITY (what this board CAN do) =====
 // Declared by presence: a board that can't simply omits the line. Never 0.
 // boards/resolve.h turns each of these into the INCLUDE_* flag src/ tests.

@@ -29,6 +29,9 @@
 #define BOARD_RESERVED_PINS    2, 3, 4, 7, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38
 #define BOARD_RESERVED_NAME    "Feather on-board"
 
+// Free, but a poor choice: a client offers them last, with the reason (SYSTEM PINS JSON, #817)
+#define BOARD_CAUTION_PINS     { 13, "On-board LED" }, { 22, "Battery sense" }   // 22 = A6, VDIV
+
 // On-board NeoPixel (D8 = PC0, not on the header): the RGB status LED.
 // resolve.h turns this into INCLUDE_LED; don't wire RGB_PIN_R/G/B as well.
 #define RGB_NEOPIXEL_PIN       8

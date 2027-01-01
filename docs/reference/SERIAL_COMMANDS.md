@@ -1314,6 +1314,7 @@ SYSTEM DUMP              # Show complete system dump (all subsystems)
 SYSTEM DUMP JSON         # Export active configuration as JSON (copy/paste)
 SYSTEM DUMP REGISTRY JSON  # Export firmware catalogs as JSON (Teensy/ESP32 only)
 SYSTEM PINS              # Show all pin allocations (diagnostic)
+SYSTEM PINS JSON         # Every digital pin, open or what holds it (Teensy/ESP32/STM32 only)
 INFO <pin>               # Query one pin (e.g., A0, CAN:0)
 ```
 
@@ -1339,6 +1340,17 @@ run, then ask.
 **SYSTEM DUMP JSON** exports the active user configuration as JSON (inputs, system settings) for backup/restore.
 
 **SYSTEM DUMP REGISTRY JSON** exports the firmware's compile-time catalogs (available applications, sensors, units, etc.) as a single JSON object. Equivalent to calling all `LIST … JSON` commands in one round-trip.
+
+**SYSTEM PINS JSON** lists every pin with digital I/O, for a client that offers
+one for a digital sensor or a relay. `state` is `open`, `input` or `in_use`, and
+`by` names what holds it. An open pin may also have a `busRole` (a bus signal it
+can carry) or a `caution` (why it is a poor choice). It doesn't touch the pins,
+so it can't tell whether something is wired to one:
+```json
+[{"pin":4,"label":"4","state":"in_use","by":"User Button"},
+ {"pin":13,"label":"13","state":"open","busRole":"SPI0 SCK","caution":"On-board LED"},
+ {"pin":16,"label":"A2","state":"input","by":"Engine Coolant Temperature"}]
+```
 
 **SYSTEM PINS** lists every pin the firmware holds, by category. Each entry in
 the pin registry (`Registry: N`) appears exactly once; inputs are counted

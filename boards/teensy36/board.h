@@ -12,6 +12,11 @@
 #define PROFILE_HAS_NATIVE_CAN 1     // integrated FlexCAN
 #define HAS_BUILTIN_SD         1     // built-in microSD slot (resolves to SD_PIN=254 BUILTIN_SDCARD)
 
+// Free, but a poor choice: a client offers them last, with the reason (SYSTEM PINS JSON, #817)
+#define BOARD_CAUTION_PINS     { 13, "On-board LED" }, \
+    { 58, "SD card slot" }, { 59, "SD card slot" }, { 60, "SD card slot" }, \
+    { 61, "SD card slot" }, { 62, "SD card slot" }, { 63, "SD card slot" }
+
 // ===== FEATURE CAPABILITY (what this board CAN do) =====
 // Declared by presence: a board that can't simply omits the line. Never 0.
 // boards/resolve.h turns each of these into the INCLUDE_* flag src/ tests.

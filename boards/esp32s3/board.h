@@ -26,6 +26,12 @@
 #define BOARD_RESERVED_PINS    26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
 #define BOARD_RESERVED_NAME    "Module flash/PSRAM"
 
+// Free, but a poor choice: a client offers them last, with the reason
+// (SYSTEM PINS JSON, #817). RELAY_CONTROL.md has the same list.
+#define BOARD_CAUTION_PINS \
+    { 0, "Start-up pin" }, { 3, "Start-up pin" }, { 45, "Start-up pin" }, { 46, "Start-up pin" }, \
+    { 19, "USB" }, { 20, "USB" }, { 43, "Boot messages" }, { 44, "Boot messages" }
+
 // On-board RGB pixel (WS2812): the status LED. GPIO38 on the DevKitC-1 v1.1,
 // the current board (benched, #708). The v1.0 had it on GPIO48 (the core's
 // PIN_NEOPIXEL still says 48), so a v1.0 unit sets -D RGB_NEOPIXEL_PIN=48 in
