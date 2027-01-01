@@ -273,14 +273,14 @@
 
   .status-item span {
     font-size: 17px;
-    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
     font-weight: 500;
     color: var(--brand);
     line-height: 1.2;
   }
 
   .status-item .status-nrf { font-size: 13px; line-height: 1.4; word-break: break-all; }   /* a long build string */
-  .status-live { font-size: 11px; font-family: var(--mono); color: var(--dim); }
+  .status-live { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); }
   .status-live.config { color: var(--yellow); }
   #configHeld .health-text { font-size: 14px; font-weight: 600; color: var(--yellow); }
 
@@ -986,7 +986,7 @@
   .ctl-rule-radio input { width: auto; }
 
   /* ── CAN bus panel ─────────────────────────────────────────── */
-  .status-item .can-sub { font-size: 11px; font-family: var(--mono); color: var(--dim); line-height: 1.3; }
+  .status-item .can-sub { font-size: 12px; font-weight: 400; color: var(--dim); line-height: 1.3; }
   .status-item span.can-warn { color: var(--yellow); }
   .status-item span.can-bad  { color: var(--red); }
   .can-notice {
@@ -994,6 +994,14 @@
     background: rgba(184,134,11,0.10); border: 1px solid rgba(184,134,11,0.3); color: #6b4d00;
   }
   .can-notice b { font-weight: 600; }
+  #updText { margin: 0; font-size: 13px; line-height: 1.5; }
+  #updBar { accent-color: var(--brand); }
+  #updFile { font-family: var(--sans); font-size: 13px; color: var(--dim); max-width: 100%; }
+  #updFile::file-selector-button {
+    font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--text);
+    background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px;
+    padding: 7px 13px; margin-right: 10px; cursor: pointer;
+  }
   #unsavedBar {
     position: sticky; top: 64px; z-index: 50;   /* under the page header */
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -1205,7 +1213,7 @@
       <button class="panel-collapse-btn" id="btnUpdateToggle" title="Collapse firmware update">▲</button>
     </div>
     <div class="panel-body" style="padding:12px">
-      <p id="updText" style="margin:0"></p>
+      <p id="updText"></p>
       <progress id="updBar" max="100" style="display:none;width:100%;margin-top:10px"></progress>
       <div id="updNotice" class="can-notice" style="display:none;margin-top:10px"></div>
       <div id="updPick" style="margin-top:10px">
