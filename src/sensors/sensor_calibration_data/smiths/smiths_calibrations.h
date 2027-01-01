@@ -22,21 +22,29 @@
 // Smiths TT6811: gauge sender for MG, Triumph TR4/TR6, Austin-Healey, Mini
 // Electrical: single-wire NTC, body-grounded, drives Smiths temperature gauge
 // Resistance decreases with temperature (NTC characteristic)
-// Valid range: 70–120°C (6 points, 10°C steps)
-// Source: Published Smiths specification sheet; confirmed across multiple sources
-// Bias: SENSOR_BIAS_LOW_Z (100Ω) — sender range 30–128Ω
+// Valid range: 2.5–120°C
+// Source, 70–120°C: Published Smiths specification sheet; confirmed across multiple sources
+// Source, below 70°C: a parts seller's figures for the Unipart GTR101, the same
+//   sender: 2090Ω at 2.5°C, 234 at 52, 149 at 65 (classiccarpartsaustralia.com.au).
+//   Its figures from 75 to 99°C agree with the Smiths ones to 0.7°C. The points in
+//   between follow the usual NTC law; nothing was published from 2.5 to 52°C.
+// Bias: SENSOR_BIAS_LOW_Z (100Ω) — sender range 30–2090Ω
 static const float smiths_tt6811_resistance[] PROGMEM = {
-    128.0,  92.0,  70.0,  50.0,  38.0,  30.0
+    2090.0, 1836.6, 1427.9, 1119.9,  885.6,  705.9,  566.9,
+     458.5,  373.4,  306.0,  252.3,  234.0,  210.2,  176.5,
+     149.0,  128.0,   92.0,   70.0,   50.0,   38.0,   30.0
 };
 static const float smiths_tt6811_temperature[] PROGMEM = {
-     70.0,  80.0,  90.0, 100.0, 110.0, 120.0
+       2.5,    5.0,   10.0,   15.0,   20.0,   25.0,   30.0,
+      35.0,   40.0,   45.0,   50.0,   52.0,   55.0,   60.0,
+      65.0,   70.0,   80.0,   90.0,  100.0,  110.0,  120.0
 };
 
 static const PROGMEM ThermistorLookupCalibration smiths_tt6811_temp_cal = {
     .bias_resistor = SENSOR_BIAS_LOW_Z,
     .resistance_table = smiths_tt6811_resistance,
     .temperature_table = smiths_tt6811_temperature,
-    .table_size = 6
+    .table_size = 21
 };
 
 // ===== SMITHS TT4201 COOLANT TEMP SENDER (JAGUAR E-TYPE) =====

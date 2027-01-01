@@ -174,6 +174,7 @@ A sender puts the pin above 2.6V when its resistance is more than about 3.7 time
 | VDO 120°C | Above about 35°C |
 | VDO 150°C | Above about 47°C (at 29°C it reads about 19°C) |
 | VDO 200°C cylinder head | Above about 70°C |
+| Smiths TT6811 (Mini, MG, Triumph) | Above about 40°C |
 | GM EFI | Above about 0°C |
 | Bosch NTC M12 | Above about −10°C |
 | Jeep Renix CTS | Above about 0°C |

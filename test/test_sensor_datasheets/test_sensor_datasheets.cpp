@@ -212,6 +212,14 @@ static void test_jeep_renix(void) {
     checkCurve("Renix", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &renix_cts_cal, pts, 0.8f);
 }
 
+// Smiths' own points, and a seller's figures for the GTR101, the same sender
+static void test_smiths_tt6811(void) {
+    static const Pt smiths[] = {{70,128},{80,92},{90,70},{100,50},{110,38},{120,30}};
+    static const Pt gtr101[] = {{2.5f,2090},{52,234},{65,149},{75.5f,108},{82.3f,86},{84.3f,81},{99,52}};
+    checkCurve("TT6811", readThermistorLookup, CAL_THERMISTOR_TABLE, &smiths_tt6811_temp_cal, smiths, 0.01f);
+    checkCurve("GTR101", readThermistorLookup, CAL_THERMISTOR_TABLE, &smiths_tt6811_temp_cal, gtr101, 0.8f);
+}
+
 static void test_psi_senders_read_bar(void) {
     static const Pt thin[] = {{80,9},{60,14},{40,23},{20,33},{0,70}};
     static const Pt deep[] = {{80,33.5f},{60,67},{40,103},{20,153},{0,240}};
@@ -234,6 +242,7 @@ int main(int, char**) {
     RUN_TEST(test_vdo_fuel_level);
     RUN_TEST(test_jeep_40);
     RUN_TEST(test_jeep_renix);
+    RUN_TEST(test_smiths_tt6811);
     RUN_TEST(test_psi_senders_read_bar);
     RUN_TEST(test_mpx4250ap);
     RUN_TEST(test_mpx5700ap);

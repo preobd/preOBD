@@ -52,7 +52,7 @@ static const char PSTR_NTC_BETA_LABEL[] PROGMEM = "Generic NTC (custom Beta equa
 // Smiths (British classics)
 static const char PSTR_SMITHS_TT6811_TEMP[] PROGMEM = "SMITHS_TT6811_TEMP";
 static const char PSTR_SMITHS_TT6811_TEMP_LABEL[] PROGMEM = "Smiths TT6811 Coolant Temp (MG/Triumph/Austin-Healey)";
-static const char PSTR_SMITHS_TT6811_TEMP_DESC[] PROGMEM = "Smiths TT6811 gauge sender. 6 data points, 70-120\xC2\xB0""C. 100\xCE\xA9 bias.";
+static const char PSTR_SMITHS_TT6811_TEMP_DESC[] PROGMEM = "Smiths TT6811 / GTR101 gauge sender. 2.5-120\xC2\xB0""C. 100\xCE\xA9 bias.";
 static const char PSTR_SMITHS_TT4201_TEMP[] PROGMEM = "SMITHS_TT4201_TEMP";
 static const char PSTR_SMITHS_TT4201_TEMP_LABEL[] PROGMEM = "Smiths TT4201 Coolant Temp (Jaguar E-Type)";
 static const char PSTR_SMITHS_TT4201_TEMP_DESC[] PROGMEM = "Smiths TT4201 gauge sender. 6 data points, 30-110\xC2\xB0""C. 100\xCE\xA9 bias.";
@@ -123,7 +123,7 @@ static const char PSTR_GENERIC_TEMP_LINEAR_LABEL[] PROGMEM = "0.5-4.5V linear (-
              MEASURE_TEMPERATURE, CAL_THERMISTOR_BETA, nullptr, SENSOR_READ_INTERVAL_MS, -40.0, 150.0, 0x1F61, PIN_ANALOG, REF_NONE) \
     /* Smiths (British classics) */ \
     X_SENSOR(PSTR_SMITHS_TT6811_TEMP, PSTR_SMITHS_TT6811_TEMP_LABEL, PSTR_SMITHS_TT6811_TEMP_DESC, readThermistorLookup, nullptr, \
-             MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &smiths_tt6811_temp_cal, SENSOR_READ_INTERVAL_MS, 70.0, 120.0, 0x5FA9, PIN_ANALOG, REF_NONE) \
+             MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &smiths_tt6811_temp_cal, SENSOR_READ_INTERVAL_MS, 2.5, 120.0, 0x5FA9, PIN_ANALOG, REF_NONE) \
     X_SENSOR(PSTR_SMITHS_TT4201_TEMP, PSTR_SMITHS_TT4201_TEMP_LABEL, PSTR_SMITHS_TT4201_TEMP_DESC, readThermistorLookup, nullptr, \
              MEASURE_TEMPERATURE, CAL_THERMISTOR_TABLE, &smiths_tt4201_temp_cal, SENSOR_READ_INTERVAL_MS, 30.0, 110.0, 0x43A0, PIN_ANALOG, REF_NONE) \
     X_SENSOR(PSTR_SMITHS_GTR104_TEMP, PSTR_SMITHS_GTR104_TEMP_LABEL, PSTR_SMITHS_GTR104_TEMP_DESC, readThermistorSteinhart, nullptr, \
