@@ -13,33 +13,23 @@
 #include "../../sensor_library.h"
 #include "../../../core/message_api.h"
 #include "../../../core/log_tags.h"
+#include "rpm_window.h"
 
-// ===== GLOBAL VARIABLES FOR RPM CALCULATION =====
-// These must be global to be accessed by the ISR
+// ===== PULSE WINDOW =====
 
-volatile unsigned long rpm_pulse_count = 0;
-volatile unsigned long rpm_last_time = 0;
-volatile unsigned long rpm_pulse_interval = 0;
-unsigned long rpm_calc_time = 0;
+// Shared by the ISR and readWPhaseRPM(), which takes it with interrupts off.
+// Not volatile: only touched inside the ISR or between noInterrupts() and
+// interrupts(), which are compiler barriers.
+static RpmWindow rpmWindow = {0, 0, {0, 0}, RPM_NO_GAP_LIMIT, 0, 1, 0, false};
 
 // ===== INTERRUPT SERVICE ROUTINE =====
 
 /**
- * RPM pulse interrupt service routine
- *
- * Called on each rising edge of the W-phase signal.
- * Measures time between pulses and applies debouncing.
+ * RPM pulse interrupt service routine, on each rising edge of the W-phase
+ * signal. Debounces, counts, and times whole crank turns (rpm_window.h).
  */
 void rpmPulseISR() {
-    unsigned long now = micros();
-    unsigned long interval = now - rpm_last_time;
-
-    // Debounce: ignore pulses faster than 100 µs (600,000 RPM equivalent)
-    if (interval > 100) {
-        rpm_pulse_interval = interval;
-        rpm_pulse_count++;
-        rpm_last_time = now;
-    }
+    rpmWindowEdge(rpmWindow, micros());
 }
 
 // ===== INITIALIZATION =====
@@ -53,6 +43,9 @@ void rpmPulseISR() {
  */
 void initWPhaseRPM(Input* ptr) {
     pinMode(ptr->pin, INPUT);
+    noInterrupts();
+    rpmWindowReset(rpmWindow, rpmWindow.pulsesPerTurn, micros());
+    interrupts();
     attachInterrupt(digitalPinToInterrupt(ptr->pin), rpmPulseISR, RISING);
     msg.debug.info(TAG_SENSOR, "RPM sensing on pin %d for %s", ptr->pin, ptr->abbrName);
 }
@@ -73,7 +66,7 @@ void releaseWPhaseRPM(Input* ptr) {
 /**
  * Read W-Phase RPM
  *
- * Calculates engine RPM from alternator W-phase pulse timing.
+ * Averages alternator W-phase pulses over the last two crank turns (#733).
  * Accounts for alternator poles and pulley ratio.
  *
  * @param ptr  Pointer to Input structure to store RPM reading
@@ -83,7 +76,7 @@ void releaseWPhaseRPM(Input* ptr) {
  * 2. Preset calibration (PROGMEM) - from sensor library
  * 3. Default fallback - 12-pole alternator, 3:1 pulley ratio
  *
- * Formula: Engine_RPM = (60,000,000 / (interval × pulses_per_rev × pulley_ratio)) × calibration_mult
+ * Formula: Engine_RPM = (60,000,000 / (average interval × pulses_per_rev × pulley_ratio)) × calibration_mult
  */
 void readWPhaseRPM(Input *ptr) {
     // Get calibration parameters
@@ -132,37 +125,40 @@ void readWPhaseRPM(Input *ptr) {
     // Accounts for both alternator pulses and pulley ratio
     float calibration_factor = pulses_per_rev * pulley_ratio;
 
-    // Atomic snapshot — 32-bit reads are not atomic on AVR; ARM is fine without guards
-    #ifdef __AVR__
-    noInterrupts();
-    #endif
-    unsigned long interval = rpm_pulse_interval;
-    unsigned long lastTime = rpm_last_time;
-    #ifdef __AVR__
-    interrupts();
-    #endif
+    uint16_t pulses_per_turn = rpmPulsesPerTurn(calibration_factor);
 
-    // Timeout check using micros() consistently with the ISR
-    if (micros() - lastTime > (unsigned long)timeout_ms * 1000UL) {
+    // Snapshot the window. It has several fields, so every board needs the guard.
+    noInterrupts();
+    if (rpmWindow.pulsesPerTurn != pulses_per_turn) {
+        rpmWindowReset(rpmWindow, pulses_per_turn, micros());  // calibration changed
+    }
+    RpmWindow window = rpmWindow;
+    interrupts();
+
+    // micros() after the snapshot, so the gap can't underflow (#275).
+    uint32_t gap = micros() - window.lastEdge;
+
+    if (gap > (unsigned long)timeout_ms * 1000UL) {
+        // Forget the stopped window: the next pulse starts a new one, and
+        // lastEdge can't look recent again when micros() wraps (71 min).
+        noInterrupts();
+        if (rpmWindow.running && rpmWindow.lastEdge == window.lastEdge) {
+            rpmWindowReset(rpmWindow, pulses_per_turn, micros());
+        }
+        interrupts();
         ptr->value = 0;
         return;
     }
+    if (!window.running) return;  // no pulse yet: keep the reading until the timeout
 
-    // Calculate ENGINE RPM from pulse interval
-    // Formula: Engine_RPM = (60,000,000 / (interval × pulses_per_rev × pulley_ratio)) × calibration_mult
+    float interval = rpmWindowInterval(window);
     if (interval > 0) {
-        float engine_rpm = (60000000.0 / (interval * calibration_factor)) * calibration_mult;
-
-        // Validate range
-        if (engine_rpm >= min_rpm && engine_rpm <= max_rpm) {
-            // Apply simple smoothing filter
-            if (!isnan(ptr->value) && ptr->value > 0) {
-                ptr->value = (ptr->value * 0.8) + (engine_rpm * 0.2);
-            } else {
-                ptr->value = engine_rpm;
-            }
-        } else {
-            ptr->value = NAN;  // Out of range
-        }
+        noInterrupts();
+        // Not on a window the ISR has just restarted: this limit is the old one's.
+        if (rpmWindow.turns >= window.turns) rpmWindow.gapLimit = rpmGapLimit(interval);
+        interrupts();
     }
+
+    ptr->value = rpmWindowRead(window, gap, 60000000.0f / calibration_factor * calibration_mult,
+                               min_rpm, max_rpm, ptr->value);
 }

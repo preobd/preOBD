@@ -257,6 +257,11 @@ SAVE
 - `min` - Minimum valid RPM (default 100)
 - `max` - Maximum valid RPM (default 8000)
 
+**What the reading is:** the average over the last two engine turns, worked out from
+the poles and pulley ratio. An engine speeds up on each firing stroke and slows down
+between them; averaging whole cycles leaves that out, so idle reads steady while a real
+change in speed still shows. If idle jumps around, check the poles and ratio first.
+
 **Examples:**
 ```
 # 12-pole, 3:1 ratio (default)

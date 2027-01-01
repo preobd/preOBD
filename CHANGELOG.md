@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SYSTEM PINS JSON`: every digital pin, whether it is open and what holds it
 
 ### Changed
+- Alternator (W-phase) RPM is averaged over two engine turns: steadier at idle and quicker to follow the revs
 - Web console: improvements and bug fixes
 - Teensy and Feather STM32F405: startup is 2 s faster when no computer is connected over USB, as in a car. With a computer it still waits up to 3 s for a terminal
 
