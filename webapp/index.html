@@ -4710,6 +4710,7 @@ const UPD_FATAL = {
   15: 'The device did not understand the request.',
   16: 'The device could not back up its current firmware, so it will not install the new one.',
 };
+const UPD_HELD = 'Another device sent this update and is still connected. Install it from there, or disconnect that device first.';
 const UPD_BUSY = 'Another device is sending an update to this board. Try again in a minute.';
 const UPD_RELINK_MS = 180000;             // give up reconnecting after this long
 const UPD_NO_LINK_MS = 12000;
@@ -4914,6 +4915,9 @@ async function updInstall() {
   renderUpdate();
   let prior = null, config = false, started = false;
   try {
+    // The nRF answers only the device that sent the file: we couldn't follow the install
+    const held = await updAsk(job, UPD_OP.QUERY, null, 2000);
+    if (held && held.state === 0xFF && held.code === UPD_CODE.BUSY) throw new Error(UPD_HELD);
     prior = await readDeviceMode();
     config = true;
     await sendChecked('CONFIG');
