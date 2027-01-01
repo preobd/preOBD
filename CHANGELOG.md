@@ -7,22 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Web console: a Settings panel for default units, sea-level pressure and the display type, and a button to restart the device
-- Web console: an Outputs panel to add and remove outputs, turn them on or off and set how often they send
-- Web console: a Firmware update panel for the Feather's `feather_f405_ota` build: sends `firmware.ota` over Bluetooth through the nRF52840, carries on after a dropped connection, and installs it
-
 ### Changed
-- Web console: System Status shows the build number and the full board name, warns when the device is left in CONFIG mode, and also appears on an HM-10 or the ESP32-S3's own Bluetooth; the input and action counts are gone
-- Web console: the input, rule and action forms offer "Apply only" (gone at the next restart) and "Apply & save", an input edit goes to the device from its own form, and one bar saves or discards everything not saved yet
-- Web console: the quick buttons under the terminal now check sensors, alarms, pins and overall status
+- Web console: improvements and bug fixes
 
 ### Fixed
-- Web console: importing a file no longer fails now and then while another page or app is connected to the device
-- Web console: a reply that got lost, possible with two phones or browsers connected, left the page stuck until you reconnected
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
-- Web console on Android: a command sent while another was going out could be lost and leave the page stuck, and reconnecting soon after a disconnect could hang
-- Web console: "Unsaved" shows whenever a restart would lose changes, including ones made from another device or before you connected
 
 ## [0.19.0-beta] - 2026-12-23
 

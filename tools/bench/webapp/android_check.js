@@ -1,7 +1,9 @@
 // The webapp in Chrome on an Android phone, over its own Bluetooth: a setting,
 // an output, and a firmware sent while commands run; then the install.
-//   node android_check.js <ble name> <firmware.ota> config|send|install [shot.png]
+//   node android_check.js <ble name> <firmware.ota> config|forms|send|install [shot.png]
 // `config` SAVEs a changed unit and puts it back: start with nothing unsaved.
+// `forms` needs a first input whose alarm has an upper limit; it SAVEs only what
+// is saved already, and restarts the board.
 // `send` leaves the firmware staged; `install` REPLACES the board's firmware.
 const phone = require('./webapp_android.js'), { openAndroid } = phone;
 const [name, file, what, shot] = process.argv.slice(2);
@@ -11,7 +13,7 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
   const b = await openAndroid(name, { files: { 'firmware.ota': file } }), T = Date.now();
   const sec = () => ((Date.now() - T) / 1000).toFixed(0) + ' s';
   const val = (sel, v) => b.run(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-  const idle = async () => { await new Promise(r => setTimeout(r, 300)); await b.wait('!outUi.busy && !cmdPending && !cmdQueue.length && !document.getElementById("btnSettingsSave").disabled', 30000); };
+  const idle = async () => { await new Promise(r => setTimeout(r, 300)); await b.wait('!outUi.busy && !applying && !settling && !restarting && configWriteDepth === 0 && !cmdPending && !cmdQueue.length && !document.getElementById("btnSettingsSave").disabled', 30000); };
   const cfg = () => b.run('JSON.stringify([originalConfig.system, originalConfig.inputs, originalConfig.rules, originalConfig.actions])');
   const before = await cfg();
   if (await b.run('hasUnsaved()')) throw new Error('the board has unsaved changes; save or revert them first');
@@ -33,8 +35,56 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     })()`);
     ok('a command that cannot be sent fails, and the next one works', /could not be sent/.test(r[0]) && r[1], r);
     if (id >= 0) { await b.click(`button[data-out=del][data-id="${id}"]`); await idle(); }
-    await b.click('#btnRevert'); await new Promise(r => setTimeout(r, 1500)); await idle();
+    await b.click('#btnDiscard'); await new Promise(r => setTimeout(r, 1500)); await idle();
     ok('output removed, everything as it was', await cfg() === before && !await b.run('hasUnsaved()'));
+  } else if (what === 'forms') {
+    const max = () => b.run('originalConfig.inputs[0].alarm.max'), bar = () => b.run('getComputedStyle(document.getElementById("unsavedBar")).display !== "none"');
+    const was = await max(), pause = ms => new Promise(r => setTimeout(r, ms));
+    const edit = async (v, how) => { await b.click('#inputsTbody [data-action=edit]'); await val('#edAlarmMax', String(v)); await b.click(`#inputEditor [data-apply=${how}]`); await idle(); };
+    const discard = async () => { await b.click('#btnDiscard'); await idle(); };
+    await edit(was + 5, 'only');
+    ok('Apply only: live, and the unsaved bar shows', await max() === was + 5 && await bar(), [await max(), await bar()]);
+    await b.run('document.getElementById("inputsTbody").scrollIntoView({ block: "center" })'); await pause(300);
+    ok('the bar stays in view and fits', await b.run('(() => { const r = document.getElementById("unsavedBar").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })()'));
+    if (shot) await b.shot(shot);
+    await discard();
+    ok('Discard: as it was', await cfg() === before && !await bar());
+    await edit(was, 'save');
+    ok('Apply & save: no bar', await cfg() === before && !await bar());
+
+    await b.run('openAddEditor()'); await val('#edPin', '0'); await b.click('#inputEditor [data-apply=only]'); await idle();
+    ok('a refused input says so in its form', await b.run('/in use/.test(document.querySelector("#inputEditor .form-error").textContent)') && await cfg() === before);
+    await b.run('closeEditor()'); if (await bar()) await discard();
+
+    const rule = await b.run('originalConfig.rules.find(r => r.input === originalConfig.inputs[0].pin).id');
+    await b.click('#inputsTbody [data-action=edit]');
+    await b.run(`openRuleForm(${rule})`);
+    await val(await b.run('document.getElementById("ruCond").value === "OUTSIDE" ? "#ruHi" : "#ruLo"'), String(was + 7));
+    await b.click('#ctlForm [data-apply=only]'); await idle();
+    await val('#edObdPid', '0x0F'); await b.click('#inputEditor [data-apply=only]'); await idle();
+    ok('a form left open keeps the new alarm limit', await max() === was + 7, await max());
+    await discard();
+
+    // An import, then one another client talks into
+    const imp = async spoil => {
+      await b.run(`(() => { const c = structuredClone(originalConfig), m = ${was + 9}; c.inputs[0].alarm.max = m; for (const r of c.rules) if (r.input === c.inputs[0].pin) r.limitHi = m;
+        if (${spoil}) { const real = txChar; let n = -1; txChar = new Proxy(real, { get: (t, k) => k === 'writeValueWithoutResponse' ? async d => {
+          if (/^JSON IMPORT/.test(new TextDecoder().decode(d))) n = 0; else if (n >= 0) n++;
+          await t.writeValueWithoutResponse(d);
+          if (n === 10) { txChar = real; await t.writeValueWithoutResponse(ENCODER.encode('BUS CAN JSON\\n')); } } : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }); }
+        const d = new DataTransfer(); d.items.add(new File([JSON.stringify(c)], 'c.json')); const f = document.getElementById('importFile'); f.files = d.files; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      const t = Date.now(); await pause(800); await b.wait('!document.getElementById("importFile").disabled', 40000); await idle();
+      return Date.now() - t;
+    };
+    let ms = await imp(false); ok(`import: live, not saved (${ms} ms)`, await max() === was + 9 && await bar(), [await max(), await b.run('output.innerText.slice(-300)')]);
+    await discard();
+    ms = await imp(true); ok(`a spoiled import is sent again (${ms} ms)`, await max() === was + 9 && await b.run('/Sending it again/.test(output.innerText)'), [await max(), await b.run('output.innerText.slice(-300)')]);
+    await discard();
+
+    const t = Date.now(); await b.run('restartDevice()'); await pause(300);
+    await b.wait('txChar && !restarting && !cmdPending && !cmdQueue.length', 30000); await idle();
+    ok(`restart, and back in RUN (${Date.now() - t} ms)`, await b.run('readDeviceMode()') === 'RUN' && await cfg() === before && !await b.run('document.getElementById("btnRestart").disabled'));
+    if (shot) { await b.run('scrollTo(0, 0)'); await pause(300); await b.shot(shot.replace('.png', '_top.png')); await b.run('document.getElementById("updatePanel").scrollIntoView({ block: "center" })'); await pause(300); await b.shot(shot.replace('.png', '_upd.png')); }
   } else if (what === 'send') {
     if (await b.run('!!upd.info.staged')) { await b.click('#btnUpdDiscard'); await b.wait('upd.info && !upd.info.staged && !cmdPending', 10000); }
     await b.run(`(async () => { const d = new DataTransfer(); d.items.add(new File([await (await fetch('firmware.ota')).arrayBuffer()], 'firmware.ota'));

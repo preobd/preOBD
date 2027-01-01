@@ -75,7 +75,7 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     }, busy);
     const lost = await install(false);
     ok('an install without an answer puts the board back in RUN', lost.mode === 'RUN' && /No answer/.test(lost.error), lost);
-    const held = await install(true);
+    const held = await install(true);   // takes 35 s: a device that left is held 30 s
     ok('an update another device holds is refused before anything is sent', !held.sent.length && /nother device/.test(held.error), held);
     await p.evaluate(() => sendChecked('RUN'));
 

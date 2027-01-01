@@ -28,7 +28,8 @@ exports.openAndroid = async (name, { files = {} } = {}) => {
   let tab;
   for (let i = 0; !tab && i < 40; i++) {
     await sleep(250);
-    tab = (await (await fetch(`http://127.0.0.1:${dt}/json/list`)).json()).find(t => t.url.startsWith(url));
+    const tabs = await fetch(`http://127.0.0.1:${dt}/json/list`).then(r => r.json()).catch(() => []);   // Chrome may still be starting
+    tab = tabs.find(t => t.url.startsWith(url));
   }
   if (!tab) throw new Error('the tab did not open: is the phone unlocked?');
   const ws = new WebSocket(tab.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/, `ws://127.0.0.1:${dt}`));
