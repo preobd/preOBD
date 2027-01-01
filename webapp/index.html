@@ -1453,12 +1453,38 @@ async function connect() {
     });
 
     device.addEventListener('gattserverdisconnected', onDisconnected);
-    await openLink();
+    try { await openLinkTimed(); }
+    catch (err) {
+      if (!err.timedOut) throw err;
+      appendInfo('No answer. Trying once more...');
+      await sleep(LINK_CLEAR_MS);
+      await openLinkTimed();
+    }
   } catch (err) {
     if (err.name !== 'NotFoundError') {  // User cancelled scan
       appendErr('Connection failed: ' + err.message);
     }
   }
+}
+
+// openLink() with an end. Android keeps the radio link ~4 s after a disconnect;
+// reconnecting inside that, Chrome can leave startNotifications() pending
+// forever (every time, on a Pixel 8). So wait it out there first; if it still
+// hangs, drop the link and let the caller try again.
+const LINK_OPEN_MS = 15000;
+const LINK_CLEAR_MS = 5000;
+let linkDownAt = 0;
+async function openLinkTimed() {
+  const dev = device;
+  const clear = linkDownAt + LINK_CLEAR_MS - Date.now();
+  if (clear > 0 && /Android/.test(navigator.userAgent)) await sleep(clear);
+  let timer;
+  const late = new Promise((_, rej) => {
+    timer = setTimeout(() => rej(Object.assign(new Error('the device did not answer'), { timedOut: true })), LINK_OPEN_MS);
+  });
+  try { await Promise.race([openLink(), late]); }
+  catch (e) { try { dev.gatt.disconnect(); } catch (_) { /* not connected */ } throw e; }
+  finally { clearTimeout(timer); }
 }
 
 // Connect to the chosen device and load it. Also how a firmware update comes
@@ -1585,6 +1611,8 @@ function disconnect() {
 }
 
 function onDisconnected() {
+  gattTail = Promise.resolve();
+  linkDownAt = Date.now();
   setConnected(false);
   appendInfo('Disconnected.');
   txChar = null;
@@ -1771,8 +1799,21 @@ function onRxData(event) {
   }
 }
 
-async function sendText(cmd, quiet) {
-  if (!txChar) return;
+// One Bluetooth operation at a time: Android refuses a write while another is
+// out (a firmware transfer keeps one out almost always). One that never ends
+// lets the next go after 5 s.
+let gattTail = Promise.resolve();
+function gatt(op) {
+  const run = gattTail.then(op);
+  gattTail = Promise.race([run.catch(() => {}), sleep(5000)]);
+  return run;
+}
+
+// Resolves false if the command could not be sent.
+function sendText(cmd, quiet) { return gatt(() => sendTextNow(cmd, quiet)); }
+
+async function sendTextNow(cmd, quiet) {
+  if (!txChar) return false;
   const text = cmd + '\n';
   if (!quiet) appendCmd(cmd);
 
@@ -1781,17 +1822,19 @@ async function sendText(cmd, quiet) {
   const chunkSize = 200;  // Conservative; most MTUs allow 247+
   for (let i = 0; i < data.length; i += chunkSize) {
     const chunk = data.slice(i, i + chunkSize);
-    try {
-      await txChar.writeValueWithoutResponse(chunk);
-    } catch (e) {
+    for (let tries = 1; ; tries++) {
+      if (!txChar) return false;
       try {
-        await txChar.writeValue(chunk);
-      } catch (e2) {
-        appendErr('Write failed: ' + e2.message);
-        return;
+        try { await txChar.writeValueWithoutResponse(chunk); }
+        catch (e) { await txChar.writeValue(chunk); }   // HM-10 clones without the other kind
+        break;
+      } catch (e) {
+        if (tries >= 5) { appendErr('Write failed: ' + e.message); return false; }
+        await sleep(60);
       }
     }
   }
+  return true;
 }
 
 function sendCommand() {
@@ -1801,8 +1844,9 @@ function sendCommand() {
   if (cmdHistory.length > 50) cmdHistory.pop();
   historyIdx = -1;
   cmdInput.value = '';
-  inflight.push({ direct: true, at: Date.now(), cmd });
-  sendText(cmd);
+  const entry = { direct: true, at: Date.now(), cmd };
+  inflight.push(entry);
+  sendText(cmd).then(sent => { if (!sent) dropInflight(entry); });
 }
 
 function handleInputKey(e) {
@@ -2530,7 +2574,7 @@ async function writeActionCommand(id, cmd) {
                          // host action-write gate rejects a mismatch)
   dv.setUint8(1, id);    // actionId — selects the target Action
   dv.setUint8(10, cmd);  // command (the only writable field)
-  await actionChar.writeValueWithResponse(buf);
+  await gatt(() => actionChar.writeValueWithResponse(buf));
   // Wait for the confirmation notify to redraw with the truth.
 }
 
@@ -3285,7 +3329,7 @@ setInterval(() => {
 const KEEPALIVE_MS = 20000;
 setInterval(() => {
   if (device && device.gatt && device.gatt.connected && framedMode && txChar) {
-    txChar.writeValueWithoutResponse(new Uint8Array([0x00])).catch(() => {
+    gatt(() => txChar.writeValueWithoutResponse(new Uint8Array([0x00]))).catch(() => {
       /* a failed keepalive is harmless: the next tick retries, and a truly
          dead link surfaces via gattserverdisconnected anyway */
     });
@@ -3403,8 +3447,9 @@ function sendHeld(cmd) {
     pendingReject = reject;
     pendingQuiet = false;
     pendingHold = false;
-    inflight.push({ direct: false, at: Date.now(), cmd });
-    sendText(cmd);
+    const entry = { direct: false, at: Date.now(), cmd };
+    inflight.push(entry);
+    sendText(cmd).then(sent => { if (!sent) failPending(entry, resolve, reject); });
   });
 }
 
@@ -3412,6 +3457,21 @@ function sendHeld(cmd) {
 // failed, or the held command errored). A no-op if nothing is in flight.
 function releaseHeldSlot() {
   if (cmdPending && !pendingResolve) { cmdPending = false; drainQueue(); }
+}
+
+function dropInflight(entry) {
+  const at = inflight.indexOf(entry);
+  if (at >= 0) inflight.splice(at, 1);
+}
+
+// A command that never went out gets no reply: fail it and let the next one go
+function failPending(entry, resolve, reject) {
+  if (pendingResolve !== resolve) return;
+  dropInflight(entry);
+  pendingResolve = pendingReject = null;
+  pendingQuiet = pendingHold = cmdPending = false;
+  reject(new Error('The command could not be sent. Try again.'));
+  drainQueue();
 }
 
 function drainQueue() {
@@ -3422,8 +3482,9 @@ function drainQueue() {
   pendingReject = reject;
   pendingQuiet = quiet;
   pendingHold = hold;
-  inflight.push({ direct: false, at: Date.now(), cmd });
-  sendText(cmd, quiet);
+  const entry = { direct: false, at: Date.now(), cmd };
+  inflight.push(entry);
+  sendText(cmd, quiet).then(sent => { if (!sent) failPending(entry, resolve, reject); });
   if (noReply) setTimeout(() => {
     if (pendingResolve !== resolve) return;   // it was refused, or we disconnected
     beginRestart();
@@ -3474,10 +3535,10 @@ async function sendRaw(text) {
   for (let i = 0; i < data.length; i += chunkSize) {
     const chunk = data.slice(i, i + chunkSize);
     try {
-      await txChar.writeValueWithoutResponse(chunk);
+      await gatt(() => txChar.writeValueWithoutResponse(chunk));
     } catch(e) {
       try {
-        await txChar.writeValue(chunk);
+        await gatt(() => txChar.writeValue(chunk));
       } catch(e2) {
         throw new Error('BLE write failed at byte ' + i + ': ' + e2.message);
       }
@@ -4029,7 +4090,7 @@ async function sendChecked(cmd) {
 async function readDeviceMode() {
   if (!statusChar) return null;
   try {
-    const val = await statusChar.readValue();
+    const val = await gatt(() => statusChar.readValue());
     if (val.byteLength < 32) return null;
     if (val.getUint32(0, true) !== 0x704F4244) return null;  // "pOBD" magic
     return val.getUint8(5) === 0 ? 'CONFIG' : 'RUN';
@@ -4676,7 +4737,7 @@ async function updWrite(job, char, bytes, reply) {
   for (let tries = 0; ; tries++) {
     updCheck(job);
     try {
-      return await (reply ? char.writeValueWithResponse(bytes) : char.writeValueWithoutResponse(bytes));
+      return await gatt(() => reply ? char.writeValueWithResponse(bytes) : char.writeValueWithoutResponse(bytes));
     } catch (e) {
       if (tries >= 20) throw e;           // "GATT operation already in progress": a command is going out
       await sleep(50);
@@ -4705,11 +4766,8 @@ async function updEnsureLink(job) {
     if (Date.now() > giveUp) throw new Error('The connection did not come back. Connect again and send the same file: it carries on from where it stopped.');
     updShow('Connection lost. Reconnecting…', upd.pct);
     await sleep(1500);
-    let timer;
-    try {
-      await Promise.race([openLink(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 25000); })]);
-    } catch (e) { try { device.gatt.disconnect(); } catch (_) { /* not connected */ } }
-    clearTimeout(timer);
+    try { await openLinkTimed(); }
+    catch (e) { if (e.timedOut) await sleep(LINK_CLEAR_MS); }
     if (!upd.ctrl) continue;
     job.relinked = true;
     if (upd.installing) restarting = true;   // keep holding other commands
@@ -4725,13 +4783,13 @@ function updShow(text, pct) {
 async function updTransfer(job, img) {
   const total = img.length;
   let s;
-  for (const end = Date.now() + 45000; ; ) {   // the nRF holds our place 30 s if we come back as "another" device
+  for (const end = Date.now() + 45000; ; ) {   // the nRF holds a transfer 30 s for the client that left, and a phone can come back as "another" one
     s = job.begun ? await updAsk(job, UPD_OP.QUERY) : null;
     if (s && (s.state === UPD_STATE.STAGED || s.state === UPD_STATE.BACKUP_READY)) return updBackup(job, s);   // a BEGIN would drop it
     s = await updAsk(job, UPD_OP.BEGIN, img.subarray(0, UPD_HEAD), 5000);
     if (s && (s.code === UPD_CODE.OK || s.code === UPD_CODE.RESUME)) break;
     if (s && UPD_FATAL[s.code]) throw new Error(UPD_FATAL[s.code]);
-    if (s && s.code === UPD_CODE.BUSY && !job.begun) throw new Error(UPD_BUSY);
+    if (s && s.code === UPD_CODE.BUSY) updShow('Waiting for an earlier transfer to be released…', upd.pct);
     if (Date.now() > end) throw new Error(s ? UPD_BUSY : 'The device did not answer. Try again.');
     await sleep(2000);
   }
@@ -4817,7 +4875,7 @@ async function updSend() {
     appendInfo('New firmware is on the device, ready to install.');
   } catch (e) {
     upd.error = e.message;
-    if (job.cancel && upd.ctrl) { try { await upd.ctrl.writeValueWithResponse(new Uint8Array([UPD_OP.ABORT])); await sleep(500); } catch (_) { /* Discard is still there */ } }
+    if (job.cancel && upd.ctrl) { try { await gatt(() => upd.ctrl.writeValueWithResponse(new Uint8Array([UPD_OP.ABORT]))); await sleep(500); } catch (_) { /* Discard is still there */ } }
   }
   upd.job = null;
   updShow('');

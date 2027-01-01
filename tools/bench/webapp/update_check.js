@@ -52,7 +52,7 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     console.log('     ' + b.dialogs.at(-1).replace(/\n/g, '\n     '));
   } else {
     const drops = [];
-    if (what === 'install-drop') { await send(img); await done(110000); }
+    if (what === 'install-drop') { await send(img); await done(150000); if (await notice()) console.log('     ' + await notice()); }
     ok('a staged firmware is offered after a fresh connect', await p.isVisible('#btnUpdInstall'), await text());
     if (shot) await p.locator('#updatePanel').screenshot({ path: shot });
     const cfg = () => p.evaluate(() => JSON.stringify([originalConfig.system, originalConfig.inputs, originalConfig.rules, originalConfig.actions]));

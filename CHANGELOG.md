@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
+- Web console on Android: a command sent while another was going out could be lost and leave the page stuck, and reconnecting soon after a disconnect could hang
 - Web console: "Unsaved" shows whenever a restart would lose changes, including ones made from another device or before you connected
 
 ## [0.19.0-beta] - 2026-12-23
