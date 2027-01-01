@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: a Firmware update panel for the Feather's `feather_f405_ota` build: sends `firmware.ota` over Bluetooth through the nRF52840, carries on after a dropped connection, and installs it
 
 ### Fixed
+- nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
 - Web console: "Unsaved" shows whenever a restart would lose changes, including ones made from another device or before you connected
 
 ## [0.19.0-beta] - 2026-12-23

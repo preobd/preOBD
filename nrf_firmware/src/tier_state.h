@@ -5,6 +5,7 @@
 //   DISCONNECTED -> (BLE connect)    -> PINGING (emit 0xFF frame, 2s timer)
 //   PINGING      -> (0xFF frame in)  -> FRAMED
 //   PINGING      -> (timeout)        -> TRANSPARENT
+//   TRANSPARENT  -> (valid frame in) -> PINGING (#777)
 //   TRANSPARENT|FRAMED -> (disconnect) -> DISCONNECTED
 //
 // While PINGING, behavior toward the host is intentionally inert (no text
@@ -29,6 +30,10 @@ void tierStateOnDisconnect();
 
 // Notify on a decoded ping frame received from the host (type 0xFF).
 void tierStateOnPingFrame();
+
+// A CRC-valid frame arrived while TRANSPARENT: the host speaks framed after all
+// (it was off when we asked). Ignored in any other mode.
+void tierStateOnFrameInTransparent();
 
 // Ask for a host resync outside the negotiation window (#435). Called from
 // the Extended Service CCCD callbacks (BLE event task) whenever a central

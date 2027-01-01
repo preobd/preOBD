@@ -94,6 +94,18 @@ void tierStateOnPingFrame() {
     // FRAMED mode. We don't renegotiate mid-session today.
 }
 
+// #777: the host was off or restarting for the whole ping window (a firmware
+// install takes ~20 s), and here it is, speaking framed. Ask again. One window
+// per frame seen, so a chance match in a transparent host's text costs 2 s.
+void tierStateOnFrameInTransparent() {
+    if (g_mode != MODE_TRANSPARENT) return;
+    g_mode = MODE_PINGING;
+    g_pingRetries = 0;
+    g_pingStartMs = millis();
+    sendPing();
+    TIER_LOG("host frame while transparent -- pinging again");
+}
+
 void tierStatePoll() {
     if (g_mode == MODE_PINGING &&
         (millis() - g_pingStartMs) >= kPingTimeoutMs) {

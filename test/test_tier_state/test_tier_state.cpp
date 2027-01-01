@@ -203,6 +203,43 @@ static void test_resync_ping_dropped_when_transparent(void) {
     TEST_ASSERT_EQUAL_INT(0, g_pingsWritten);
 }
 
+// #777: the host was off for the whole budget (a firmware install), then came
+// back sending frames. The link must recover without a reconnect.
+static void test_frame_while_transparent_renegotiates(void) {
+    tierStateOnConnect();
+    tierStateOnPingFrame();
+    tierStateOnDisconnect();
+    tierStateOnConnect();
+    for (uint8_t i = 0; i <= kRetries; ++i) advance(kPing);
+    TEST_ASSERT_FALSE(tierStateIsPinging());    // gave up: transparent
+
+    g_pingsWritten = 0;
+    tierStateOnFrameInTransparent();
+    TEST_ASSERT_TRUE(tierStateIsPinging());
+    TEST_ASSERT_EQUAL_INT(1, g_pingsWritten);
+    tierStateOnPingFrame();
+    TEST_ASSERT_TRUE(tierStateIsFramed());
+
+    tierStateOnFrameInTransparent();            // nothing to do once framed
+    TEST_ASSERT_TRUE(tierStateIsFramed());
+    TEST_ASSERT_EQUAL_INT(1, g_pingsWritten);
+}
+
+// A chance match in a transparent host's text costs one ping and one window.
+static void test_unanswered_ping_after_a_frame_goes_back_to_transparent(void) {
+    tierStateOnConnect();
+    advance(kPing);
+    g_pingsWritten = 0;
+    tierStateOnFrameInTransparent();
+    advance(kPing);
+    TEST_ASSERT_FALSE(tierStateIsPinging());
+    TEST_ASSERT_FALSE(tierStateIsFramed());
+    TEST_ASSERT_EQUAL_INT(1, g_pingsWritten);
+    tierStateOnDisconnect();
+    tierStateOnFrameInTransparent();            // nobody connected: ignored
+    TEST_ASSERT_FALSE(tierStateIsPinging());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_host_answers_ping_resolves_framed);
@@ -212,5 +249,7 @@ int main(int, char**) {
     RUN_TEST(test_retry_budget_resets_per_connect);
     RUN_TEST(test_exhausted_budget_forgets_the_host_was_framed);
     RUN_TEST(test_resync_ping_dropped_when_transparent);
+    RUN_TEST(test_frame_while_transparent_renegotiates);
+    RUN_TEST(test_unanswered_ping_after_a_frame_goes_back_to_transparent);
     return UNITY_END();
 }

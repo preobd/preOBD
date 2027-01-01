@@ -585,7 +585,7 @@ void uartBridgePoll() {
 
     // Abandon a half-received frame whose remaining bytes never came, so the
     // decoder is hunting SYNC again before the next real frame arrives.
-    if ((framed || pinging || !connected) && frameDecoderMidFrame(g_decoder) &&
+    if (frameDecoderMidFrame(g_decoder) &&
         (millis() - g_decoderLastByteMs) >= kDecoderGapMs) {
         frameDecoderReset(g_decoder);
     }
@@ -628,6 +628,15 @@ void uartBridgePoll() {
             // NEED_MORE / RESYNCING: continue silently. Bytes outside a
             // frame boundary are protocol noise and intentionally dropped.
             continue;
+        }
+
+        // Watch for a framed host that was off when we pinged it (#777).
+        g_decoderLastByteMs = millis();
+        if (frameFeedByte(g_decoder, static_cast<uint8_t>(b), g_frame) == FRAME_READY) {
+            g_rxLen = 0;            // the frame's own bytes, not text
+            g_rxNotifyMask = 0;
+            tierStateOnFrameInTransparent();
+            break;                  // the next poll reads in the new mode
         }
 
         // Tier 1 path (Phase 1 behavior).
