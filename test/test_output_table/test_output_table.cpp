@@ -235,6 +235,30 @@ static void test_can_id_overlap(void) {
         TEST_ASSERT_FALSE(outputCanIdsOverlap(o, FMT_MEGASQUIRT));
     }
     TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_MEGASQUIRT, FMT_MEGASQUIRT));
+    // MAXXECU owns 0x520-0x540 (9 IDs): the same
+    static const OutputFormat beside[] = {FMT_OBD, FMT_PREOBD, FMT_HALTECH, FMT_MEGASQUIRT};
+    for (OutputFormat o : beside) {
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(FMT_MAXXECU, o));
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(o, FMT_MAXXECU));
+    }
+    TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_MAXXECU, FMT_MAXXECU));
+}
+
+static void test_maxxecu_format_table(void) {
+    TEST_ASSERT_EQUAL(FMT_MAXXECU, parseOutputFormat("maxxecu"));
+    TEST_ASSERT_EQUAL_STRING("MAXXECU", outputFormatName(FMT_MAXXECU));
+    TEST_ASSERT_TRUE(outputFormatBuilt(FMT_MAXXECU));
+    TEST_ASSERT_TRUE(outputFormatPaced(FMT_MAXXECU));
+    TEST_ASSERT_TRUE(outputFormatIsLayout(FMT_MAXXECU));
+    TEST_ASSERT_TRUE(outputFormatSendsCan(FMT_MAXXECU));
+    TEST_ASSERT_EQUAL_UINT16(20, outputIntervalDefault(FMT_MAXXECU, OT_CAN1));
+    TEST_ASSERT_EQUAL_UINT16(20, outputIntervalMin(FMT_MAXXECU, OT_CAN1));
+    TEST_ASSERT_FALSE(outputTransportAllowed(FMT_MAXXECU, OT_USB));
+    TEST_ASSERT_EQUAL_UINT8(8, (uint8_t)FMT_MAXXECU);   // stored: appended, never renumbered
+    for (uint8_t b = CAN_BAUD_125K; b < NUM_CAN_BAUDS; b++) {
+        systemConfig.buses.can[2].baudIndex = b;
+        TEST_ASSERT_EQUAL(b == CAN_BAUD_500K, outputCanRateFits(FMT_MAXXECU, OT_CAN1 + 2, systemConfig));
+    }
 }
 
 static void test_megasquirt_format_table(void) {
@@ -322,6 +346,7 @@ int main(int, char**) {
     RUN_TEST(test_haltech_format_table);
     RUN_TEST(test_haltech_needs_a_1mbit_bus);
     RUN_TEST(test_megasquirt_format_table);
+    RUN_TEST(test_maxxecu_format_table);
     RUN_TEST(test_preobd_format_table);
     RUN_TEST(test_add_takes_the_lowest_free_id);
     RUN_TEST(test_a_full_table_takes_nothing);

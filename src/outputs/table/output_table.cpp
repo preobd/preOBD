@@ -155,7 +155,8 @@ bool outputFormatBuilt(OutputFormat format) {
 #if INCLUDE_CAN_LAYOUTS
     case FMT_PREOBD:   return true;
     case FMT_HALTECH:
-    case FMT_MEGASQUIRT: return true;
+    case FMT_MEGASQUIRT:
+    case FMT_MAXXECU:  return true;
 #endif
     default:           return false;
     }
@@ -220,7 +221,8 @@ bool outputTransportAllowed(OutputFormat format, uint8_t t) {
 #if INCLUDE_CAN_LAYOUTS
     case FMT_PREOBD:
     case FMT_HALTECH:
-    case FMT_MEGASQUIRT: return k == OTK_CAN;
+    case FMT_MEGASQUIRT:
+    case FMT_MAXXECU:  return k == OTK_CAN;
 #endif
     default:           return false;
     }
@@ -245,6 +247,7 @@ uint16_t outputIntervalMin(OutputFormat format, uint8_t transport) {
     if (format == FMT_PREOBD) return 20;   // 9 frames (34 signals): ~40% of a 125 kbit/s bus
     if (format == FMT_HALTECH) return 20;  // 11 frames: ~6% of its 1 Mbit/s bus (Haltech's fastest is 50 Hz)
     if (format == FMT_MEGASQUIRT) return 20;  // 12 frames: ~13% of its 500 kbit/s bus (an MS3's rate)
+    if (format == FMT_MAXXECU) return 20;  // 9 frames: ~10% of its 500 kbit/s bus (MaxxECU's fastest is 50 Hz)
 #endif
     if (format == FMT_REALDASH) return transport == OT_BLE ? 100 : 50;
     if (format == FMT_CSV) return transport == OT_SD ? 1 : 100;
@@ -256,6 +259,7 @@ uint16_t outputIntervalDefault(OutputFormat format, uint8_t transport) {
     if (format == FMT_PREOBD) return 100;
     if (format == FMT_HALTECH) return 20;  // 50 Hz, Haltech's rate for RPM and MAP (decision 1)
     if (format == FMT_MEGASQUIRT) return 50;  // 20 Hz, an MS2's rate (#822)
+    if (format == FMT_MAXXECU) return 20;  // 50 Hz, MaxxECU's rate for RPM and MAP
 #endif
     if (format == FMT_REALDASH) return REALDASH_INTERVAL_MS;
     if (format == FMT_CSV) return transport == OT_SD ? SD_LOG_INTERVAL_MS : SERIAL_CSV_INTERVAL_MS;
@@ -283,6 +287,7 @@ const char* outputFormatName(OutputFormat format) {
     case FMT_PREOBD:   return "PREOBD";
     case FMT_HALTECH:  return "HALTECH";
     case FMT_MEGASQUIRT: return "MEGASQUIRT";
+    case FMT_MAXXECU:  return "MAXXECU";
 #endif
     default:           return "NONE";
     }
@@ -298,6 +303,7 @@ OutputFormat parseOutputFormat(const char* s) {
     if (strcasecmp(s, "PREOBD") == 0)   return FMT_PREOBD;
     if (strcasecmp(s, "HALTECH") == 0)  return FMT_HALTECH;
     if (strcasecmp(s, "MEGASQUIRT") == 0) return FMT_MEGASQUIRT;
+    if (strcasecmp(s, "MAXXECU") == 0)  return FMT_MAXXECU;
 #endif
     return FMT_NONE;
 }

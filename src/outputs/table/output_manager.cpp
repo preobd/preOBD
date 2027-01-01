@@ -10,7 +10,7 @@
  *                              transport, every `interval` ms
  *   CSV on SD                  one; output_sdlog.cpp owns its cadence
  *   OBD                        one; attaches to its CAN bus (output_can.cpp)
- *   PREOBD, HALTECH, MEGASQUIRT push CAN frames from a layout (can_layout_output.cpp)
+ *   PREOBD, the ECU broadcasts push CAN frames from a layout (can_layout_output.cpp)
  *   ELM327 on a serial port    one; binds the port (output_elm327.cpp)
  *   ELM327 on BLE              one; the framed link's 0x30 channel (elm327_framed.cpp)
  *   the alarm                  built in, no record (systemConfig.alarmEnabled)
@@ -109,6 +109,7 @@ static FLASHMEM bool startOutput(uint8_t id) {
     case FMT_PREOBD:
     case FMT_HALTECH:
     case FMT_MEGASQUIRT:
+    case FMT_MAXXECU:
         running = canLayoutStart(id);
         break;
 #endif
@@ -161,7 +162,8 @@ static FLASHMEM void stopOutput(uint8_t id) {
 #if INCLUDE_CAN_LAYOUTS
     case FMT_PREOBD:
     case FMT_HALTECH:
-    case FMT_MEGASQUIRT: canLayoutStop(id); break;
+    case FMT_MEGASQUIRT:
+    case FMT_MAXXECU: canLayoutStop(id); break;
 #endif
 #if INCLUDE_ELM327
     case FMT_ELM327:

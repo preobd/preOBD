@@ -4520,6 +4520,7 @@ const OUTPUT_FORMATS = {
   PREOBD:   { label: 'preOBD CAN messages',   on: ['can'],              min: () => 20 },
   HALTECH:  { label: 'Haltech CAN messages',  on: ['can'],              min: () => 20, baud: 1000000 },
   MEGASQUIRT: { label: 'MegaSquirt CAN messages', on: ['can'],          min: () => 20, baud: 500000 },
+  MAXXECU:  { label: 'MaxxECU CAN messages',  on: ['can'],              min: () => 20, baud: 500000 },
 };
 const OUTPUT_INTERVAL_MAX = 60000;
 const outUi = { running: null, form: false, busy: false, error: '' };   // running: Map id -> bool, null = unknown

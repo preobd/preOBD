@@ -25,6 +25,11 @@ extern const uint16_t HALTECH_FRAME_IDS[HALTECH_FRAMES];   // PROGMEM
 #define MEGASQUIRT_FRAMES 12
 extern const uint16_t MEGASQUIRT_FRAME_IDS[MEGASQUIRT_FRAMES];   // PROGMEM
 
+// MAXXECU (MaxxECU default CAN output protocol v1.3): the frames preOBD can
+// fill (layout_maxxecu.cpp's frame index)
+#define MAXXECU_FRAMES 9
+extern const uint16_t MAXXECU_FRAME_IDS[MAXXECU_FRAMES];   // PROGMEM
+
 // A layout format's frame count (0 for a format that isn't a layout) and frame f's ID
 uint8_t  layoutFormatFrames(uint8_t format);
 uint16_t layoutFormatFrameId(uint8_t format, uint8_t f);

@@ -44,7 +44,7 @@ bus at any other rate, and `BUS CAN <bus> BAUDRATE` won't move the rate while a
 The [gauge-network rules of `PREOBD`](README.md#gauge-network-not-car-network)
 apply as they are: it is refused on the bus CAN input reads and on a `LISTEN`
 bus, and something on the bus must ACK its frames. It can share a bus with
-`PREOBD` and `OBD`: their CAN IDs don't overlap. Never put it on a bus that has
+`PREOBD`, `MAXXECU` and `OBD`: their CAN IDs don't overlap. Never put it on a bus that has
 a real MegaSquirt on it: both would send the same IDs.
 
 ## The frames

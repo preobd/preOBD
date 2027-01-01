@@ -44,16 +44,31 @@ const uint16_t MEGASQUIRT_FRAME_IDS[MEGASQUIRT_FRAMES] PROGMEM = {
     0x61A,   // 11 speed                               group 42
 };
 
+// MaxxECU's default IDs (#822)
+const uint16_t MAXXECU_FRAME_IDS[MAXXECU_FRAMES] PROGMEM = {
+    0x520,   // 0  RPM, TPS, MAP
+    0x522,   // 1  speed
+    0x530,   // 2  battery, baro, air, coolant
+    0x531,   // 3  EGT 1
+    0x532,   // 4  EGT 2-5
+    0x533,   // 5  EGT 6-8
+    0x536,   // 6  oil pressure, oil temperature
+    0x537,   // 7  fuel pressure
+    0x540,   // 8  transmission, differential temperature
+};
+
 uint8_t layoutFormatFrames(uint8_t format) {
     if (format == FMT_PREOBD) return PREOBD_FRAMES;
     if (format == FMT_HALTECH) return HALTECH_FRAMES;
     if (format == FMT_MEGASQUIRT) return MEGASQUIRT_FRAMES;
+    if (format == FMT_MAXXECU) return MAXXECU_FRAMES;
     return 0;
 }
 
 uint16_t layoutFormatFrameId(uint8_t format, uint8_t f) {
     if (format == FMT_HALTECH) return f < HALTECH_FRAMES ? (uint16_t)pgm_read_word(&HALTECH_FRAME_IDS[f]) : 0xFFFF;
     if (format == FMT_MEGASQUIRT) return f < MEGASQUIRT_FRAMES ? (uint16_t)pgm_read_word(&MEGASQUIRT_FRAME_IDS[f]) : 0xFFFF;
+    if (format == FMT_MAXXECU) return f < MAXXECU_FRAMES ? (uint16_t)pgm_read_word(&MAXXECU_FRAME_IDS[f]) : 0xFFFF;
     return (uint16_t)(PREOBD_BASE_ID + f);
 }
 

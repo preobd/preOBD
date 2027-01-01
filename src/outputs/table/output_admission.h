@@ -16,7 +16,7 @@
  *     output: ELM327 or RealDash (#612 2c; a second channel, #620, is not planned);
  *   - a CAN sender: not on LISTEN, not on CAN input's bus, no CAN ID shared
  *     with another enabled sender on its bus, and at the rate its format needs
- *     (HALTECH: 1 Mbit/s, MEGASQUIRT: 500 kbit/s; §14.7 item 3);
+ *     (HALTECH: 1 Mbit/s, MEGASQUIRT and MAXXECU: 500 kbit/s; §14.7 item 3);
  *   - one OBD output, one CSV on SD, one ELM327 on a serial port, one on BLE,
  *     one RealDash on BLE (the code that runs them exists once each).
  * Disabled outputs may coexist; they are checked when enabled.

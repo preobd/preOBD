@@ -137,6 +137,8 @@ next 32 KB ITCM block, which would cost 32 KB of stack.
 The `MEGASQUIRT` output (#822) adds to the same knob. Measured 2026-12-26
 against main `21f992f2`: teensy41 +1,876 B of flash and 480 B less stack
 (84,032 to 83,552 B); feather_f405 +1,176 B of flash, +232 B of RAM.
+`MAXXECU` after it: about +0.5 KB of flash; no more stack on the Teensy 4s, whose
+ports are capped at `MAX_OUTPUTS`, and +232 B of RAM on feather_f405.
 
 ## feather_f405
 

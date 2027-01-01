@@ -33,6 +33,7 @@
 #include "../../src/outputs/formats/layout_preobd.cpp"
 #include "../../src/outputs/formats/layout_haltech.cpp"
 #include "../../src/outputs/formats/layout_megasquirt.cpp"
+#include "../../src/outputs/formats/layout_maxxecu.cpp"
 #include "../../src/outputs/formats/can_layout_ids.cpp"
 #include "../../src/inputs/pressure_reference.cpp"
 #include "../../src/inputs/measurement_compat.cpp"
@@ -956,6 +957,134 @@ static void test_megasquirt_no_data_and_frame_skip(void) {
     TEST_ASSERT_FALSE(msFrame(in, 0x5FD, f));            // routed elsewhere only
 }
 
+// ---- MAXXECU (#822) ----
+
+static const CanLayout& MX = MAXXECU_LAYOUT;
+
+static bool mxFrame(const Input* in, uint16_t id, uint8_t* out, uint8_t route = 1, float baro = STD_BARO_BAR) {
+    uint8_t map[CAN_LAYOUT_MAX_SIGNALS];
+    canLayoutBuildMap(MX, in, MAX_INPUTS, map);
+    for (uint8_t f = 0; f < MX.frames; f++) {
+        if (canLayoutFrameId(MX, f) == id) return canLayoutBuildFrame(MX, map, in, MAX_INPUTS, route, f, out, baro);
+    }
+    TEST_FAIL_MESSAGE("no such frame");
+    return false;
+}
+
+static uint16_t le16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
+
+// Every field, copied from MaxxECU_Default_CAN_protocol_v1.3.dbc: "SG_ <name> :
+// <start bit>|16@1<sign> (<scale>,0)" (@1 = little-endian)
+static void test_maxxecu_fields_match_the_dbc(void) {
+    struct Spec { uint16_t id; uint8_t startBit; bool sgn; float scale; uint8_t app; uint8_t inst; };
+    static const Spec spec[] = {
+        {0x520,  0, true,  1.0f,  APP_ENGINE_RPM, 1},          // EngineSpeed
+        {0x520, 16, true,  0.1f,  APP_THROTTLE_POSITION, 1},   // ThrottlePos
+        {0x520, 32, true,  0.1f,  APP_MAP_PRESSURE, 1},        // MAP
+        {0x522, 48, true,  0.1f,  APP_VEHICLE_SPEED, 1},       // VehicleSpeed
+        {0x530,  0, true,  0.01f, APP_PRIMARY_BATTERY, 1},     // ECU_BatteryVoltage
+        {0x530, 16, true,  0.1f,  APP_BAROMETRIC_PRESSURE, 1}, // BaroPress
+        {0x530, 32, true,  0.1f,  APP_INTAKE_AIR_TEMP, 1},     // IntakeAirTemp
+        {0x530, 48, true,  0.1f,  APP_COOLANT_TEMP, 1},        // CoolantTemp
+        {0x531, 48, true,  1.0f,  APP_EGT, 1},                 // ExhaustTemp1
+        {0x532,  0, true,  1.0f,  APP_EGT, 2},
+        {0x532, 16, true,  1.0f,  APP_EGT, 3},
+        {0x532, 32, true,  1.0f,  APP_EGT, 4},
+        {0x532, 48, true,  1.0f,  APP_EGT, 5},
+        {0x533,  0, true,  1.0f,  APP_EGT, 6},
+        {0x533, 16, true,  1.0f,  APP_EGT, 7},
+        {0x533, 32, true,  1.0f,  APP_EGT, 8},
+        {0x536, 32, true,  0.1f,  APP_OIL_PRESSURE, 1},        // Engine_Oil_Pressure
+        {0x536, 48, true,  0.1f,  APP_OIL_TEMP, 1},            // Engine_Oil_Temperature
+        {0x537,  0, false, 0.1f,  APP_FUEL_PRESSURE, 1},       // Fuel_Pressure_1
+        {0x540, 32, true,  0.1f,  APP_TRANS_TEMP, 1},          // Transmission_Temp
+        {0x540, 48, true,  0.1f,  APP_DIFF_TEMP, 1},           // Differential_Temp
+    };
+    TEST_ASSERT_EQUAL_UINT8(sizeof(spec) / sizeof(spec[0]), MX.count);
+    TEST_ASSERT_EQUAL_UINT8(MAXXECU_FRAMES, MX.frames);
+    bool frameUsed[LAYOUT_MAX_FRAMES] = {false};
+    for (uint8_t i = 0; i < MX.count; i++) {
+        CanLayoutSignal s; canLayoutSignalAt(MX, i, s);
+        const char* name = getApplicationNameByIndex(s.app);
+        TEST_ASSERT_EQUAL_HEX16_MESSAGE(spec[i].id, canLayoutFrameId(MX, s.frame), name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].startBit, s.startByte * 8, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, s.length, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(LAYOUT_LITTLE_ENDIAN | (spec[i].sgn ? LAYOUT_SIGNED : 0), s.flags, name);
+        TEST_ASSERT_EQUAL_FLOAT_MESSAGE(spec[i].scale, s.scale, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].app, s.app, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(spec[i].inst, s.instance, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(getApplicationExpectedMeasurementType(s.app), s.measurementType, name);
+        TEST_ASSERT_TRUE_MESSAGE((double)s.rangeMax <= ((s.flags & LAYOUT_SIGNED) ? 32767 : 65535) * (double)s.scale + 1e-3, name);
+        frameUsed[s.frame] = true;
+    }
+    for (uint8_t f = 0; f < MX.frames; f++) TEST_ASSERT_TRUE_MESSAGE(frameUsed[f], "a frame with no signal");
+}
+
+static void test_maxxecu_known_values(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    setInput(in[0], 1, APP_ENGINE_RPM, 3000);             // 0x0BB8: low byte first
+    setInput(in[1], 2, APP_THROTTLE_POSITION, 45.6f);
+    setInput(in[2], 3, APP_MAP_PRESSURE, 1.0f);           // 100.0 kPa
+    TEST_ASSERT_TRUE(mxFrame(in, 0x520, f));
+    TEST_ASSERT_EQUAL_HEX8(0xB8, f[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x0B, f[1]);
+    TEST_ASSERT_EQUAL_HEX16(456, le16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(1000, le16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(0, le16(f + 6));              // lambda
+    clearInputs(in, MAX_INPUTS);
+    setInput(in[0], 1, APP_PRIMARY_BATTERY, 13.82f);
+    setInput(in[1], 2, APP_BAROMETRIC_PRESSURE, 0.95f);
+    setInput(in[2], 3, APP_INTAKE_AIR_TEMP, -10.0f);      // -100: signed
+    setInput(in[3], 4, APP_COOLANT_TEMP, 90.0f);
+    setInput(in[4], 5, APP_VEHICLE_SPEED, 100.5f);
+    TEST_ASSERT_TRUE(mxFrame(in, 0x530, f));
+    TEST_ASSERT_EQUAL_HEX16(1382, le16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(950, le16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(0xFF9C, le16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(900, le16(f + 6));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x522, f));
+    TEST_ASSERT_EQUAL_HEX16(1005, le16(f + 6));
+    // Oil and fuel are gauge pressure, whatever the baro
+    clearInputs(in, MAX_INPUTS);
+    setInput(in[0], 1, APP_OIL_PRESSURE, 3.0f);
+    setInput(in[1], 2, APP_OIL_TEMP, 110.0f);
+    setInput(in[2], 3, APP_FUEL_PRESSURE, 40.0f);         // 4000.0 kPa: past the signed range
+    setInput(in[3], 4, APP_TRANS_TEMP, 80.0f);
+    setInput(in[4], 5, APP_DIFF_TEMP, 70.0f);
+    TEST_ASSERT_TRUE(mxFrame(in, 0x536, f, 1, 0.8f));
+    TEST_ASSERT_EQUAL_HEX16(3000, le16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(1100, le16(f + 6));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x537, f));
+    TEST_ASSERT_EQUAL_HEX16(40000, le16(f + 0));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x540, f));
+    TEST_ASSERT_EQUAL_HEX16(800, le16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(700, le16(f + 6));
+    // EGT 1-8 in pin order over three frames
+    clearInputs(in, MAX_INPUTS);
+    for (uint8_t i = 0; i < 8; i++) setInput(in[i], (uint8_t)(10 + i), APP_EGT, 800.0f + 10.0f * i);
+    TEST_ASSERT_TRUE(mxFrame(in, 0x531, f));
+    TEST_ASSERT_EQUAL_HEX16(800, le16(f + 6));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x532, f));
+    TEST_ASSERT_EQUAL_HEX16(810, le16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(840, le16(f + 6));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x533, f));
+    TEST_ASSERT_EQUAL_HEX16(870, le16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(0, le16(f + 6));              // EGT highest: not sent
+}
+
+static void test_maxxecu_no_data_and_frame_skip(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    TEST_ASSERT_EQUAL_UINT8(CAN_LAYOUT_ZERO_NO_DATA, MX.flags);
+    for (uint8_t i = 0; i < MX.frames; i++) TEST_ASSERT_FALSE(mxFrame(in, canLayoutFrameId(MX, i), f));
+    setInput(in[0], 1, APP_OIL_PRESSURE, NAN);
+    memset(f, 0xAA, sizeof(f));
+    TEST_ASSERT_TRUE(mxFrame(in, 0x536, f));
+    for (int i = 0; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0, f[i]);
+    TEST_ASSERT_FALSE(mxFrame(in, 0x520, f));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_map_pin_order_and_holes);
@@ -986,6 +1115,9 @@ int main(int, char**) {
     RUN_TEST(test_megasquirt_fields_match_the_spec);
     RUN_TEST(test_megasquirt_known_values);
     RUN_TEST(test_megasquirt_no_data_and_frame_skip);
+    RUN_TEST(test_maxxecu_fields_match_the_dbc);
+    RUN_TEST(test_maxxecu_known_values);
+    RUN_TEST(test_maxxecu_no_data_and_frame_skip);
     RUN_TEST(test_pass_skips_frames_and_uses_frame_ids);
     return UNITY_END();
 }

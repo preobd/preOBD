@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#822 bench: an ECU broadcast output (MEGASQUIRT) on the wire, checked against the maker's document.
+"""#822 bench: an ECU broadcast output (MEGASQUIRT, MAXXECU) on the wire, checked against the maker's document.
 
     python3 tools/bench/ecu_broadcast_bench.py <format> <preOBD port> <mega port>
 
@@ -14,8 +14,8 @@ With temporary inputs and TEST INJECT values it checks:
      byte of them (the rest 0). One input at a time because the sim's MCP2515
      has two receive buffers and drops the tail of a long burst;
   3. a NaN reading (frame still sent, field 0) and OUTPUT <id>'s detail;
-  4. every input together: all the frames' IDs on the bus, the pass rate at the
-     default interval and at 20 ms, nothing skipped or unACKed.
+  4. every input together: all the frames' IDs on the bus, the pass rate at 50
+     and at 20 ms, nothing skipped or unACKed.
 SPEC below is copied from the maker's document, NOT from the firmware's table.
 Never sends SAVE: it re-imports the SYSTEM DUMP JSON it took at the start,
 checks the dump came back identical and leaves the board in RUN.
@@ -41,7 +41,23 @@ MS = {   # "Megasquirt CAN realtime data broadcasting format", 2016-02-17: big-e
     "OIL_TEMP":            (110,   [(1533, 4, f10(110))]),
     "TRANS_TEMP":          (80,    [(1533, 6, f10(80))]),
 }
-FORMATS = {"MEGASQUIRT": dict(spec=MS, order=">h", default=50)}
+MX = {   # MaxxECU_Default_CAN_protocol_v1.3.dbc: little-endian
+    "ENGINE_RPM":          (3210,  [(0x520, 0, 3210)]),
+    "THROTTLE_POSITION":   (45.6,  [(0x520, 2, 456)]),
+    "MAP_PRESSURE":        (0.987, [(0x520, 4, 987)]),
+    "VEHICLE_SPEED":       (100.8, [(0x522, 6, 1008)]),
+    "PRIMARY_BATTERY":     (13.82, [(0x530, 0, 1382)]),
+    "BAROMETRIC_PRESSURE": (0.95,  [(0x530, 2, 950)]),
+    "INTAKE_AIR_TEMP":     (-30,   [(0x530, 4, -300)]),
+    "COOLANT_TEMP":        (90,    [(0x530, 6, 900)]),
+    "EGT":                 (800,   [(0x531, 6, 800)]),
+    "OIL_PRESSURE":        (3.0,   [(0x536, 4, 3000)]),       # gauge
+    "OIL_TEMP":            (110,   [(0x536, 6, 1100)]),
+    "FUEL_PRESSURE":       (4.0,   [(0x537, 0, 4000)]),       # gauge
+    "TRANS_TEMP":          (80,    [(0x540, 4, 800)]),
+    "DIFF_TEMP":           (70,    [(0x540, 6, 700)]),
+}
+FORMATS = {"MEGASQUIRT": dict(spec=MS, order=">h"), "MAXXECU": dict(spec=MX, order="<h")}
 
 # application: (pin, sensor) for the temporary inputs, on pins nothing else uses on a Teensy 4.1
 RIG = {
@@ -50,7 +66,7 @@ RIG = {
     "INTAKE_AIR_TEMP": ("A12", "VDO_120C_TABLE"), "PRIMARY_BATTERY": ("A13", "VOLTAGE_DIVIDER"),
     "BAROMETRIC_PRESSURE": ("A14", "GENERIC_BOOST"), "FUEL_PRESSURE": ("A15", "GENERIC_BOOST"),
     "TRANS_TEMP": ("A16", "VDO_120C_TABLE"), "COOLANT_TEMP": ("A2", None), "OIL_PRESSURE": ("A3", None),
-    "OIL_TEMP": ("A4", None), "EGT": ("34", "MAX6675"),
+    "OIL_TEMP": ("A4", None), "EGT": ("34", "MAX6675"), "DIFF_TEMP": ("A17", "VDO_120C_TABLE"),
 }
 
 
@@ -215,7 +231,7 @@ def main():
         print("     " + d.replace("\n", "\n     "))
         check("3b. OUTPUT <id> names the rate and the guide", f"500 kbit/s), every interval; see docs/can/{name}.md" in d, d)
         want = set(expected(fmt["spec"]))
-        for ms in (fmt["default"], 20):
+        for ms in (50, 20):
             cmd(f"OUTPUT {oid} INTERVAL {ms}")
             time.sleep(0.5)
             sim.ask("k", 0.3)

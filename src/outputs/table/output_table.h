@@ -38,7 +38,8 @@ enum OutputFormat : uint8_t {
     FMT_ELM327,
     FMT_PREOBD,   // our own CAN frames for gauges (#612 phase 3); INCLUDE_CAN_LAYOUTS
     FMT_HALTECH,  // Haltech's ECU broadcast (#612 phase 4); INCLUDE_CAN_LAYOUTS
-    FMT_MEGASQUIRT,  // MegaSquirt's CAN broadcast (#822); INCLUDE_CAN_LAYOUTS. Stored: append only
+    FMT_MEGASQUIRT,  // MegaSquirt's CAN broadcast (#822); INCLUDE_CAN_LAYOUTS
+    FMT_MAXXECU,  // MaxxECU's default CAN output (#822); INCLUDE_CAN_LAYOUTS. Stored: append only
     NUM_FORMATS
 };
 
@@ -108,14 +109,17 @@ void      outputsSeedDefaults();
 bool      outputRecordValid(const OutputRecord& r, uint8_t slot);
 
 // Is this format a CAN layout (PREOBD and the ECU broadcasts: pushes fixed frames)?
-inline bool outputFormatIsLayout(uint8_t format) { return format == FMT_PREOBD || format == FMT_HALTECH || format == FMT_MEGASQUIRT; }
+inline bool outputFormatIsLayout(uint8_t format) {
+    return format == FMT_PREOBD || format == FMT_HALTECH || format == FMT_MEGASQUIRT || format == FMT_MAXXECU;
+}
 // Does this format transmit on its CAN bus? (OBD answers, the layouts push.)
 // Such outputs are refused on LISTEN and on the bus CAN input reads (#632).
 inline bool outputFormatSendsCan(uint8_t format) { return format == FMT_OBD || outputFormatIsLayout(format); }
 // The CAN baud rate a format needs on its bus, 0 for any: an ECU's broadcast
 // has one rate (refused elsewhere at admission, ARCHITECTURE §14.7 item 3)
 inline uint32_t outputFormatCanBaud(uint8_t format) {
-    return format == FMT_HALTECH ? 1000000UL : format == FMT_MEGASQUIRT ? 500000UL : 0;
+    return format == FMT_HALTECH ? 1000000UL
+         : format == FMT_MEGASQUIRT || format == FMT_MAXXECU ? 500000UL : 0;
 }
 // The enabled CAN-sending outputs on this bus: a bit per output id (live table)
 RouteMask outputCanSendersOnBus(uint8_t bus);

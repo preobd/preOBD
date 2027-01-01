@@ -1,5 +1,5 @@
 /*
- * can_layout_output.cpp - The layout outputs (PREOBD, HALTECH, MEGASQUIRT) on the live
+ * can_layout_output.cpp - The layout outputs (PREOBD and the ECU broadcasts) on the live
  * system (see can_layout_output.h): lifecycle, the input map, pacing and the bus.
  *
  * The pure parts (map, frame encoding, pass pacing) are can_layout.{h,cpp};
@@ -29,7 +29,7 @@
 
 // A layout's IDs are fixed, so admission allows one output of each layout per
 // CAN bus: a port per bus per layout, and never more than there can be outputs
-#define LAYOUT_FORMATS 3   // PREOBD, HALTECH, MEGASQUIRT
+#define LAYOUT_FORMATS 4   // PREOBD, HALTECH, MEGASQUIRT, MAXXECU
 #define LAYOUT_PORTS (NUM_CAN_BUSES * LAYOUT_FORMATS < MAX_OUTPUTS ? NUM_CAN_BUSES * LAYOUT_FORMATS : MAX_OUTPUTS)
 
 struct LayoutSlot {
@@ -44,6 +44,7 @@ static const CanLayout* layoutOf(uint8_t format) {
     if (format == FMT_PREOBD) return &PREOBD_LAYOUT;
     if (format == FMT_HALTECH) return &HALTECH_LAYOUT;
     if (format == FMT_MEGASQUIRT) return &MEGASQUIRT_LAYOUT;
+    if (format == FMT_MAXXECU) return &MAXXECU_LAYOUT;
     return nullptr;
 }
 

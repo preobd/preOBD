@@ -79,6 +79,7 @@ lists every command.
 | [PREOBD CAN frames](can/README.md) | preOBD's own CAN broadcast for gauges and dashes, with a DBC file |
 | [HALTECH CAN frames](can/HALTECH.md) | The Haltech ECU broadcast, for gauges and dashes made for a Haltech |
 | [MEGASQUIRT CAN frames](can/MEGASQUIRT.md) | The MegaSquirt CAN broadcast, for gauges and dashes with a MegaSquirt setting |
+| [MAXXECU CAN frames](can/MAXXECU.md) | MaxxECU's default CAN output, for gauges and dashes with a MaxxECU setting |
 | [Data Logging](guides/outputs/DATA_LOGGING_GUIDE.md) | SD card and serial CSV |
 | [Relay Control](guides/outputs/RELAY_CONTROL.md) | Fans, pumps and lights |
 
