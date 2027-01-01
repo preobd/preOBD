@@ -575,13 +575,13 @@ Connect to device
     ├── NUS Service found?
     │     YES → Basic terminal mode
     │           • Command TX/RX via NUS characteristics
-    │           • System Status panel hidden
+    │           • System Status panel shows firmware and board only
     │           • Terminal-only interface
     │
     └── HM-10 Service (0xFFE0) found?
           YES → HM-10 terminal mode
                 • Single FFE1 characteristic for both TX and RX
-                • System Status panel hidden
+                • System Status panel shows firmware and board only
                 • Terminal-only interface
 ```
 

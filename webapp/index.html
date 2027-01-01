@@ -279,17 +279,10 @@
     line-height: 1.2;
   }
 
-  /* Firmware tile — host version primary, nRF build string secondary.
-     Host stays clean (M.m.p); nRF keeps its full -beta+hash string here. */
-  .status-item.status-fw { flex: 2 1 0; }   /* double width for the nRF build string */
-  .status-item .status-sub {
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--dim);
-    line-height: 1.3;
-    margin-top: 2px;
-    word-break: break-all;
-  }
+  .status-item .status-nrf { font-size: 13px; line-height: 1.4; word-break: break-all; }   /* a long build string */
+  .status-live { font-size: 11px; font-family: var(--mono); color: var(--dim); }
+  .status-live.config { color: var(--yellow); }
+  #configHeld .health-text { font-size: 14px; font-weight: 600; color: var(--yellow); }
 
   /* Health headline — alarm summary, mirrors the mobile overview banner */
   .status-health {
@@ -1029,7 +1022,7 @@
   /* ── Responsive ───────────────────────────────────────────── */
   @media (max-width: 600px) {
     .status-grid { display: grid; grid-template-columns: repeat(2, 1fr); }
-    .status-item.status-fw { grid-column: span 2; }   /* firmware full-width on mobile */
+    #nrfItem { grid-column: span 2; }
     main { padding: 12px 10px; }
     header h1 { display: none; }
     .header-divider { display: none; }
@@ -1061,22 +1054,20 @@
   <div class="panel" id="statusPanel">
     <div class="panel-header">
       <span class="panel-title">System Status</span>
+      <span class="status-live" id="statusLive"></span>
     </div>
     <div class="panel-body" style="padding:12px">
       <!-- Health headline — alarm summary (framed mode only) -->
       <div class="status-health" id="statusHealth" style="display:none"></div>
+      <div class="status-health warning" id="configHeld" style="display:none">
+        <span class="health-dot"></span>
+        <span class="health-text">CONFIG mode: actions, buzzer and logging held</span>
+      </div>
 
       <div class="status-grid">
-        <div class="status-item status-fw">
-          <label>Firmware</label>
-          <span id="valFirmware">--</span>
-          <span class="status-sub" id="valNrfFw">nRF --</span>
-        </div>
-        <div class="status-item"><label>Mode</label><span id="valMode">--</span></div>
-        <div class="status-item"><label>Uptime</label><span id="valUptime">--</span></div>
-        <div class="status-item"><label>Inputs</label><span id="valInputs">--</span></div>
-        <div class="status-item"><label>Actions</label><span id="valActions">--</span></div>
-        <div class="status-item"><label>Device</label><span id="valDevice">--</span></div>
+        <div class="status-item"><label>Firmware</label><span id="valFirmware">--</span></div>
+        <div class="status-item"><label>Board</label><span id="valBoard">--</span></div>
+        <div class="status-item" id="nrfItem" style="display:none"><label>nRF</label><span class="status-nrf" id="valNrfFw"></span></div>
       </div>
     </div>
   </div>
@@ -1418,7 +1409,6 @@ const statusDot = document.getElementById('statusDot');
 const statusText = document.getElementById('statusText');
 const btnConnect = document.getElementById('btnConnect');
 const btnDisconnect = document.getElementById('btnDisconnect');
-const statusPanel = document.getElementById('statusPanel');
 const output = document.getElementById('output');
 const cmdInput = document.getElementById('cmdInput');
 const btnSend = document.getElementById('btnSend');
@@ -1558,9 +1548,9 @@ async function openLink() {
       const dis = await server.getPrimaryService(DIS_SERVICE);
       const fwChar = await dis.getCharacteristic(0x2A26); // Firmware Revision
       const val = await fwChar.readValue();
-      document.getElementById('valNrfFw').textContent = 'nRF ' + (DECODER.decode(val) || '--');
+      showNrfFirmware(DECODER.decode(val));
     } catch (e) {
-      document.getElementById('valNrfFw').textContent = 'nRF --';
+      showNrfFirmware('');
     }
 
     // Read system status if available; subscribe to push updates in framed mode.
@@ -1575,8 +1565,6 @@ async function openLink() {
           statusChar.addEventListener('characteristicvaluechanged', onStatusNotify);
         } catch(e) { appendErr('Failed to subscribe to Status notifications: ' + e.message); }
       }
-    } else {
-      statusPanel.classList.add('hidden');
     }
 
     // Subscribe to Alarm + Action notifications + seed the action panel.
@@ -1633,7 +1621,9 @@ function onDisconnected() {
   configSettleTimer = null;
   configWriteDepth = 0;
   configStaleNoticeShown = false;
-  document.getElementById('valNrfFw').textContent = 'nRF --';
+  showNrfFirmware('');
+  liveStatus = null;
+  renderLiveStatus();
   updateFramedBadge();
   alarmLog.length = 0;
   firingState.clear();
@@ -1661,6 +1651,7 @@ function onDisconnected() {
   suppressOutput = false;
   // Reset config UI
   originalConfig = null;
+  renderDeviceFacts();
   localConfig = null;
   catalog = { applications: [], sensors: [], units: [] };   // next device may run other firmware
   inputState.clear();
@@ -1701,6 +1692,7 @@ function noteDeviceUnsaved(unsaved) {
 
 function noteDump(dump) {
   deviceUnsaved = dump?.firmware?.unsaved ?? null;
+  renderDeviceFacts();
   updateUnsavedBadges();
 }
 
@@ -1874,6 +1866,45 @@ function handleInputKey(e) {
 
 // --- System Status ---
 
+// System Status. Mode and uptime come only from the status frame, which an
+// HM-10 or the ESP32-S3's own Bluetooth doesn't send; firmware and board also
+// come from the dump, so every board shows those.
+let liveStatus = null;     // last status frame: { config, uptime, version, name }
+let configHeldTimer = null;
+const CONFIG_HELD_MS = 3000;   // the page's own writes pass through CONFIG: don't flash for those
+
+function renderLiveStatus() {
+  const el = document.getElementById('statusLive'), held = document.getElementById('configHeld');
+  const config = !!liveStatus?.config;
+  el.textContent = liveStatus ? (config ? 'CONFIG' : 'RUN') + ' · up ' + formatUptime(liveStatus.uptime) : '';
+  el.classList.toggle('config', config);
+  if (!config) {
+    clearTimeout(configHeldTimer);
+    configHeldTimer = null;
+    held.style.display = 'none';
+  } else if (!configHeldTimer) {
+    const show = () => {
+      if (configWriteDepth > 0) configHeldTimer = setTimeout(show, CONFIG_HELD_MS);
+      else held.style.display = '';
+    };
+    configHeldTimer = setTimeout(show, CONFIG_HELD_MS);
+  }
+}
+
+function renderDeviceFacts() {
+  const fw = originalConfig?.firmware;
+  const dumped = fw?.major != null ? fw.major + '.' + fw.minor + '.' + fw.patch : null;
+  const version = liveStatus?.version || dumped || '--';
+  // The frame carries no build number; leave out one that is for another version
+  document.getElementById('valFirmware').textContent = version + (fw?.build && version === dumped ? ' (build ' + fw.build + ')' : '');
+  document.getElementById('valBoard').textContent = fw?.platform || liveStatus?.name || '--';   // the frame cuts the name at 15
+}
+
+function showNrfFirmware(version) {
+  document.getElementById('valNrfFw').textContent = version;
+  document.getElementById('nrfItem').style.display = version ? '' : 'none';
+}
+
 function applySystemStatus(val) {
   if (!val || val.byteLength < 32) return false;
 
@@ -1881,8 +1912,6 @@ function applySystemStatus(val) {
   if (magic !== 0x704F4244) return false;  // "pOBD"
 
   const sysMode = val.getUint8(5);
-  const inputs = val.getUint8(6);
-  const actions = val.getUint8(7);  // StatusBroadcaster count repointed to Actions (§11)
   const uptime = val.getUint32(8, true);
   const major = val.getUint8(12);
   const minor = val.getUint8(13);
@@ -1893,15 +1922,9 @@ function applySystemStatus(val) {
   const nullIdx = nameBytes.indexOf(0);
   const name = DECODER.decode(nameBytes.slice(0, nullIdx === -1 ? 16 : nullIdx));
 
-  document.getElementById('valFirmware').textContent = major + '.' + minor + '.' + patch;
-  document.getElementById('valMode').textContent = sysMode === 0 ? 'CONFIG' : 'RUN';
-  document.getElementById('valMode').style.color = sysMode === 0 ? 'var(--yellow)' : 'var(--brand)';
-  document.getElementById('valInputs').textContent = inputs;
-  document.getElementById('valActions').textContent = actions;
-  document.getElementById('valUptime').textContent = formatUptime(uptime);
-  document.getElementById('valDevice').textContent = name || '--';
-
-  statusPanel.classList.remove('hidden');
+  liveStatus = { config: sysMode === 0, uptime, version: major + '.' + minor + '.' + patch, name };
+  renderLiveStatus();
+  renderDeviceFacts();
   applyStatusExt(val, uptime);
   return true;
 }

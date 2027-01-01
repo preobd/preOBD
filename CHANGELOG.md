@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: a Firmware update panel for the Feather's `feather_f405_ota` build: sends `firmware.ota` over Bluetooth through the nRF52840, carries on after a dropped connection, and installs it
 
 ### Changed
+- Web console: System Status shows the build number and the full board name, warns when the device is left in CONFIG mode, and also appears on an HM-10 or the ESP32-S3's own Bluetooth; the input and action counts are gone
 - Web console: the button in the input form says Add or Done instead of Save, since Apply is what sends the change
 - Web console: the quick buttons under the terminal now check sensors, alarms, pins and overall status
 
