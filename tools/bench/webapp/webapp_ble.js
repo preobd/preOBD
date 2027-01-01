@@ -5,6 +5,7 @@
 //
 //   const { openBle } = require('./webapp_ble.js');
 //   const b = await openBle('preOBD-10B4');   // b.page, b.sent, b.dialogs
+//   (a RegExp for an exact name: /^preOBD$/ is the ESP32-S3, not preOBD-10B4)
 const { chromium } = require('playwright-core');
 const http = require('http');
 const fs = require('fs');
@@ -32,7 +33,7 @@ exports.openBle = async (name, { viewport = { width: 1100, height: 1000 } } = {}
   await cdp.send('DeviceAccess.enable');
   let chosen = false;
   cdp.on('DeviceAccess.deviceRequestPrompted', async e => {   // sent again as devices turn up
-    const d = e.devices.find(x => x.name.includes(name));
+    const d = e.devices.find(x => name instanceof RegExp ? name.test(x.name) : x.name.includes(name));
     if (!d || chosen) return;
     chosen = true;
     await cdp.send('DeviceAccess.selectPrompt', { id: e.id, deviceId: d.id });

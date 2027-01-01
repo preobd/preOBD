@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: an Outputs panel to add and remove outputs, turn them on or off and set how often they send
 - Web console: a Firmware update panel for the Feather's `feather_f405_ota` build: sends `firmware.ota` over Bluetooth through the nRF52840, carries on after a dropped connection, and installs it
 
+### Changed
+- Web console: the button in the Add Input form says Add instead of Save
+
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
 - Web console on Android: a command sent while another was going out could be lost and leave the page stuck, and reconnecting soon after a disconnect could hang

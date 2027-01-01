@@ -3791,7 +3791,7 @@ function buildEditorHTML(pinStr, inp, isAdd) {
   </div>
 </div>
 <div class="editor-actions">
-  <button class="btn primary" onclick="saveEditorLocal()">Save</button>
+  <button class="btn primary" onclick="saveEditorLocal()">${isAdd ? 'Add' : 'Save'}</button>
   <button class="btn secondary" onclick="closeEditor()">Cancel</button>
 </div>`;
 }
