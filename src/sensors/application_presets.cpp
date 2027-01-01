@@ -6,8 +6,8 @@
  * exactly one copy in the linked image regardless of how many translation
  * units include the header (#400).
  *
- * Placeholder entries (label = nullptr) reserve slots for unimplemented
- * applications.
+ * Every application needs a label: an entry without one (only APP_NONE) is
+ * left out of LIST APPLICATIONS JSON, so its clients can't offer it.
  */
 
 #include "application_presets.h"
@@ -341,7 +341,7 @@ const PROGMEM ApplicationPreset APPLICATION_PRESETS[] = {
 
         .name = PSTR_FUEL_PRESSURE,
         .abbreviation = PSTR_FUEL_PRESSURE_ABBR,
-        .label = nullptr,
+        .label = PSTR_FUEL_PRESSURE_LABEL,
         .description = nullptr,
         .defaultSensor = SENSOR_NONE,
         .defaultUnits = 2,
@@ -499,7 +499,7 @@ const PROGMEM ApplicationPreset APPLICATION_PRESETS[] = {
 
         .name = PSTR_ENGINE_RPM,
         .abbreviation = PSTR_ENGINE_RPM_ABBR,
-        .label = nullptr,
+        .label = PSTR_ENGINE_RPM_LABEL,
         .description = nullptr,
         .defaultSensor = SENSOR_W_PHASE_RPM,
         .defaultUnits = 7,

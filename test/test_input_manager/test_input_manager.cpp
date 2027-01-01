@@ -516,6 +516,15 @@ static void test_application_default_units_match_their_type(void) {
     }
 }
 
+// LIST APPLICATIONS JSON skips an entry with no label, so its clients never
+// offer it (ENGINE_RPM and FUEL_PRESSURE were lost that way).
+static void test_every_application_has_a_label(void) {
+    for (uint8_t i = 1; i < NUM_APPLICATION_PRESETS; i++) {
+        TEST_ASSERT_NOT_NULL_MESSAGE(READ_APP_LABEL(getApplicationByIndex(i)),
+                                     getApplicationNameByIndex(i));
+    }
+}
+
 static void test_set_units_refuses_unknown_and_wrong_type(void) {
     TEST_ASSERT_TRUE(setInputApplication(4, appOIL_P()));
     TEST_ASSERT_TRUE(setInputSensor(4, getSensorIndexByName("MPX4250AP")));
@@ -1626,5 +1635,6 @@ int main(int, char**) {
     RUN_TEST(test_eeprom_load_of_digital_and_i2c_misfits);
     RUN_TEST(test_pin_kind_predicate);
     RUN_TEST(test_diag_classes_every_library_sensor);
+    RUN_TEST(test_every_application_has_a_label);
     return UNITY_END();
 }

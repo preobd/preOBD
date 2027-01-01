@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
+- Engine RPM and Fuel Pressure are offered when you add an input in the web console; before, they could only be set by typing the command
 
 ## [0.19.0-beta] - 2026-12-23
 
