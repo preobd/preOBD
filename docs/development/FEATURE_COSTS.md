@@ -134,6 +134,10 @@ Most of the RAM is a layout port per CAN bus per layout (a pass buffer of
 16 frames). On teensy41 RAM1 code has 1,752 B of padding left before the
 next 32 KB ITCM block, which would cost 32 KB of stack.
 
+The `MEGASQUIRT` output (#822) adds to the same knob. Measured 2026-12-26
+against main `21f992f2`: teensy41 +1,876 B of flash and 480 B less stack
+(84,032 to 83,552 B); feather_f405 +1,176 B of flash, +232 B of RAM.
+
 ## feather_f405
 
 STM32F405RG (128 KB SRAM + 64 KB CCM, 1 MB flash), every capability declared,

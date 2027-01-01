@@ -4511,13 +4511,15 @@ document.getElementById('ctlTableWrap').addEventListener('click', e => {
 // form offers only what its configuration makes possible and shows its answer.
 
 const OUTPUT_FORMATS = {
-  // label, transports it can use, shortest interval in ms (absent: it answers requests)
+  // label, transports it can use, shortest interval in ms (absent: it answers requests),
+  // the CAN speed its protocol needs (absent: any)
   CSV:      { label: 'CSV readings',          on: ['stream', 'sd'],     min: t => t === 'SD' ? 1 : 100 },
   REALDASH: { label: 'RealDash',              on: ['stream', 'ble'],    min: t => t === 'BLE' ? 100 : 50 },
   OBD:      { label: 'OBD-II on CAN',         on: ['can'] },
   ELM327:   { label: 'ELM327 (OBD-II apps)',  on: ['serial', 'ble'] },
   PREOBD:   { label: 'preOBD CAN messages',   on: ['can'],              min: () => 20 },
-  HALTECH:  { label: 'Haltech CAN messages',  on: ['can'],              min: () => 20 },
+  HALTECH:  { label: 'Haltech CAN messages',  on: ['can'],              min: () => 20, baud: 1000000 },
+  MEGASQUIRT: { label: 'MegaSquirt CAN messages', on: ['can'],          min: () => 20, baud: 500000 },
 };
 const OUTPUT_INTERVAL_MAX = 60000;
 const outUi = { running: null, form: false, busy: false, error: '' };   // running: Map id -> bool, null = unknown
@@ -4544,7 +4546,8 @@ function outputTransports(format) {
   if (on.includes('can')) for (const c of sys.buses?.can || []) {
     if (c.mode !== 'NORMAL') continue;
     if (format !== 'OBD' && c.input) continue;                     // CAN input's bus takes no broadcasts
-    if (format === 'HALTECH' && c.baudrate !== 1000000) continue;
+    const baud = OUTPUT_FORMATS[format].baud;
+    if (baud && c.baudrate !== baud) continue;
     list.push('CAN' + (c.bus + 1));
   }
   return list;
@@ -4614,7 +4617,7 @@ function onOutputFormatChange() {
     ? 'A new output gets every input. To leave one out, edit that input.'
     : OUTPUT_FORMATS[f].on.includes('can')
       ? 'It needs a CAN bus that is on (not LISTEN)' + (f === 'OBD' ? '' : ', not used by CAN input') +
-        (f === 'HALTECH' ? ', and running at 1 Mbit/s' : '') + '. HELP BUS in the terminal lists the bus commands.'
+        (OUTPUT_FORMATS[f].baud ? `, and running at ${OUTPUT_FORMATS[f].baud / 1000} kbit/s` : '') + '. HELP BUS in the terminal lists the bus commands.'
       : 'It needs a serial port that is on. Turn one on in the terminal: CONFIG, then BUS SERIAL 2 ENABLE 115200.';
   onOutputTransportChange();
 }

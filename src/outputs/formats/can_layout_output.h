@@ -1,6 +1,6 @@
 /*
  * can_layout_output.h - The layout outputs: PREOBD (our own CAN frames for
- * gauges, #612 phase 3) and HALTECH (Haltech's ECU broadcast, phase 4)
+ * gauges, #612 phase 3), HALTECH (Haltech's ECU broadcast, phase 4) and MEGASQUIRT (#822)
  *
  * A layout output pushes fixed frames on its CAN bus every interval. It is a
  * CAN sender like OBD, so the bus manager refuses it on LISTEN and on the bus

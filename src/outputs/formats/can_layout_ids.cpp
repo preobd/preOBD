@@ -8,7 +8,7 @@
 
 #include <Arduino.h>
 #include "can_layout_ids.h"
-#include "../table/output_table.h"   // FMT_PREOBD, FMT_HALTECH
+#include "../table/output_table.h"   // the layout formats
 
 // Haltech's IDs for the channels preOBD has an application for. The rates are
 // Haltech's (50/20/10/5 Hz); preOBD sends them all every interval (owner,
@@ -27,14 +27,33 @@ const uint16_t HALTECH_FRAME_IDS[HALTECH_FRAMES] PROGMEM = {
     0x6F8,   // 10 fuel level percentage                5 Hz
 };
 
+// MegaSquirt's default base IDs: 1512 for the simplified dash broadcast, 1520
+// + group for the advanced one (#822)
+const uint16_t MEGASQUIRT_FRAME_IDS[MEGASQUIRT_FRAMES] PROGMEM = {
+    0x5E8,   // 0  MAP, RPM, coolant, TPS              simplified
+    0x5E9,   // 1  air temperature
+    0x5EA,   // 2  EGT 1
+    0x5EB,   // 3  battery, sensors 1-2
+    0x5EC,   // 4  speed
+    0x5F0,   // 5  RPM                                 advanced group 0
+    0x5F2,   // 6  baro, MAP, air, coolant             group 2
+    0x5F3,   // 7  TPS, battery                        group 3
+    0x5FD,   // 8  sensors 1-4                         group 13
+    0x606,   // 9  EGT 1-4                             group 22
+    0x607,   // 10 EGT 5-8                             group 23
+    0x61A,   // 11 speed                               group 42
+};
+
 uint8_t layoutFormatFrames(uint8_t format) {
     if (format == FMT_PREOBD) return PREOBD_FRAMES;
     if (format == FMT_HALTECH) return HALTECH_FRAMES;
+    if (format == FMT_MEGASQUIRT) return MEGASQUIRT_FRAMES;
     return 0;
 }
 
 uint16_t layoutFormatFrameId(uint8_t format, uint8_t f) {
     if (format == FMT_HALTECH) return f < HALTECH_FRAMES ? (uint16_t)pgm_read_word(&HALTECH_FRAME_IDS[f]) : 0xFFFF;
+    if (format == FMT_MEGASQUIRT) return f < MEGASQUIRT_FRAMES ? (uint16_t)pgm_read_word(&MEGASQUIRT_FRAME_IDS[f]) : 0xFFFF;
     return (uint16_t)(PREOBD_BASE_ID + f);
 }
 

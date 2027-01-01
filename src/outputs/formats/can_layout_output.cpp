@@ -1,5 +1,5 @@
 /*
- * can_layout_output.cpp - The layout outputs (PREOBD, HALTECH) on the live
+ * can_layout_output.cpp - The layout outputs (PREOBD, HALTECH, MEGASQUIRT) on the live
  * system (see can_layout_output.h): lifecycle, the input map, pacing and the bus.
  *
  * The pure parts (map, frame encoding, pass pacing) are can_layout.{h,cpp};
@@ -28,9 +28,9 @@
 #endif
 
 // A layout's IDs are fixed, so admission allows one output of each layout per
-// CAN bus: a port per bus per layout
-#define LAYOUT_FORMATS 2   // PREOBD, HALTECH
-#define LAYOUT_PORTS (NUM_CAN_BUSES * LAYOUT_FORMATS)
+// CAN bus: a port per bus per layout, and never more than there can be outputs
+#define LAYOUT_FORMATS 3   // PREOBD, HALTECH, MEGASQUIRT
+#define LAYOUT_PORTS (NUM_CAN_BUSES * LAYOUT_FORMATS < MAX_OUTPUTS ? NUM_CAN_BUSES * LAYOUT_FORMATS : MAX_OUTPUTS)
 
 struct LayoutSlot {
     uint8_t outputId;          // 0xFF: free
@@ -43,6 +43,7 @@ struct LayoutSlot {
 static const CanLayout* layoutOf(uint8_t format) {
     if (format == FMT_PREOBD) return &PREOBD_LAYOUT;
     if (format == FMT_HALTECH) return &HALTECH_LAYOUT;
+    if (format == FMT_MEGASQUIRT) return &MEGASQUIRT_LAYOUT;
     return nullptr;
 }
 
@@ -161,13 +162,26 @@ void canLayoutTick() {
 
 // ---- OUTPUT <id> ----
 
-// Is signal i's application used by the next row too (EGT#1, EGT#2 ...)?
+// Does the layout carry more than one instance of signal i's application (EGT#1, EGT#2 ...)?
 static FLASHMEM bool appRepeats(const CanLayout& L, uint8_t i) {
-    if (i + 1 >= L.count) return false;
     CanLayoutSignal a, b;
     canLayoutSignalAt(L, i, a);
-    canLayoutSignalAt(L, i + 1, b);
-    return a.app == b.app;
+    for (uint8_t j = 0; j < L.count; j++) {
+        canLayoutSignalAt(L, j, b);
+        if (a.app == b.app && a.instance != b.instance) return true;
+    }
+    return false;
+}
+
+// Was signal i's reading listed already? (MEGASQUIRT sends most in two frames)
+static FLASHMEM bool listedBefore(const CanLayout& L, uint8_t i) {
+    CanLayoutSignal a, b;
+    canLayoutSignalAt(L, i, a);
+    for (uint8_t j = 0; j < i; j++) {
+        canLayoutSignalAt(L, j, b);
+        if (a.app == b.app && a.instance == b.instance) return true;
+    }
+    return false;
 }
 
 FLASHMEM void canLayoutPrintDetail(uint8_t id) {
@@ -179,7 +193,7 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
     msg.control.print(F("  Frames: "));
     msg.control.print(L.frames);
     if (L.frameIds) {
-        // Haltech's IDs: listed, and a frame with nothing mapped stays off the bus
+        // An ECU's own IDs: listed, and a frame with nothing mapped stays off the bus
         msg.control.print(F(" at"));
         for (uint8_t f = 0; f < L.frames; f++) {
             // Upper case, as the docs and Haltech's table write them (print(HEX) is lower case on Teensy)
@@ -189,7 +203,11 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
             hex[3] = D[(fid >> 8) & 0xF]; hex[4] = D[(fid >> 4) & 0xF]; hex[5] = D[fid & 0xF];
             for (uint8_t c = 0; c < 6; c++) msg.control.print(hex[c]);
         }
-        msg.control.println(F(" (11-bit, 1 Mbit/s), every interval; see docs/can/HALTECH.md"));
+        msg.control.print(F(" (11-bit, "));
+        msg.control.print(outputFormatCanBaud(rec->format) / 1000);
+        msg.control.print(F(" kbit/s), every interval; see docs/can/"));
+        msg.control.print(outputFormatName((OutputFormat)rec->format));
+        msg.control.println(F(".md"));
         msg.control.println(F("  A frame with no input routed here is not sent; a field with no data is 0"));
     } else {
         msg.control.print(F(" from 0x"));
@@ -207,6 +225,7 @@ FLASHMEM void canLayoutPrintDetail(uint8_t id) {
     for (uint8_t i = 0; i < L.count; i++) {
         CanLayoutSignal sg;
         canLayoutSignalAt(L, i, sg);
+        if (listedBefore(L, i)) continue;
         if (col == 0) msg.control.print(F("\n   "));
         msg.control.print(' ');
         msg.control.print(getApplicationNameByIndex(sg.app));

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A `MEGASQUIRT` output (`OUTPUT ADD MEGASQUIRT CAN<n>`, on a 500 kbit/s bus) sends preOBD's sensors as a MegaSquirt ECU's CAN broadcast, for gauges and dashes with a MegaSquirt setting; oil pressure is generic sensor 1. Not yet tried on a real gauge; available on every board except the Mega
 - `COIL_RPM` sensor: engine RPM from a 12 V tach output, set with the number of cylinders (`SET <pin> CAL COIL 4`). Tested with simulated pulses only; don't connect an ignition coil directly
 - `SYSTEM PINS JSON`: every digital pin, whether it is open and what holds it
 

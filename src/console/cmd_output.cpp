@@ -41,7 +41,7 @@
 #endif
 
 #if INCLUDE_CAN_LAYOUTS
-#define FORMATS_EXTRA ", PREOBD, HALTECH"
+#define FORMATS_EXTRA ", PREOBD, HALTECH, MEGASQUIRT"
 #else
 #define FORMATS_EXTRA ""
 #endif
@@ -94,6 +94,7 @@ static FLASHMEM void printTransportsFor(OutputFormat fmt) {
 #if INCLUDE_CAN_LAYOUTS
     case FMT_PREOBD:   msg.control.println(FTXT("CAN1-CAN3")); break;
     case FMT_HALTECH:  msg.control.println(FTXT("CAN1-CAN3, at 1 Mbit/s")); break;
+    case FMT_MEGASQUIRT: msg.control.println(FTXT("CAN1-CAN3, at 500 kbit/s")); break;
 #endif
 #if defined(ESP32)
     case FMT_ELM327:   msg.control.println(FTXT("SERIAL1-8, ESP32_BT or BLE")); break;

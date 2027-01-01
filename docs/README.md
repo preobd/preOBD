@@ -78,6 +78,7 @@ lists every command.
 | [RealDash](guides/outputs/REALDASH_SETUP_GUIDE.md) | RealDash dashboards |
 | [PREOBD CAN frames](can/README.md) | preOBD's own CAN broadcast for gauges and dashes, with a DBC file |
 | [HALTECH CAN frames](can/HALTECH.md) | The Haltech ECU broadcast, for gauges and dashes made for a Haltech |
+| [MEGASQUIRT CAN frames](can/MEGASQUIRT.md) | The MegaSquirt CAN broadcast, for gauges and dashes with a MegaSquirt setting |
 | [Data Logging](guides/outputs/DATA_LOGGING_GUIDE.md) | SD card and serial CSV |
 | [Relay Control](guides/outputs/RELAY_CONTROL.md) | Fans, pumps and lights |
 

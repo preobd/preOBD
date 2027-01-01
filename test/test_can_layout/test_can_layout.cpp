@@ -32,6 +32,7 @@
 #include "../../src/outputs/formats/can_layout.cpp"
 #include "../../src/outputs/formats/layout_preobd.cpp"
 #include "../../src/outputs/formats/layout_haltech.cpp"
+#include "../../src/outputs/formats/layout_megasquirt.cpp"
 #include "../../src/outputs/formats/can_layout_ids.cpp"
 #include "../../src/inputs/pressure_reference.cpp"
 #include "../../src/inputs/measurement_compat.cpp"
@@ -806,6 +807,155 @@ static void test_pass_skips_frames_and_uses_frame_ids(void) {
     for (size_t i = 0; i < 8; i++) TEST_ASSERT_EQUAL_HEX32(want[i], f.ids[i]);
 }
 
+// ---- MEGASQUIRT (#822) ----
+// Expected bytes are worked by hand from "CAN realtime data broadcasting
+// format" (2016-02-17): temperatures degF x10, MAP and baro kPa x10, speed
+// m/s x10, battery V x10, TPS % x10; pressures in generic sensors are psi x10.
+
+static const CanLayout& MS = MEGASQUIRT_LAYOUT;
+
+static bool msFrame(const Input* in, uint16_t id, uint8_t* out, uint8_t route = 1, float baro = STD_BARO_BAR) {
+    uint8_t map[CAN_LAYOUT_MAX_SIGNALS];
+    canLayoutBuildMap(MS, in, MAX_INPUTS, map);
+    for (uint8_t f = 0; f < MS.frames; f++) {
+        if (canLayoutFrameId(MS, f) == id) return canLayoutBuildFrame(MS, map, in, MAX_INPUTS, route, f, out, baro);
+    }
+    TEST_FAIL_MESSAGE("no such frame");
+    return false;
+}
+
+static void test_megasquirt_table_is_well_formed(void) {
+    TEST_ASSERT_EQUAL_UINT8(MEGASQUIRT_FRAMES, MS.frames);
+    TEST_ASSERT_EQUAL_UINT8(CAN_LAYOUT_ZERO_NO_DATA, MS.flags);
+    TEST_ASSERT_EQUAL_FLOAT(212.0f, obdConvertUnits(100.0f, U_F));        // the indices are the units meant
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 14.504f, obdConvertUnits(1.0f, U_PSI));
+    bool frameUsed[LAYOUT_MAX_FRAMES] = {false};
+    for (uint8_t i = 0; i < MS.count; i++) {
+        CanLayoutSignal s; canLayoutSignalAt(MS, i, s);
+        const char* name = getApplicationNameByIndex(s.app);
+        TEST_ASSERT_TRUE_MESSAGE(s.frame < MS.frames, name);
+        TEST_ASSERT_TRUE_MESSAGE(s.length == 2 && s.startByte % 2 == 0 && s.startByte <= 6, name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(getApplicationExpectedMeasurementType(s.app), s.measurementType, name);
+        TEST_ASSERT_EQUAL_MESSAGE(0, s.flags & (LAYOUT_LITTLE_ENDIAN | LAYOUT_ABSOLUTE), name);
+        const double top = (s.flags & LAYOUT_SIGNED) ? 32767 : 65535;
+        TEST_ASSERT_TRUE_MESSAGE((double)s.rangeMax <= top * s.scale + s.offset + 1e-3, name);
+        frameUsed[s.frame] = true;
+        for (uint8_t j = (uint8_t)(i + 1); j < MS.count; j++) {
+            CanLayoutSignal t; canLayoutSignalAt(MS, j, t);
+            TEST_ASSERT_FALSE_MESSAGE(t.frame == s.frame && t.startByte == s.startByte, "two signals in one field");
+        }
+    }
+    for (uint8_t f = 0; f < MS.frames; f++) TEST_ASSERT_TRUE_MESSAGE(frameUsed[f], "a frame with no signal");
+}
+
+// Every field's place and sign, copied from the PDF's two field lists
+static void test_megasquirt_fields_match_the_spec(void) {
+    struct Spec { uint16_t id; uint8_t byte; bool sgn; uint8_t app; uint8_t inst; };
+    static const Spec spec[] = {
+        {1512, 0, true, APP_MAP_PRESSURE, 1}, {1512, 2, false, APP_ENGINE_RPM, 1},
+        {1512, 4, true, APP_COOLANT_TEMP, 1}, {1512, 6, true, APP_THROTTLE_POSITION, 1},
+        {1513, 4, true, APP_INTAKE_AIR_TEMP, 1}, {1514, 4, true, APP_EGT, 1},
+        {1515, 0, true, APP_PRIMARY_BATTERY, 1}, {1515, 2, true, APP_OIL_PRESSURE, 1},
+        {1515, 4, true, APP_FUEL_PRESSURE, 1}, {1516, 0, false, APP_VEHICLE_SPEED, 1},
+        {1520 + 0, 6, false, APP_ENGINE_RPM, 1},
+        {1520 + 2, 0, true, APP_BAROMETRIC_PRESSURE, 1}, {1520 + 2, 2, true, APP_MAP_PRESSURE, 1},
+        {1520 + 2, 4, true, APP_INTAKE_AIR_TEMP, 1}, {1520 + 2, 6, true, APP_COOLANT_TEMP, 1},
+        {1520 + 3, 0, true, APP_THROTTLE_POSITION, 1}, {1520 + 3, 2, true, APP_PRIMARY_BATTERY, 1},
+        {1520 + 13, 0, true, APP_OIL_PRESSURE, 1}, {1520 + 13, 2, true, APP_FUEL_PRESSURE, 1},
+        {1520 + 13, 4, true, APP_OIL_TEMP, 1}, {1520 + 13, 6, true, APP_TRANS_TEMP, 1},
+        {1520 + 22, 0, true, APP_EGT, 1}, {1520 + 22, 2, true, APP_EGT, 2},
+        {1520 + 22, 4, true, APP_EGT, 3}, {1520 + 22, 6, true, APP_EGT, 4},
+        {1520 + 23, 0, true, APP_EGT, 5}, {1520 + 23, 2, true, APP_EGT, 6},
+        {1520 + 23, 4, true, APP_EGT, 7}, {1520 + 23, 6, true, APP_EGT, 8},
+        {1520 + 42, 0, false, APP_VEHICLE_SPEED, 1},
+    };
+    TEST_ASSERT_EQUAL_UINT8(sizeof(spec) / sizeof(spec[0]), MS.count);
+    for (uint8_t i = 0; i < MS.count; i++) {
+        CanLayoutSignal s; canLayoutSignalAt(MS, i, s);
+        TEST_ASSERT_EQUAL_UINT16(spec[i].id, canLayoutFrameId(MS, s.frame));
+        TEST_ASSERT_EQUAL_UINT8(spec[i].byte, s.startByte);
+        TEST_ASSERT_EQUAL(spec[i].sgn, (s.flags & LAYOUT_SIGNED) != 0);
+        TEST_ASSERT_EQUAL_UINT8(spec[i].app, s.app);
+        TEST_ASSERT_EQUAL_UINT8(spec[i].inst, s.instance);
+    }
+}
+
+static void test_megasquirt_known_values(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    setInput(in[0], 1, APP_ENGINE_RPM, 3000);
+    setInput(in[1], 2, APP_MAP_PRESSURE, 1.0f);          // 100.0 kPa
+    setInput(in[2], 3, APP_COOLANT_TEMP, 90.0f);         // 194.0 degF
+    setInput(in[3], 4, APP_THROTTLE_POSITION, 45.6f);
+    setInput(in[4], 5, APP_INTAKE_AIR_TEMP, -40.0f);     // -40.0 degF: signed
+    setInput(in[5], 6, APP_PRIMARY_BATTERY, 13.8f);
+    TEST_ASSERT_TRUE(msFrame(in, 0x5E8, f));
+    TEST_ASSERT_EQUAL_HEX16(1000, be16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(3000, be16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(1940, be16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(456, be16(f + 6));
+    TEST_ASSERT_TRUE(msFrame(in, 0x5E9, f));
+    TEST_ASSERT_EQUAL_HEX16(0xFE70, be16(f + 4));        // -400
+    TEST_ASSERT_TRUE(msFrame(in, 0x5F0, f));
+    TEST_ASSERT_EQUAL_HEX16(3000, be16(f + 6));
+    for (int i = 0; i < 6; i++) TEST_ASSERT_EQUAL_HEX8(0, f[i]);   // seconds, pulse widths
+    TEST_ASSERT_TRUE(msFrame(in, 0x5F2, f));
+    TEST_ASSERT_EQUAL_HEX16(0, be16(f + 0));             // no baro input
+    TEST_ASSERT_EQUAL_HEX16(1000, be16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(0xFE70, be16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(1940, be16(f + 6));
+    TEST_ASSERT_TRUE(msFrame(in, 0x5F3, f));
+    TEST_ASSERT_EQUAL_HEX16(456, be16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(138, be16(f + 2));
+
+    // The generic sensors: psi gauge whatever the baro, degF
+    clearInputs(in, MAX_INPUTS);
+    setInput(in[0], 1, APP_OIL_PRESSURE, 3.0f);          // 43.51 psi
+    setInput(in[1], 2, APP_FUEL_PRESSURE, 4.0f);         // 58.02 psi
+    setInput(in[2], 3, APP_OIL_TEMP, 110.0f);            // 230.0 degF
+    setInput(in[3], 4, APP_TRANS_TEMP, 80.0f);           // 176.0 degF
+    TEST_ASSERT_TRUE(msFrame(in, 0x5FD, f, 1, 0.8f));
+    TEST_ASSERT_EQUAL_HEX16(435, be16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(580, be16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(2300, be16(f + 4));
+    TEST_ASSERT_EQUAL_HEX16(1760, be16(f + 6));
+    TEST_ASSERT_TRUE(msFrame(in, 0x5EB, f));
+    TEST_ASSERT_EQUAL_HEX16(0, be16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(435, be16(f + 2));
+    TEST_ASSERT_EQUAL_HEX16(580, be16(f + 4));
+
+    // Speed 100.8 km/h = 28.0 m/s; EGT 800 degC = 1472 degF, in pin order
+    clearInputs(in, MAX_INPUTS);
+    setInput(in[0], 1, APP_VEHICLE_SPEED, 100.8f);
+    for (uint8_t i = 0; i < 8; i++) setInput(in[1 + i], (uint8_t)(10 + i), APP_EGT, 800.0f + 10.0f * i);
+    TEST_ASSERT_TRUE(msFrame(in, 0x5EC, f));
+    TEST_ASSERT_EQUAL_HEX16(280, be16(f + 0));
+    TEST_ASSERT_TRUE(msFrame(in, 0x61A, f));
+    TEST_ASSERT_EQUAL_HEX16(280, be16(f + 0));
+    TEST_ASSERT_TRUE(msFrame(in, 0x5EA, f));
+    TEST_ASSERT_EQUAL_HEX16(14720, be16(f + 4));
+    TEST_ASSERT_TRUE(msFrame(in, 0x606, f));
+    TEST_ASSERT_EQUAL_HEX16(14720, be16(f + 0));
+    TEST_ASSERT_EQUAL_HEX16(15260, be16(f + 6));         // EGT 4: 830 degC
+    TEST_ASSERT_TRUE(msFrame(in, 0x607, f));
+    TEST_ASSERT_EQUAL_HEX16(15980, be16(f + 6));         // EGT 8: 870 degC
+}
+
+static void test_megasquirt_no_data_and_frame_skip(void) {
+    Input in[MAX_INPUTS]; clearInputs(in, MAX_INPUTS);
+    uint8_t f[8];
+    for (uint8_t i = 0; i < MS.frames; i++) TEST_ASSERT_FALSE(msFrame(in, canLayoutFrameId(MS, i), f));
+    setInput(in[0], 1, APP_OIL_PRESSURE, NAN);
+    memset(f, 0xAA, sizeof(f));
+    TEST_ASSERT_TRUE(msFrame(in, 0x5FD, f));             // faulted: the frame stays, its field is 0
+    for (int i = 0; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0, f[i]);
+    TEST_ASSERT_TRUE(msFrame(in, 0x5EB, f));
+    TEST_ASSERT_FALSE(msFrame(in, 0x5E8, f));
+    in[0].value = 3.0f;
+    in[0].routeMask = 0x02;
+    TEST_ASSERT_FALSE(msFrame(in, 0x5FD, f));            // routed elsewhere only
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_map_pin_order_and_holes);
@@ -832,6 +982,10 @@ int main(int, char**) {
     RUN_TEST(test_haltech_known_values);
     RUN_TEST(test_haltech_no_data_and_frame_skip);
     RUN_TEST(test_haltech_ranges);
+    RUN_TEST(test_megasquirt_table_is_well_formed);
+    RUN_TEST(test_megasquirt_fields_match_the_spec);
+    RUN_TEST(test_megasquirt_known_values);
+    RUN_TEST(test_megasquirt_no_data_and_frame_skip);
     RUN_TEST(test_pass_skips_frames_and_uses_frame_ids);
     return UNITY_END();
 }

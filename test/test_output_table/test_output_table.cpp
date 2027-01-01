@@ -228,6 +228,30 @@ static void test_can_id_overlap(void) {
     TEST_ASSERT_FALSE(outputCanIdsOverlap(FMT_OBD, FMT_HALTECH));
     TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_HALTECH, FMT_HALTECH));
     TEST_ASSERT_TRUE(outputFormatSendsCan(FMT_HALTECH));
+    // MEGASQUIRT owns 0x5E8-0x61A (12 IDs): beside every other format but itself
+    static const OutputFormat others[] = {FMT_OBD, FMT_PREOBD, FMT_HALTECH};
+    for (OutputFormat o : others) {
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(FMT_MEGASQUIRT, o));
+        TEST_ASSERT_FALSE(outputCanIdsOverlap(o, FMT_MEGASQUIRT));
+    }
+    TEST_ASSERT_TRUE(outputCanIdsOverlap(FMT_MEGASQUIRT, FMT_MEGASQUIRT));
+}
+
+static void test_megasquirt_format_table(void) {
+    TEST_ASSERT_EQUAL(FMT_MEGASQUIRT, parseOutputFormat("megasquirt"));
+    TEST_ASSERT_EQUAL_STRING("MEGASQUIRT", outputFormatName(FMT_MEGASQUIRT));
+    TEST_ASSERT_TRUE(outputFormatBuilt(FMT_MEGASQUIRT));
+    TEST_ASSERT_TRUE(outputFormatPaced(FMT_MEGASQUIRT));
+    TEST_ASSERT_TRUE(outputFormatIsLayout(FMT_MEGASQUIRT));
+    TEST_ASSERT_TRUE(outputFormatSendsCan(FMT_MEGASQUIRT));
+    TEST_ASSERT_EQUAL_UINT16(50, outputIntervalDefault(FMT_MEGASQUIRT, OT_CAN1));
+    TEST_ASSERT_EQUAL_UINT16(20, outputIntervalMin(FMT_MEGASQUIRT, OT_CAN1));
+    TEST_ASSERT_FALSE(outputTransportAllowed(FMT_MEGASQUIRT, OT_USB));
+    TEST_ASSERT_EQUAL_UINT8(7, (uint8_t)FMT_MEGASQUIRT);   // stored: appended, never renumbered
+    for (uint8_t b = CAN_BAUD_125K; b < NUM_CAN_BAUDS; b++) {
+        systemConfig.buses.can[2].baudIndex = b;
+        TEST_ASSERT_EQUAL(b == CAN_BAUD_500K, outputCanRateFits(FMT_MEGASQUIRT, OT_CAN1 + 2, systemConfig));
+    }
 }
 
 // The IDs come from one table: the spec's, in frame order
@@ -297,6 +321,7 @@ int main(int, char**) {
     RUN_TEST(test_haltech_ids);
     RUN_TEST(test_haltech_format_table);
     RUN_TEST(test_haltech_needs_a_1mbit_bus);
+    RUN_TEST(test_megasquirt_format_table);
     RUN_TEST(test_preobd_format_table);
     RUN_TEST(test_add_takes_the_lowest_free_id);
     RUN_TEST(test_a_full_table_takes_nothing);

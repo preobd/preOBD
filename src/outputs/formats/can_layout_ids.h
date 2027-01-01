@@ -1,5 +1,5 @@
 /*
- * can_layout_ids.h - The CAN IDs each layout format sends (#612 phases 3a, 4)
+ * can_layout_ids.h - The CAN IDs each layout format sends (#612 phases 3a, 4; #822)
  *
  * One source for the IDs: the layouts send on them (layout_*.cpp) and
  * admission refuses two enabled outputs on one bus that share one
@@ -19,6 +19,11 @@
 // fill, in the order of HALTECH_FRAME_IDS (layout_haltech.cpp's frame index)
 #define HALTECH_FRAMES 11
 extern const uint16_t HALTECH_FRAME_IDS[HALTECH_FRAMES];   // PROGMEM
+
+// MEGASQUIRT (CAN realtime data broadcasting format, 2016-02-17): the frames
+// preOBD can fill, simplified then advanced (layout_megasquirt.cpp's frame index)
+#define MEGASQUIRT_FRAMES 12
+extern const uint16_t MEGASQUIRT_FRAME_IDS[MEGASQUIRT_FRAMES];   // PROGMEM
 
 // A layout format's frame count (0 for a format that isn't a layout) and frame f's ID
 uint8_t  layoutFormatFrames(uint8_t format);

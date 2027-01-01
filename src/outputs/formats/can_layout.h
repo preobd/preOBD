@@ -20,7 +20,7 @@
  *   default (PREOBD)        all-ones in the field (fieldAllOnes); a real value
  *                           clamps to max-1 so it can never read as no data;
  *   CAN_LAYOUT_ZERO_NO_DATA 0 in the field, a real value uses the field's full
- *   (HALTECH)               range, and a frame none of whose signals maps to an
+ *   (HALTECH, MEGASQUIRT)   range, and a frame none of whose signals maps to an
  *                           input routed to this output is not sent at all
  *                           (Haltech's own convention: "0 if there's an
  *                           error", #612 phase 4).
@@ -78,9 +78,10 @@ struct CanLayout {
 #define CAN_LAYOUT_MAX_SIGNALS 40
 #define LAYOUT_NO_INPUT 0xFF   // a map entry with no input
 
-// The PREOBD layout (layout_preobd.cpp) and the HALTECH layout (layout_haltech.cpp)
+// The layouts, one per format (layout_<format>.cpp)
 extern const CanLayout PREOBD_LAYOUT;
 extern const CanLayout HALTECH_LAYOUT;
+extern const CanLayout MEGASQUIRT_LAYOUT;
 
 // Row i, copied out of PROGMEM
 void canLayoutSignalAt(const CanLayout& layout, uint8_t i, CanLayoutSignal& out);

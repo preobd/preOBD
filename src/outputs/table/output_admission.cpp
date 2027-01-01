@@ -45,7 +45,7 @@ FLASHMEM bool outputOnCanInputBus(uint8_t transport, const SystemConfig& cfg) {
 }
 
 #if INCLUDE_CAN_LAYOUTS
-// A protocol with a fixed rate (Haltech: 1 Mbit/s) is refused on a bus at
+// A protocol with a fixed rate (an ECU's broadcast) is refused on a bus at
 // another rate: its receivers would never see a frame (§14.7 item 3)
 FLASHMEM bool outputCanRateFits(uint8_t format, uint8_t transport, const SystemConfig& cfg) {
     const uint32_t need = outputFormatCanBaud(format);
@@ -109,7 +109,9 @@ FLASHMEM const __FlashStringHelper* outputAdmitReason(uint8_t selfId, OutputForm
                 return F("sends on a LISTEN bus, which never transmits (BUS CAN <bus> ENABLE)");
             }
             if (!outputCanRateFits(format, transport, cfg)) {
-                return F("needs a 1 Mbit/s bus (BUS CAN <bus> BAUDRATE 1000000)");
+                return outputFormatCanBaud(format) == 1000000UL
+                    ? F("needs a 1 Mbit/s bus (BUS CAN <bus> BAUDRATE 1000000)")
+                    : F("needs a 500 kbit/s bus (BUS CAN <bus> BAUDRATE 500000)");
             }
             const bool selfOn = !yieldToAll && selfId < MAX_OUTPUTS && table[selfId].enabled;
             for (uint8_t id = 0; id < MAX_OUTPUTS; id++) {
