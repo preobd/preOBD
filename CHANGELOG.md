@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: the quick buttons under the terminal now check sensors, alarms, pins and overall status
 
 ### Fixed
+- Web console: importing a file no longer fails now and then while another page or app is connected to the device
 - Web console: a reply that got lost, possible with two phones or browsers connected, left the page stuck until you reconnected
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
 - Web console on Android: a command sent while another was going out could be lost and leave the page stuck, and reconnecting soon after a disconnect could hang

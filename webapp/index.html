@@ -4378,7 +4378,7 @@ document.getElementById('importFile').addEventListener('change', async e => {
     if (from !== here) { appendErr('Not imported: the file is from ' + from + '; this board is ' + here + '. A config imports only on the board type it came from.'); return; }
     if (!confirm('Import this file over the device’s configuration? It works at once; you can still discard it until you save.')) return;
 
-    await withConfigMode(async () => {
+    const sendFile = async () => {
       // Byte-counted import (#450). Two reasons over the sentinel form: the
       // device does not echo a counted payload (the sentinel form echoes every
       // byte, doubling load on the link the payload is arriving over), and it
@@ -4414,8 +4414,20 @@ document.getElementById('importFile').addEventListener('change', async e => {
       // double every import result.
       if (!counted && result.trim()) appendOutput(result.trim());
       if (/^\s*ERROR:/m.test(result)) throw new Error(result.trim());
-
+    };
+    // Another client's command can land inside the file (#803). The device then
+    // takes too few of its bytes and refuses it whole; the rest is left on the
+    // console line, and a line end clears it.
+    const spoiled = e => /JSON parse failed: (Invalid|Incomplete)Input/.test(e.message);
+    const tryFile = () => sendFile().catch(async e => {
+      if (spoiled(e)) { await sendRaw('\n'); await sleep(300); }
+      throw e;
     });
+    await withConfigMode(() => tryFile().catch(e => {
+      if (!spoiled(e)) throw e;
+      appendInfo('The file did not arrive intact. Sending it again…');
+      return tryFile();
+    }));
     ownUnsaved = true;
     appendInfo('Import complete, not saved.');
     await fetchInitialState();   // reload in RUN (reads are RUN-legal)
