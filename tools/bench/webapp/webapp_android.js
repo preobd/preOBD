@@ -45,7 +45,7 @@ exports.openAndroid = async (name, { files = {} } = {}) => {
     if (d.method === 'Runtime.exceptionThrown') b.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
     if (d.method === 'DeviceAccess.deviceRequestPrompted') {
       b.prompts.push(p.devices.map(x => x.name));
-      const dev = p.devices.find(x => x.name.includes(name));
+      const dev = p.devices.find(x => name instanceof RegExp ? name.test(x.name) : x.name.includes(name));
       if (dev && b.chosen !== p.id) { b.chosen = p.id; cdp('DeviceAccess.selectPrompt', { id: p.id, deviceId: dev.id }).catch(e => b.errors.push('select: ' + e.message)); }
     }
   };

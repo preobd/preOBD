@@ -107,6 +107,11 @@
 // ===== PLATFORM INITIALIZATION FUNCTIONS =====
 void setupADC();  // Configure ADC settings for the current platform
 
+// Called once, right after Serial.begin(): waits for a terminal on the USB
+// port, so its user sees the boot messages. With a computer connected, up to
+// 3 s after reset; with none (no USB, or a charger: the car), 1 s (#734).
+void platformWaitForConsole();
+
 // Called every loop() pass. STM32: re-arms USB CDC reception (platform.cpp).
 #if defined(ARDUINO_ARCH_STM32)
 void platformLoopService();

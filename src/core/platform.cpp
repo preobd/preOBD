@@ -54,6 +54,32 @@ void setupADC() {
     #endif
 }
 
+// Has a computer set up our USB port? A charger never does. Boards whose Serial
+// is a UART are always "open" and never wait, so they don't ask.
+#if defined(ARDUINO_ARCH_STM32) && defined(USBD_USE_CDC)
+#include "usbd_def.h"
+extern "C" USBD_HandleTypeDef hUSBD_Device_CDC;   // the core's usbd_cdc_if.c
+static bool usbHostPresent() { return hUSBD_Device_CDC.dev_state == USBD_STATE_CONFIGURED; }
+#elif defined(CORE_TEENSY)
+static bool usbHostPresent() { return usb_configuration != 0; }
+#else
+static bool usbHostPresent() { return true; }
+#endif
+
+// A Mac sets the port up within 0.52 s of reset (Feather, #734). On Teensy,
+// Serial.begin() has already waited the same way (0.75 s without a computer,
+// 2 s with one), so without one this returns at once, at about 1.06 s.
+static const uint32_t USB_HOST_WAIT_MS     = 1000;
+static const uint32_t USB_TERMINAL_WAIT_MS = 3000;
+
+void platformWaitForConsole() {
+    bool host = false;
+    while (!Serial) {
+        if (usbHostPresent()) host = true;   // kept: the port can drop out briefly
+        if (millis() >= (host ? USB_TERMINAL_WAIT_MS : USB_HOST_WAIT_MS)) return;
+    }
+}
+
 #if defined(ARDUINO_ARCH_STM32)
 // ---------------------------------------------------------------------------
 // USB CDC receive (STM32 core 4.30000 / Arduino_Core_STM32 <= 3.0.0)

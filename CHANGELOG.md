@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Web console: improvements and bug fixes
+- Teensy and Feather STM32F405: startup is 2 s faster when no computer is connected over USB, as in a car. With a computer it still waits up to 3 s for a terminal
 
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect

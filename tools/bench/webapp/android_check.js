@@ -1,16 +1,19 @@
 // The webapp in Chrome on an Android phone, over its own Bluetooth: a setting,
 // an output, and a firmware sent while commands run; then the install.
 //   node android_check.js <ble name> <firmware.ota> config|forms|send|install [shot.png]
+//   node android_check.js =preOBD - esp32 [shot.png]   (= is the exact name)
 // `config` SAVEs a changed unit and puts it back: start with nothing unsaved.
 // `forms` needs a first input whose alarm has an upper limit; it SAVEs only what
 // is saved already, and restarts the board.
+// `esp32` is the built-in Bluetooth: no status frames, and a restart drops the
+// link. It needs one input, and SAVEs a changed unit and puts it back.
 // `send` leaves the firmware staged; `install` REPLACES the board's firmware.
 const phone = require('./webapp_android.js'), { openAndroid } = phone;
 const [name, file, what, shot] = process.argv.slice(2);
 let fails = 0;
 const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); if (!c) fails++; };
 (async () => {
-  const b = await openAndroid(name, { files: { 'firmware.ota': file } }), T = Date.now();
+  const b = await openAndroid(name[0] === '=' ? new RegExp(`^${name.slice(1)}$`) : name, { files: { 'firmware.ota': file } }), T = Date.now();
   const sec = () => ((Date.now() - T) / 1000).toFixed(0) + ' s';
   const val = (sel, v) => b.run(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   const idle = async () => { await new Promise(r => setTimeout(r, 300)); await b.wait('!outUi.busy && !applying && !settling && !restarting && configWriteDepth === 0 && !cmdPending && !cmdQueue.length && !document.getElementById("btnSettingsSave").disabled', 30000); };
@@ -85,6 +88,38 @@ const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? ''
     await b.wait('txChar && !restarting && !cmdPending && !cmdQueue.length', 30000); await idle();
     ok(`restart, and back in RUN (${Date.now() - t} ms)`, await b.run('readDeviceMode()') === 'RUN' && await cfg() === before && !await b.run('document.getElementById("btnRestart").disabled'));
     if (shot) { await b.run('scrollTo(0, 0)'); await pause(300); await b.shot(shot.replace('.png', '_top.png')); await b.run('document.getElementById("updatePanel").scrollIntoView({ block: "center" })'); await pause(300); await b.shot(shot.replace('.png', '_upd.png')); }
+  } else if (what === 'esp32') {
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    const on = () => b.run('originalConfig.inputs[0].enabled'), bar = () => b.run('getComputedStyle(document.getElementById("unsavedBar")).display !== "none"');
+    const en = await on(), discard = async () => { await b.click('#btnDiscard'); await idle(); };
+    console.log('     ' + await b.run('document.getElementById("valBoard").textContent + ", " + document.getElementById("valFirmware").textContent'));
+    ok('System Status fits the screen', await b.run('document.documentElement.scrollWidth <= innerWidth && document.getElementById("valBoard").offsetHeight > 0'));
+    if (shot) await b.shot(shot);
+    const was = await b.run('document.getElementById("setSPEED").value'), other = was === 'KPH' ? 'MPH' : 'KPH';
+    await val('#setSPEED', other); await b.click('#btnSettingsSave'); await idle();
+    ok('setting saved', await cfg() !== before && await b.run(`document.getElementById("setSPEED").value === "${other}"`) && !await bar());
+    await val('#setSPEED', was); await b.click('#btnSettingsSave'); await idle();
+    ok('and put back', await cfg() === before && !await bar());
+    await b.click('#inputsTbody [data-action=edit]'); await b.run(`document.getElementById('edEnabled').checked = ${!en}`); await b.click('#inputEditor [data-apply=only]'); await idle();
+    ok('Apply only: live, and the unsaved bar shows', await on() === !en && await bar(), [await on(), await bar()]);
+    await discard(); ok('Discard: as it was', await cfg() === before && !await bar());
+    await b.click('#inputsTbody [data-action=edit]'); await b.click('#inputEditor [data-apply=save]'); await idle();
+    ok('Apply & save: no bar', await cfg() === before && !await bar());
+    await b.run('openAddEditor()'); await val('#edPin', '99'); await b.click('#inputEditor [data-apply=only]'); await idle();
+    ok('a refused input says so in its form', await b.run('/ERROR/.test(document.querySelector("#inputEditor .form-error").textContent)') && await cfg() === before, await b.run('document.querySelector("#inputEditor .form-error").textContent'));
+    await b.run('closeEditor()'); if (await bar()) await discard();
+    const t0 = Date.now();
+    await b.run(`(() => { const c = structuredClone(originalConfig); c.inputs[0].enabled = ${!en}; const d = new DataTransfer(); d.items.add(new File([JSON.stringify(c)], 'c.json'));
+      const f = document.getElementById('importFile'); f.files = d.files; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await pause(800); await b.wait('!document.getElementById("importFile").disabled', 40000); await idle();
+    ok(`import: live, not saved (${Date.now() - t0} ms)`, await on() === !en && await bar(), [await on(), await b.run('output.innerText.slice(-300)')]);
+    await discard(); ok('discarded', await cfg() === before);
+    const t = Date.now(); await b.run('restartDevice(), 0');
+    await b.wait('!txChar', 40000);
+    ok(`restart: the page notices the lost link (${Date.now() - t} ms), with no error`, !await b.run('/Restart failed/.test(output.innerText)'));
+    await pause(3000); await b.run('originalConfig = null, 0'); b.chosen = null;
+    await b.connect();
+    ok('Connect works again, and all is as it was', await cfg() === before && !await b.run('document.getElementById("btnRestart").disabled'));
   } else if (what === 'send') {
     if (await b.run('!!upd.info.staged')) { await b.click('#btnUpdDiscard'); await b.wait('upd.info && !upd.info.staged && !cmdPending', 10000); }
     await b.run(`(async () => { const d = new DataTransfer(); d.items.add(new File([await (await fetch('firmware.ota')).arrayBuffer()], 'firmware.ota'));

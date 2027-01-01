@@ -144,10 +144,11 @@ def reboot():
 
 
 def input_value(pin):
-    # A reply can be cut by the 500 ms CSV stream or arrive late: retry.
+    # A reply can be cut by the 500 ms CSV stream or arrive late, and the value
+    # is --- until the first reading after a boot: retry.
     for _ in range(3):
         text = cmd(f"INFO {pin}", 0.5, b"To see its routes")
-        mm = re.search(r"Current Value:\s*([-0-9.]+)", text)
+        mm = re.search(r"Current Value:\s*(-?[0-9][0-9.]*)", text)
         if mm:
             return float(mm.group(1))
     return None
@@ -182,6 +183,12 @@ def capture(aid):
     while time.time() - t0 < CAPTURE_S:
         line = action_line(aid)
         v = input_value(SENSE)
+        after = action_line(aid)
+        if line and after and relay_on(after) != relay_on(line):
+            # It switched between the two replies: compare with the new state,
+            # once the sense input (read every 50 ms) has caught up.
+            time.sleep(0.1)
+            line, v = after, input_value(SENSE)
         if line:
             out.append((time.time() - t0, relay_on(line), "FAILSAFE" in line, v))
     return out

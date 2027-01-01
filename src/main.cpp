@@ -332,7 +332,7 @@ void setup() {
 
     // Initialize serial for debugging
     Serial.begin(115200);
-    while (!Serial && millis() < 3000) {};  // Wait up to 3 seconds for serial
+    platformWaitForConsole();   // up to 3 s for a terminal, if a computer is connected
 
     // ESP32's EEPROM reads nothing until its buffer exists (#704).
     eepromStoreBegin();

@@ -135,6 +135,30 @@ and `SYSTEM DIAG`, and what you've already tried. See [Troubleshooting](docs/TRO
   calculated boost/vacuum and engine hours, and OM engine profiles.
   Non-commercial, under preOBD's licence.
 
+## The Story, and How AI Is Used
+
+preOBD started around late 2020 as an Arduino Uno project with a piezo buzzer and a
+hobby LCD. Before I had a working prototype, my Land Rover left me stranded on an
+island. One simple audible buzzer could have made the difference between a bad
+situation and a worse one. By 2022 I had made the first rudimentary Arduino Mega
+shield. The project was called openEMS then, and the idea hasn't changed: read a
+classic car's analog sensors and send the data wherever you want it. Today preOBD
+runs in that same Land Rover.
+
+I designed preOBD and wrote the early versions myself, before this repository
+existed. **Everything published here, from the first commit on, was made with the
+help of AI coding tools, mainly Claude.** AI has written most of the code under my
+direction, and does much of the code review too. That's how a one-person project
+grew to this many boards, sensors and outputs. I decide what gets built, how it
+should behave and what ships.
+
+You don't have to take the code on trust, whoever typed it. The source and its
+automated tests are here to read and run, I bench test on real boards, and I run
+it in my own car. It's still beta: read the [DISCLAIMER](DISCLAIMER.md), and check
+readings against a known-good gauge before you rely on them.
+
+Mistakes are my responsibility. If you find one, please open an issue.
+
 ## License
 
 preOBD is licensed under a custom **MIT + NonCommercial License**.
