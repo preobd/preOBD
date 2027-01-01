@@ -1495,8 +1495,9 @@ a few milliseconds, and `STATUS` shows the longest as `Longest pause`.
 **Over Bluetooth**, through an nRF52840 on Serial1 in framed mode, the same
 file goes through the nRF's OTA characteristics (formats in the
 [GATT profile](../development/architecture/BLE_GATT_PROFILE.md#ota-firmware-updates)),
-at about 10 KB/s, 40 s for a 390 KB image. `tools/bench/ota_ble.py send
-firmware.ota` does it from a computer; install with `SYSTEM UPDATE INSTALL
+at about 10 KB/s, 40 s for a 390 KB image. The web console's
+Firmware update panel sends the file and installs it. `tools/bench/ota_ble.py send
+firmware.ota` sends it from a script; install with `SYSTEM UPDATE INSTALL
 CONFIRM` over the same Bluetooth link or USB. A transfer resumes after a
 dropped link or a reset. One transfer at a time: USB and Bluetooth share it,
 so while one is moving (or moved in the last 30 s) the other is refused with

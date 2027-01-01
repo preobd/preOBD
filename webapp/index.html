@@ -623,6 +623,7 @@
   .panel.collapsed .panel-header { border-bottom: 0; }
   #canPanel.collapsed > :not(.panel-header),
   #outputsPanel.collapsed > :not(.panel-header),
+  #updatePanel.collapsed > :not(.panel-header),
   #settingsPanel.collapsed > :not(.panel-header) { display: none !important; }
   .panel-collapse-btn {
     background: none;
@@ -1201,6 +1202,29 @@
     </div>
   </div>
 
+  <!-- Firmware update: only on a board that can take one (OTA Control/Data, SYSTEM UPDATE) -->
+  <div class="panel" id="updatePanel" style="display:none">
+    <div class="panel-header" id="updatePanelHeader" style="cursor:pointer">
+      <span class="panel-title">Firmware update</span>
+      <button class="panel-collapse-btn" id="btnUpdateToggle" title="Collapse firmware update">▲</button>
+    </div>
+    <div class="panel-body" style="padding:12px">
+      <p id="updText" style="margin:0"></p>
+      <progress id="updBar" max="100" style="display:none;width:100%;margin-top:10px"></progress>
+      <div id="updNotice" class="can-notice" style="display:none;margin-top:10px"></div>
+      <div id="updPick" style="margin-top:10px">
+        <input type="file" id="updFile" accept=".ota" aria-label="Firmware file">
+        <p class="editor-hint" style="margin-top:8px">Choose the firmware.ota built for this board. The device keeps running while it is sent and checked.</p>
+      </div>
+    </div>
+    <div class="config-actions">
+      <button class="btn primary" id="btnUpdSend">Send to device</button>
+      <button class="btn primary" id="btnUpdInstall">Install…</button>
+      <button class="btn secondary" id="btnUpdDiscard">Discard</button>
+      <button class="btn secondary" id="btnUpdCancel">Cancel</button>
+    </div>
+  </div>
+
   <!-- Terminal -->
   <div class="panel" id="terminal">
     <div class="panel-header" style="cursor:pointer" id="terminalHeader">
@@ -1267,6 +1291,8 @@ const PREOBD_EXT_SERVICE = '4f424400-7072-654f-4244-000000000002';
 const PREOBD_CHAR_ALARM  = '4f424400-7072-654f-4244-000000000030';
 // Char …0031 carries PreobdActionState now (a relay is an Action of type RELAY, §11).
 const PREOBD_CHAR_ACTION = '4f424400-7072-654f-4244-000000000031';
+const PREOBD_CHAR_OTA_CTRL = '4f424400-7072-654f-4244-000000000040';
+const PREOBD_CHAR_OTA_DATA = '4f424400-7072-654f-4244-000000000041';
 const NUS_SERVICE        = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_RX             = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX             = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1411,6 +1437,8 @@ async function connect() {
     return;
   }
   output.innerHTML = '';
+  updStop('');
+  upd.error = upd.done = '';
   try {
     appendInfo('Scanning for BLE devices...');
     // Show both preOBD and NUS devices in a single scan dialog.
@@ -1425,6 +1453,17 @@ async function connect() {
     });
 
     device.addEventListener('gattserverdisconnected', onDisconnected);
+    await openLink();
+  } catch (err) {
+    if (err.name !== 'NotFoundError') {  // User cancelled scan
+      appendErr('Connection failed: ' + err.message);
+    }
+  }
+}
+
+// Connect to the chosen device and load it. Also how a firmware update comes
+// back after a dropped connection.
+async function openLink() {
     appendInfo('Connecting to ' + device.name + '...');
 
     server = await device.gatt.connect();
@@ -1444,6 +1483,13 @@ async function connect() {
         try { alarmChar = await ext.getCharacteristic(PREOBD_CHAR_ALARM); } catch(e) { alarmChar = null; }
         try { actionChar = await ext.getCharacteristic(PREOBD_CHAR_ACTION); } catch(e) { actionChar = null; }
         framedMode = !!(alarmChar || actionChar);
+        try {
+          const ctrl = await ext.getCharacteristic(PREOBD_CHAR_OTA_CTRL);
+          upd.data = await ext.getCharacteristic(PREOBD_CHAR_OTA_DATA);
+          await ctrl.startNotifications();
+          ctrl.addEventListener('characteristicvaluechanged', onUpdStatus);
+          upd.ctrl = ctrl;
+        } catch(e) { upd.ctrl = upd.data = null; }
       } catch(e) {
         framedMode = false;
       }
@@ -1527,16 +1573,12 @@ async function connect() {
     renderAlarmPanel();
     renderControlPanel();
 
-    fetchInitialState().then(() => { if (framedMode) refreshAckStatus(); return canInit(); });
-
-  } catch (err) {
-    if (err.name !== 'NotFoundError') {  // User cancelled scan
-      appendErr('Connection failed: ' + err.message);
-    }
-  }
+    // Mid-install the board can't answer; updInstall() loads it at the end
+    if (!upd.installing) fetchInitialState().then(() => { if (framedMode) refreshAckStatus(); return canInit(); });
 }
 
 function disconnect() {
+  updStop('');
   if (device && device.gatt.connected) {
     device.gatt.disconnect();
   }
@@ -1598,6 +1640,9 @@ function onDisconnected() {
   document.getElementById('outputsPanel').style.display = 'none';
   outUi.running = null; outUi.form = false; outUi.busy = false; outUi.error = '';
   renderOutputForm();
+  upd.ctrl = upd.data = null; upd.info = null; upd.q.length = 0;
+  updWake();
+  renderUpdate();
   canTeardown();
 }
 
@@ -1835,7 +1880,8 @@ function applyStatusExt(val, uptime) {
   const rebooted = uptime < prev.uptime;
   if (rebooted) {
     loadedConfigGen = null;   // the counter starts over: an equal number proves nothing
-    endRestart();
+    upd.rebooted = true;
+    if (!upd.installing) endRestart();
   }
   if (rebooted || next.ackGen !== prev.ackGen) refreshAckOnEdge();
   if (rebooted || next.configGen !== prev.configGen) onConfigGenerationChanged();
@@ -3517,6 +3563,7 @@ async function fetchInitialState() {
     renderControlPanel();   // Rules/Actions tables now have localConfig to render
     renderSettings();
     await loadOutputs();
+    await loadUpdate();
     appendInfo('Configuration loaded.');
   } catch(e) {
     tbody.innerHTML = '<tr><td colspan="10" class="empty-row" style="color:var(--red)">Failed to load: ' + escHtml(e.message) + '</td></tr>';
@@ -4556,6 +4603,352 @@ document.getElementById('btnOutputsToggle').addEventListener('click', (e) => {
   e.stopPropagation();
   setPanelCollapsed('outputsPanel', 'btnOutputsToggle', 'outputs',
                     !document.getElementById('outputsPanel').classList.contains('collapsed'));
+});
+
+// --- Firmware update ---
+//
+// The transfer in BLE_GATT_PROFILE.md "OTA Firmware Updates", as
+// tools/bench/ota_ble.py does it: go-back-N, paced by the device's window, and
+// resumed from where the device got to after a dropped connection.
+
+const UPD_HEAD = 64;                      // firmware.ota: a manifest, then the image
+const UPD_OP = { BEGIN: 1, ABORT: 4, QUERY: 5 };
+const UPD_CODE = { OK: 0, RESUME: 1, BUSY: 5, OUT_OF_ORDER: 6, NOT_STARTED: 11, BACKUP_READY: 10, NO_LINK: 19 };
+const UPD_STATE = { STAGED: 3, BACKUP_READY: 4, ROLLBACK: 8, INSTALL_REQUESTED: 5 };
+const UPD_CHUNKS = [240, 176, 112, 16];   // the page can't read the MTU: 240 fits 247, then step down
+const UPD_FATAL = {
+  2: 'The device does not accept this file. It may need newer firmware first.',
+  3: 'This firmware is for a different board.',
+  4: 'This firmware is too big for the device.',
+  7: 'The device could not write to its flash chip.',
+  8: 'The firmware arrived damaged. Send it again.',
+  12: 'The device needs a newer bootloader for this firmware. Update it over USB.',
+  14: 'The device has no flash chip to hold an update.',
+  15: 'The device did not understand the request.',
+  16: 'The device could not back up its current firmware, so it will not install the new one.',
+};
+const UPD_BUSY = 'Another device is sending an update to this board. Try again in a minute.';
+const UPD_RELINK_MS = 180000;             // give up reconnecting after this long
+const UPD_INSTALL_MS = 300000;            // three test boots and a rollback fit in this
+
+const upd = {
+  ctrl: null, data: null,   // characteristics, null without a link that has them
+  info: null,               // parsed SYSTEM UPDATE STATUS, null = can't update
+  q: [], wake: null,        // STATUS notifications waiting, and who waits for one
+  job: null,                // { stop } while sending or installing
+  installing: false, rebooted: false,
+  text: '', pct: null, error: '', done: '',
+};
+
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+function updWake() { if (upd.wake) { const w = upd.wake; upd.wake = null; w(); } }
+
+function onUpdStatus(event) {
+  const v = event.target.value;
+  if (v.byteLength < 9 || v.getUint8(0) !== 1) return;
+  upd.q.push({ op: v.getUint8(1), state: v.getUint8(2), code: v.getUint8(3), next: v.getUint32(4, true), window: v.getUint8(8) });
+  updWake();
+}
+
+// Stop a send or the wait for an install. '' = without a message.
+function updStop(why) {
+  if (upd.job) { upd.job.stop = { why }; updWake(); }
+}
+function updCheck(job) {
+  if (job.stop) throw Object.assign(new Error(job.stop.why), { stopped: true });
+  if (!upd.ctrl) throw Object.assign(new Error('Connection lost'), { link: true });
+}
+
+async function updNext(job, ms) {
+  const end = Date.now() + ms;
+  for (;;) {
+    updCheck(job);
+    if (upd.q.length) return upd.q.shift();
+    const left = end - Date.now();
+    if (left <= 0) return null;
+    await new Promise(res => { upd.wake = res; setTimeout(res, left); });
+  }
+}
+
+async function updWrite(job, char, bytes, reply) {
+  for (let tries = 0; ; tries++) {
+    updCheck(job);
+    try {
+      return await (reply ? char.writeValueWithResponse(bytes) : char.writeValueWithoutResponse(bytes));
+    } catch (e) {
+      if (tries >= 20) throw e;           // "GATT operation already in progress": a command is going out
+      await sleep(50);
+    }
+  }
+}
+
+// Send an op and return the STATUS that answers it, or null
+async function updAsk(job, op, payload, ms = 3000) {
+  updCheck(job);
+  const buf = new Uint8Array(1 + (payload ? payload.length : 0));
+  buf[0] = op;
+  if (payload) buf.set(payload, 1);
+  upd.q.length = 0;
+  await updWrite(job, upd.ctrl, buf, true);
+  const end = Date.now() + ms;
+  for (let s; (s = await updNext(job, Math.max(0, end - Date.now()))); ) if (s.op === op) return s;
+  return null;
+}
+
+// The link is up, or this brings it back
+async function updEnsureLink(job) {
+  const giveUp = Date.now() + UPD_RELINK_MS;
+  while (!upd.ctrl) {
+    if (job.stop) updCheck(job);
+    if (Date.now() > giveUp) throw new Error('The connection did not come back. Connect again and send the same file: it carries on from where it stopped.');
+    updShow('Connection lost. Reconnecting…', upd.pct);
+    await sleep(1500);
+    let timer;
+    try {
+      await Promise.race([openLink(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 25000); })]);
+    } catch (e) { try { device.gatt.disconnect(); } catch (_) { /* not connected */ } }
+    clearTimeout(timer);
+    if (!upd.ctrl) continue;
+    job.relinked = true;
+    if (upd.installing) restarting = true;   // keep holding other commands
+  }
+}
+
+function updShow(text, pct) {
+  upd.text = text; upd.pct = pct ?? null;
+  renderUpdate();
+}
+
+// Everything over one connection: true once the image is checked and backed up
+async function updTransfer(job, img) {
+  const total = img.length;
+  let s;
+  for (const end = Date.now() + 45000; ; ) {   // the nRF holds our place 30 s if we come back as "another" device
+    s = job.begun ? await updAsk(job, UPD_OP.QUERY) : null;
+    if (s && (s.state === UPD_STATE.STAGED || s.state === UPD_STATE.BACKUP_READY)) return updBackup(job, s);   // a BEGIN would drop it
+    s = await updAsk(job, UPD_OP.BEGIN, img.subarray(0, UPD_HEAD), 5000);
+    if (s && (s.code === UPD_CODE.OK || s.code === UPD_CODE.RESUME)) break;
+    if (s && UPD_FATAL[s.code]) throw new Error(UPD_FATAL[s.code]);
+    if (s && s.code === UPD_CODE.BUSY && !job.begun) throw new Error(UPD_BUSY);
+    if (Date.now() > end) throw new Error(s ? UPD_BUSY : 'The device did not answer. Try again.');
+    await sleep(2000);
+  }
+  job.begun = true;
+  let acked = s.next, sent = s.next, window = s.window, heard = Date.now(), answered = Date.now();
+  let goBacks = 0, goodAt = acked;
+  for (;;) {
+    const chunk = UPD_CHUNKS[job.size];
+    if (!upd.q.length && window > 0 && sent < total && Math.ceil((sent - acked) / chunk) < window) {
+      const n = Math.min(chunk, total - sent);
+      const buf = new Uint8Array(4 + n);
+      new DataView(buf.buffer).setUint32(0, sent, true);
+      buf.set(img.subarray(sent, sent + n), 4);
+      await updWrite(job, upd.data, buf, false);
+      sent += n;
+      continue;
+    }
+    s = await updNext(job, 500);
+    if (!s) {
+      if (Date.now() - answered > 30000) throw new Error('The device stopped answering. Send the same file again: it carries on from where it stopped.');
+      if (Date.now() - heard > 2000) {
+        heard = Date.now();
+        await updWrite(job, upd.ctrl, new Uint8Array([UPD_OP.QUERY]), true);
+      }
+      continue;
+    }
+    heard = Date.now();
+    if (s.state === 0xFF) {                    // the nRF, not the board
+      if (s.code === UPD_CODE.BUSY) throw new Error(UPD_BUSY);
+      continue;
+    }
+    answered = heard;
+    if (UPD_FATAL[s.code]) throw new Error(UPD_FATAL[s.code]);
+    if (s.state === UPD_STATE.STAGED || s.state === UPD_STATE.BACKUP_READY) return updBackup(job, s);
+    if (s.code === UPD_CODE.NOT_STARTED) return updTransfer(job, img);   // the board restarted: BEGIN resumes
+    const back = s.code === UPD_CODE.OUT_OF_ORDER;
+    acked = back ? s.next : Math.max(acked, s.next);
+    window = s.window;
+    if (back || sent < acked || (s.op === UPD_OP.QUERY && sent > acked)) {
+      if (sent > acked && ++goBacks >= 4 && job.size < UPD_CHUNKS.length - 1) { job.size++; goBacks = 0; }   // writes too long for this link?
+      sent = acked;
+    }
+    if (acked - goodAt >= 8192) { goodAt = acked; goBacks = 0; }
+    if (acked >= total) updShow('Checking the firmware…', 100);
+    else if (window === 0 && acked <= UPD_HEAD) updShow('Preparing the device…', 0);
+    else updShow(`Sending: ${Math.round(acked / 1024)} of ${Math.round(total / 1024)} KB`, acked * 100 / total);
+  }
+}
+
+async function updBackup(job, s) {
+  updShow('Received and checked. Backing up the current firmware…', 100);
+  for (const end = Date.now() + 120000; !(s && s.state === UPD_STATE.BACKUP_READY); ) {
+    if (s && UPD_FATAL[s.code]) throw new Error(UPD_FATAL[s.code]);
+    if (Date.now() > end) throw new Error('The backup of the current firmware is taking too long. SYSTEM UPDATE STATUS in the terminal says why.');
+    s = await updNext(job, 3000) || await updAsk(job, UPD_OP.QUERY);
+  }
+  return true;
+}
+
+async function updReadFile(file) {
+  const img = new Uint8Array(await file.arrayBuffer());
+  const v = new DataView(img.buffer);
+  if (img.length <= UPD_HEAD || DECODER.decode(img.subarray(0, 4)) !== 'POTA') throw new Error('This is not a firmware.ota file.');
+  if (v.getUint32(8, true) !== img.length - UPD_HEAD) throw new Error('This file is incomplete. Copy or build it again.');
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', img.subarray(UPD_HEAD)));
+  if (sum.some((b, i) => b !== img[12 + i])) throw new Error('This file is damaged. Copy or build it again.');
+  return img;
+}
+
+async function updSend() {
+  const file = document.getElementById('updFile').files[0];
+  if (upd.job || !file) return;
+  const job = upd.job = { stop: null, begun: false, size: 0 };
+  upd.error = '';
+  updShow('Reading the file…');
+  try {
+    const img = await updReadFile(file);
+    for (;;) {
+      try { await updEnsureLink(job); await updTransfer(job, img); break; }
+      catch (e) { if (upd.ctrl || e.stopped || !device) throw e; }   // still linked, or told to stop: it's final
+    }
+    document.getElementById('updFile').value = '';
+    appendInfo('New firmware is on the device, ready to install.');
+  } catch (e) {
+    upd.error = e.message;
+    if (job.cancel && upd.ctrl) { try { await upd.ctrl.writeValueWithResponse(new Uint8Array([UPD_OP.ABORT])); await sleep(500); } catch (_) { /* Discard is still there */ } }
+  }
+  upd.job = null;
+  updShow('');
+  if (txChar) await loadUpdate();
+}
+
+// Ask, install, and follow the board through its restart. It runs the new
+// firmware for 30 s before keeping it, and puts the old one back if it fails.
+async function updInstall() {
+  if (upd.job || !upd.info?.staged) return;
+  const job = upd.job = { stop: null };
+  const want = upd.info.staged;
+  upd.error = '';
+  renderUpdate();
+  let prior = null;
+  try {
+    prior = await readDeviceMode();
+    await sendChecked('CONFIG');
+    const warning = (await sendChecked('SYSTEM UPDATE INSTALL')).split(/\r?\n/).map(l => l.trim())
+      .filter(l => l && !/SYSTEM UPDATE INSTALL/.test(l) && !l.startsWith('[')).join(' ');
+    const lose = hasUnsaved() || settingsCommands().length || [...inputState.values()].some(st => st === 'dirty');
+    if (!confirm(`Install ${updName(want)}?\n\n${warning}` + (lose ? '\n\nChanges you have not saved will be lost.' : ''))) {
+      if (prior !== 'CONFIG') await sendChecked('RUN');
+      return;
+    }
+    upd.installing = true; upd.rebooted = false;
+    const resp = await sendQueued('SYSTEM UPDATE INSTALL CONFIRM', { noReply: true });
+    if (/^\s*ERROR:/m.test(resp)) {
+      upd.installing = false;
+      if (prior !== 'CONFIG') { try { await sendChecked('RUN'); } catch (_) { /* best-effort */ } }
+      throw new Error(canErrText(resp));
+    }
+    clearTimeout(restartTimer);   // commands wait until the outcome is known, not 15 s
+    updShow('Installing. Outputs and relays are off until the new firmware runs…');
+    for (const end = Date.now() + UPD_INSTALL_MS; ; ) {
+      if (Date.now() > end) throw new Error('The device has not come back. Check its power, then connect again.');
+      try {
+        await updEnsureLink(job);
+        const s = await updAsk(job, UPD_OP.QUERY, null, 2000);
+        if (s && s.state !== 0xFF) {
+          if (s.state >= UPD_STATE.INSTALL_REQUESTED && s.state <= UPD_STATE.ROLLBACK) {
+            if (upd.rebooted) updShow('The new firmware is running. Checking it for 30 seconds…');
+          } else if (upd.rebooted) break;
+        }
+      } catch (e) { if (upd.ctrl || e.stopped) throw e; upd.rebooted = true; }
+      await sleep(2000);
+    }
+    updShow('Reading the result…');
+    catalog = { applications: [], sensors: [], units: [] };   // the new firmware's own
+    upd.installing = false;
+    restarting = true;
+    await endRestart();
+    if (job.relinked) { refreshAckStatus(); canInit(); }
+    if (!upd.info) throw new Error('The device is back, but its update status could not be read.');
+    if (upd.info.running?.sha !== want.sha) {
+      throw new Error('The new firmware did not start properly' + (upd.info.reason ? ' (' + upd.info.reason + ')' : '') +
+                      ', so the device went back to ' + updName(upd.info.running) + '.');
+    }
+    upd.done = 'Updated to ' + updName(want) + '.';
+    appendInfo(upd.done);
+  } catch (e) {
+    if (e.message !== 'Disconnected') upd.error = e.message;
+  } finally {
+    const unknown = upd.installing;   // gave up waiting: let commands through again
+    upd.installing = false;
+    upd.job = null;
+    if (unknown && txChar) endRestart();
+    updShow('');
+  }
+}
+
+function updName(i) { return i ? `${i.version} (build ${i.build})` : 'unknown firmware'; }
+
+// SYSTEM UPDATE STATUS says whether this board can update, and what it holds
+async function loadUpdate() {
+  upd.info = null;
+  if (upd.ctrl) {
+    const t = await sendQueued('SYSTEM UPDATE STATUS', { quiet: true });
+    const image = name => {
+      const m = t.match(new RegExp('^' + name + ': ([\\d.]+)\\+(\\d+) @(\\w+), .*sha (\\w+)', 'm'));
+      return m && { version: m[1], build: +m[2], git: m[3], sha: m[4] };
+    };
+    const state = t.match(/^State: (\w+)/m);
+    if (state) upd.info = {
+      state: state[1], running: image('Running'), staged: image('Staged'),
+      reason: t.match(/^At boot: \w+ \((\w+)\)/m)?.[1] || '',
+    };
+  }
+  renderUpdate();
+}
+
+function renderUpdate() {
+  const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
+  const i = upd.info, busy = !!upd.job;
+  show('updatePanel', busy || !!i || !!(upd.error && device));
+  const ready = !busy && i?.state === 'BACKUP_READY' && !!i.staged;
+  const held = !busy && ['RECEIVING', 'STAGED', 'BACKUP_READY'].includes(i?.state);
+  document.getElementById('updText').textContent = upd.text || (!i ? '' :
+    (upd.done ? upd.done + ' ' : '') + 'Running ' + updName(i.running) + '. ' +
+    (ready ? updName(i.staged) + ' is on the device, ready to install.'
+      : i.state === 'STAGED' ? 'New firmware is on the device; it is backing up the current one first.'
+      : i.state === 'RECEIVING' ? 'An earlier transfer did not finish: send the same file to carry on, or discard it.' : ''));
+  const bar = document.getElementById('updBar');
+  show('updBar', busy);
+  if (upd.pct === null) bar.removeAttribute('value'); else bar.value = upd.pct;
+  show('updNotice', !!upd.error);
+  document.getElementById('updNotice').textContent = upd.error;
+  show('updPick', !busy && !!i && !ready && i.state !== 'STAGED');
+  show('btnUpdSend', !busy && !!i && !ready && i.state !== 'STAGED');
+  document.getElementById('btnUpdSend').disabled = !document.getElementById('updFile').files.length;
+  show('btnUpdInstall', ready);
+  show('btnUpdDiscard', held);
+  show('btnUpdCancel', busy && !upd.installing);
+  clearTimeout(upd.poll);
+  if (!busy && i?.state === 'STAGED') upd.poll = setTimeout(() => { if (txChar && !upd.job) loadUpdate().catch(() => {}); }, 3000);
+}
+
+document.getElementById('updFile').addEventListener('change', () => { upd.error = ''; upd.done = ''; renderUpdate(); });
+document.getElementById('btnUpdSend').addEventListener('click', updSend);
+document.getElementById('btnUpdInstall').addEventListener('click', updInstall);
+document.getElementById('btnUpdCancel').addEventListener('click', () => { if (upd.job) upd.job.cancel = true; updStop('Cancelled.'); });
+document.getElementById('btnUpdDiscard').addEventListener('click', async () => {
+  if (!confirm('Discard the new firmware on the device? The running firmware is not affected.')) return;
+  upd.error = '';
+  try { await sendChecked('SYSTEM UPDATE ABORT'); } catch (e) { upd.error = canErrText(e.message); }
+  if (txChar) await loadUpdate();
+});
+wirePanelCollapse('updatePanelHeader', 'updatePanel', 'btnUpdateToggle', 'update');
+document.getElementById('btnUpdateToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setPanelCollapsed('updatePanel', 'btnUpdateToggle', 'update',
+                    !document.getElementById('updatePanel').classList.contains('collapsed'));
 });
 
 // --- Settings panel (#575) ---
