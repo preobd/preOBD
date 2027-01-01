@@ -3470,7 +3470,7 @@ function scrollToBottom() {
 //           inside onRxData — between JSON IMPORT's prompt and the payload
 //           write, landing in the middle of the byte stream (the same hazard
 //           the mobile app closed in its transport).
-//   noReply — resolve after RESTART_REPLY_MS if no prompt came (SYSTEM REBOOT
+//   noReply — resolve once echoed, if no prompt came (SYSTEM REBOOT
 //           ends without one), and hold the queue until the device is back.
 function sendQueued(cmd, opts) {
   const quiet = !!(opts && opts.quiet);
@@ -3581,13 +3581,27 @@ function drainQueue() {
   inflight.push(entry);
   sendText(cmd, quiet).then(sent => { if (!sent) failPending(entry, resolve, reject); });
   if (!noReply) watchReply(entry, resolve, reject, true);
-  if (noReply) setTimeout(() => {
+  else watchRestart(entry, resolve, reject);
+}
+
+// A command that restarts the board ends without a prompt. Its echo, or the
+// uptime starting over, shows that the board got it; else it was lost.
+function watchRestart(entry, resolve, reject) {
+  const uptime = statusExt?.uptime;
+  const check = () => {
     if (pendingResolve !== resolve) return;   // it was refused, or we disconnected
-    beginRestart();
-    pendingResolve = null;
-    pendingReject = null;
-    resolve('');
-  }, RESTART_REPLY_MS);
+    const waited = Date.now() - entry.at, back = statusExt?.uptime < uptime;
+    if (back || (waited >= RESTART_REPLY_MS && replyEchoes(rxBuffer, entry.cmd))) {
+      beginRestart();
+      pendingResolve = null;
+      pendingReject = null;
+      resolve('');
+      if (back) endRestart();
+    } else if (waited >= REPLY_MAX_MS) {
+      failPending(entry, resolve, reject, 'No answer from the device to "' + entry.cmd + '".');
+    } else setTimeout(check, 250);
+  };
+  setTimeout(check, 250);
 }
 
 // The device is rebooting. The link often stays up (the nRF52840 isn't reset),
