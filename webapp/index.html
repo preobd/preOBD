@@ -5658,15 +5658,23 @@ async function canSaveBus() {
       for (const c of cmds) await sendChecked(c);
       await sendChecked('SAVE');
     });
-    originalConfig = JSON.parse(JSON.stringify(localConfig));
     noteSaved();
-    renderControlPanel();
     appendInfo('CAN bus settings applied and saved.');
     canUi.form = null;
   } catch (e) {
     appendErr('CAN bus settings failed: ' + canErrText(e.message));
   } finally {
     canUi.busy = false;
+  }
+  if (!txChar) return;
+  try {   // which bus is on decides what an output can use
+    const dump = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
+    noteDump(dump);
+    for (const cfg of [originalConfig, localConfig]) cfg.system.buses = JSON.parse(JSON.stringify(dump.system.buses));
+    if (document.getElementById('outFormat')) onOutputFormatChange();
+  } catch (e) {
+    if (e.message === 'Disconnected') return;
+    appendErr('Reading the bus settings back failed: ' + e.message);
   }
   await canPollBus(true);
   renderCanForm();
