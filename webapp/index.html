@@ -1377,6 +1377,8 @@ let deviceUnsaved = null;
 let restarting = false;
 let restartTimer = null;
 const RESTART_REPLY_MS = 1500;        // SYSTEM REBOOT ends without a prompt
+const REPLY_MAX_MS = 10000;           // a command's reply has not started
+const REPLY_WHOLE_MS = 60000;         // it started (a scan takes a while) but its prompt never came
 const RESTART_MAX_MS = 15000;         // no status frames to show it's back: carry on after this
 const actionState = new Map(); // actionId -> last-seen PreobdActionState fields
 
@@ -3489,13 +3491,37 @@ function dropInflight(entry) {
 }
 
 // A command that never went out gets no reply: fail it and let the next one go
-function failPending(entry, resolve, reject) {
+function failPending(entry, resolve, reject, why = 'The command could not be sent. Try again.') {
   if (pendingResolve !== resolve) return;
   dropInflight(entry);
   pendingResolve = pendingReject = null;
   pendingQuiet = pendingHold = cmdPending = false;
-  reject(new Error('The command could not be sent. Try again.'));
+  reject(new Error(why));
   drainQueue();
+}
+
+// Commands that do no harm sent twice
+const SAFE_TWICE = /^(CONFIG|RUN|SAVE|VERSION|LIST .*|ALARM STATUS|.* JSON|SYSTEM UPDATE STATUS)$/;
+
+// A reply can be lost: the clients share one console, and a line of another's
+// cut short (bytes dropped while the board writes flash) runs into ours. The
+// board then answers a command nobody sent. Ask again once if that is safe,
+// else fail the command, so the queue never waits for good.
+function watchReply(entry, resolve, reject, again) {
+  const check = () => {
+    if (pendingResolve !== resolve) return;
+    const waited = Date.now() - entry.at;
+    const started = replyEchoes(rxBuffer, entry.cmd);
+    if (waited < (started ? REPLY_WHOLE_MS : REPLY_MAX_MS)) { setTimeout(check, 500); return; }
+    if (again && !started && SAFE_TWICE.test(entry.cmd)) {
+      entry.at = Date.now();
+      sendText(entry.cmd, true);
+      watchReply(entry, resolve, reject, false);
+    } else {
+      failPending(entry, resolve, reject, 'No answer from the device to "' + entry.cmd + '".');
+    }
+  };
+  setTimeout(check, 500);
 }
 
 function drainQueue() {
@@ -3509,6 +3535,7 @@ function drainQueue() {
   const entry = { direct: false, at: Date.now(), cmd };
   inflight.push(entry);
   sendText(cmd, quiet).then(sent => { if (!sent) failPending(entry, resolve, reject); });
+  if (!noReply) watchReply(entry, resolve, reject, true);
   if (noReply) setTimeout(() => {
     if (pendingResolve !== resolve) return;   // it was refused, or we disconnected
     beginRestart();
