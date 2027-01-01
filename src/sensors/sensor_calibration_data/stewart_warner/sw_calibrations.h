@@ -45,6 +45,39 @@ static const PROGMEM PressureTableCalibration sw_oil_pressure_cal = {
     .table_size = 6
 };
 
+// ===== STEWART-WARNER 15, 100 AND 150 PSI SENDERS =====
+// Source: Stewart-Warner product catalogue, senders: every range is 240 to 33.5Ω.
+// As with the 80 PSI sender, only the two ends are published, so readings between
+// them follow a straight line.
+static const float sw_pressure_resistance[] PROGMEM = { 33.5, 240.0 };
+
+// 15 PSI: 82504-F
+static const float sw_15psi_pressure[] PROGMEM = { PSI_TO_BAR(15), PSI_TO_BAR(0) };
+static const PROGMEM PressureTableCalibration sw_15psi_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = sw_pressure_resistance,
+    .pressure_table = sw_15psi_pressure,
+    .table_size = 2
+};
+
+// 100 PSI: 279B-F and 82893
+static const float sw_100psi_pressure[] PROGMEM = { PSI_TO_BAR(100), PSI_TO_BAR(0) };
+static const PROGMEM PressureTableCalibration sw_100psi_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = sw_pressure_resistance,
+    .pressure_table = sw_100psi_pressure,
+    .table_size = 2
+};
+
+// 150 PSI: 279C and 82894
+static const float sw_150psi_pressure[] PROGMEM = { PSI_TO_BAR(150), PSI_TO_BAR(0) };
+static const PROGMEM PressureTableCalibration sw_150psi_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = sw_pressure_resistance,
+    .pressure_table = sw_150psi_pressure,
+    .table_size = 2
+};
+
 // ===== STEWART-WARNER FUEL LEVEL SENDER (240-33Ω) =====
 // SW fuel tank float sender: 240Ω at empty, 33Ω at full (descending)
 // Used with Stewart-Warner fuel level gauges on US classics and hot rods

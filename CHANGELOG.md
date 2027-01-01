@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `MEGASQUIRT`, `MAXXECU` and `AEMNET` (AEM) outputs (`OUTPUT ADD MEGASQUIRT CAN<n>`, on a 500 kbit/s bus) send preOBD's sensors as that ECU's CAN broadcast, for gauges and dashes with a setting for it; on MegaSquirt, oil pressure is generic sensor 1. Not yet tried on a real gauge; available on every board except the Mega. `BUS CAN JSON` lists the CAN formats a board has (`caps.formats`)
 - `COIL_RPM` sensor: engine RPM from a 12 V tach output, set with the number of cylinders (`SET <pin> CAL COIL 4`). Tested with simulated pulses only; don't connect an ignition coil directly
+- 13 more senders: VDO 3 and 16 bar pressure, four more VDO temperature curves, VDO dual-station temperature and pressure senders, and Stewart-Warner 15, 100 and 150 PSI. `VDO_25BAR_TABLE` now covers VDO's 28 bar senders too
 - `SYSTEM PINS JSON`: every digital pin, whether it is open and what holds it
 
 ### Changed

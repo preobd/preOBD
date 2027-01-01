@@ -128,6 +128,7 @@ These are negative-temperature-coefficient thermistors used in EFI systems as EC
 | Marine senders | 10–300Ω | **100Ω** |
 | GM EFI ECT (1979+) | 177–9,420Ω | **2.49kΩ** |
 | Bosch NTC M12 | 100–9,000Ω | **2.49kΩ** |
+| VDO temperature, curves 11 and 18 | 99Ω–115kΩ | **2.49kΩ** |
 | Mopar 56027012 / Jeep XJ temp | 50–7,800Ω | **2.49kΩ** |
 | Jeep Renix CTS | 185–25,000Ω | **2.49kΩ** |
 | Haltech CLT/IAT (GM-curve) | 177–9,420Ω | **2.49kΩ** |

@@ -116,6 +116,41 @@ static void test_vdo_catalogue_tables(void) {
     checkCurve("table 12", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo200_lookup_cal, VDO_TABLE_12, 0.01f);
 }
 
+static void test_vdo_other_temperature_senders(void) {
+    checkCurve("table 6", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve6_cal, VDO_TABLE_6, 0.01f);
+    checkCurve("table 11", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve11_cal, VDO_TABLE_11, 0.01f);
+    checkCurve("table 15", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve15_cal, VDO_TABLE_15, 0.01f);
+    checkCurve("table 18", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve18_cal, VDO_TABLE_18, 0.01f);
+    checkCurve("table 19", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo_curve19_cal, VDO_TABLE_19, 0.01f);
+    // Curves with no entry of their own, on the sensors the guide sends them to
+    checkCurve("table 4", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, VDO_TABLE_4, 1.0f);
+    checkCurve("table 9", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_9, 2.0f);
+    checkCurve("table 13", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, VDO_TABLE_13, 2.0f);
+}
+
+// VDO pressure sender data sheets, TU00-0774-7104620, 02/2012; and the ends of
+// Stewart-Warner's 240-33.5 ohm senders with the middle of the line between them
+static void test_other_pressure_senders(void) {
+    static const Pt bar3[] = {{0,10},{0.5f,39},{1,69},{1.5f,99},{2,129},{2.5f,157},{3,184}};
+    static const Pt bar16[] = {{0,10},{4,62},{8,108},{12,148},{16,184}};
+    static const Pt bar28[] = {{0,10},{5,53},{10,91},{15,125},{25,184},{28,201},{30,211}};
+    static const Pt dual5[] = {{0,5},{2,41},{5,92}};
+    static const Pt dual10[] = {{0,5},{5,53.5f},{10,92}};
+    static const Pt dual28[] = {{0,5},{25,92},{28,100.5f}};
+    static const Pt sw15[] = {{0,240},{7.5f,136.75f},{15,33.5f}};
+    static const Pt sw100[] = {{0,240},{50,136.75f},{100,33.5f}};
+    static const Pt sw150[] = {{0,240},{75,136.75f},{150,33.5f}};
+    checkCurve("3 bar", readPressureTable, CAL_PRESSURE_TABLE, &vdo3bar_table_cal, bar3, 0.001f);
+    checkCurve("16 bar", readPressureTable, CAL_PRESSURE_TABLE, &vdo16bar_table_cal, bar16, 0.001f);
+    checkCurve("28 bar", readPressureTable, CAL_PRESSURE_TABLE, &vdo25bar_table_cal, bar28, 0.001f);
+    checkCurve("5 bar dual", readPressureTable, CAL_PRESSURE_TABLE, &vdo5bar_dual_table_cal, dual5, 0.001f);
+    checkCurve("10 bar dual", readPressureTable, CAL_PRESSURE_TABLE, &vdo10bar_dual_table_cal, dual10, 0.001f);
+    checkCurve("28 bar dual", readPressureTable, CAL_PRESSURE_TABLE, &vdo25bar_dual_table_cal, dual28, 0.001f);
+    checkCurve("SW 15", readPressureTable, CAL_PRESSURE_TABLE, &sw_15psi_cal, sw15, 0.001f, 0.0689476f);
+    checkCurve("SW 100", readPressureTable, CAL_PRESSURE_TABLE, &sw_100psi_cal, sw100, 0.001f, 0.0689476f);
+    checkCurve("SW 150", readPressureTable, CAL_PRESSURE_TABLE, &sw_150psi_cal, sw150, 0.001f, 0.0689476f);
+}
+
 static void test_vdo_pressure(void) {
     static const Pt curve3_14[] = {{0,10},{0.25f,33},{0.5f,56},{0.75f,78},{1,100},{1.25f,122},{1.5f,143},{1.75f,164},{2,184}};
     static const Pt curve3_11[] = {{0,11},{0.5f,29},{1,47},{1.5f,65},{2,82},{2.5f,100},{3,117},{3.5f,134},{4,151},{4.5f,167},{5,184}};
@@ -192,6 +227,8 @@ int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_vdo_temperature);
     RUN_TEST(test_vdo_catalogue_tables);
+    RUN_TEST(test_vdo_other_temperature_senders);
+    RUN_TEST(test_other_pressure_senders);
     RUN_TEST(test_vdo_pressure);
     RUN_TEST(test_custom_polynomial_shapes);
     RUN_TEST(test_vdo_fuel_level);

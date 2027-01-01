@@ -186,6 +186,87 @@ static const PROGMEM ThermistorLookupCalibration vdo200_lookup_cal = {
     .table_size = 49
 };
 
+// ===== OTHER VDO TEMPERATURE SENDERS =====
+// Source: VDO temperature sender catalogue, characteristic curve tables. VDO's
+// curves 4 (within 1C of curve 2), 9 and 13 (within 2C of curve 1) have no
+// entry of their own: those senders use VDO 150C and VDO 120C.
+// Every 5 degrees; the tables below share one temperature column.
+static const float vdo_0_150_temperature[] PROGMEM = {
+    0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55,
+    60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115,
+    120, 125, 130, 135, 140, 145, 150
+};
+
+// Curve table 6 (thermistor 92-027-064, sender 323-804-015-005), 0 to 150C.
+static const float vdo_curve6_resistance[] PROGMEM = {
+    2356.24, 1877.62, 1506.02, 1215.79, 987.12, 806.99, 662.36, 545.98, 452.25,
+    376.46, 314.24, 263.14, 222.01, 188.57, 160.68, 137.51, 118.19, 102.06,
+    88.56, 77.2, 67.71, 59.63, 52.71, 46.77, 41.64, 37.2, 33.39,
+    30.05, 27.08, 24.44, 22.14
+};
+static const PROGMEM ThermistorLookupCalibration vdo_curve6_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo_curve6_resistance,
+    .temperature_table = vdo_0_150_temperature,
+    .table_size = 31
+};
+
+// Curve table 11 (thermistor 92-027-122, sender 323-805-039-001), 5 to 130C.
+// Below about 4C it passes 50 times the bias, which reads as an open circuit.
+static const float vdo_curve11_resistance[] PROGMEM = {
+    115392.59, 88744.99, 68922.74, 53933.66, 42643, 33955.49, 27115.1, 21792.92, 17657.32,
+    14388.38, 11770.42, 9682.07, 8002.82, 6645.76, 5547.35, 4649.77, 3922.24, 3323.4,
+    2823.34, 2407.19, 2062.38, 1773.65, 1529.06, 1322.37, 1147.54, 998.82
+};
+static const PROGMEM ThermistorLookupCalibration vdo_curve11_cal = {
+    .bias_resistor = SENSOR_BIAS_HIGH_Z,
+    .resistance_table = vdo_curve11_resistance,
+    .temperature_table = vdo_0_150_temperature + 1,
+    .table_size = 26
+};
+
+// Curve table 15 (thermistor 92-027-126, sender 323-805-042-001), 0 to 140C.
+static const float vdo_curve15_resistance[] PROGMEM = {
+    3815.65, 2886.81, 2202.95, 1696.02, 1317.86, 1036.32, 822.74, 659.37, 533.28,
+    435.01, 357.67, 296.22, 246.93, 207.06, 174.57, 147.9, 125.88, 107.58,
+    92.31, 79.52, 68.75, 59.64, 51.92, 45.35, 39.73, 34.92, 30.79,
+    27.22, 24.14
+};
+static const PROGMEM ThermistorLookupCalibration vdo_curve15_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo_curve15_resistance,
+    .temperature_table = vdo_0_150_temperature,
+    .table_size = 29
+};
+
+// Curve table 18 (thermistor 92-027-121, sender 323-805-034-002), 0 to 150C.
+static const float vdo_curve18_resistance[] PROGMEM = {
+    2321.57, 2237.74, 2142.11, 2034.45, 1916.98, 1791.62, 1660.49, 1526.2, 1392.31,
+    1260.61, 1134.37, 1014.7, 903.63, 801.29, 708.6, 625.05, 550.68, 484.48,
+    426.21, 374.99, 330.17, 291.07, 256.99, 226.85, 200.63, 177.44, 157.24,
+    139.62, 124.25, 110.8, 99.01
+};
+static const PROGMEM ThermistorLookupCalibration vdo_curve18_cal = {
+    .bias_resistor = SENSOR_BIAS_HIGH_Z,
+    .resistance_table = vdo_curve18_resistance,
+    .temperature_table = vdo_0_150_temperature,
+    .table_size = 31
+};
+
+// Curve table 19 (thermistor 92-027-010, senders 325-801-... and 325-805-... for two gauges), 0 to 150C.
+static const float vdo_curve19_resistance[] PROGMEM = {
+    1036.68, 790.38, 607.53, 470.63, 367.31, 289.19, 229.32, 183.2, 147.46,
+    119.63, 97.83, 80.64, 67.01, 56.1, 47.32, 40.18, 34.42, 29.68,
+    25.59, 22.13, 19.25, 16.83, 14.76, 12.99, 11.46, 10.15, 9.01,
+    8.02, 7.15, 6.4, 5.73
+};
+static const PROGMEM ThermistorLookupCalibration vdo_curve19_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo_curve19_resistance,
+    .temperature_table = vdo_0_150_temperature,
+    .table_size = 31
+};
+
 // ===== VDO 10-BAR PRESSURE (360 series) TABLE DATA =====
 // Source: VDO SingleViu manual curve 3.2
 // Valid range: 0-10 bar, 10-184Ω
@@ -216,21 +297,92 @@ static const PROGMEM PolynomialCalibration vdo10bar_polynomial_cal = {
 };
 
 // ===== VDO 25-BAR GEAR OIL PRESSURE TABLE DATA =====
-// Source: VDO SingleViu manual curve 3.5
-// Valid range: 0-25 bar, 10-184Ω
+// Source: VDO SingleViu manual curve 3.5; the 28 and 30 bar points are from the
+// pressure sender data sheets, TU00-0774-7104620, 02/2012. VDO's 28 bar senders
+// use this same curve.
+// Valid range: 0-30 bar, 10-211Ω
 // Resistance in ASCENDING order
 static const float vdo25bar_resistance[] PROGMEM = {
-    10.0, 32.0, 53.0, 73.0, 91.0, 109.0, 125.0, 141.0, 156.0, 170.0, 184.0
+    10.0, 32.0, 53.0, 73.0, 91.0, 109.0, 125.0, 141.0, 156.0, 170.0, 184.0, 201.0, 211.0
 };
 static const float vdo25bar_pressure[] PROGMEM = {
-    0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0
+    0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0, 28.0, 30.0
 };
 
 static const PROGMEM PressureTableCalibration vdo25bar_table_cal = {
     .bias_resistor = SENSOR_BIAS_LOW_Z,
     .resistance_table = vdo25bar_resistance,
     .pressure_table = vdo25bar_pressure,
+    .table_size = 13
+};
+
+// ===== OTHER VDO PRESSURE SENDERS =====
+// Source: VDO pressure sender data sheets, TU00-0774-7104620, 02/2012
+
+// 3 bar, senders 360-081-029-087 and 360-081-052-003
+static const float vdo3bar_resistance[] PROGMEM = {
+    10, 39, 69, 99, 129, 157, 184
+};
+static const float vdo3bar_pressure[] PROGMEM = {
+    0, 0.5, 1, 1.5, 2, 2.5, 3
+};
+static const PROGMEM PressureTableCalibration vdo3bar_table_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo3bar_resistance,
+    .pressure_table = vdo3bar_pressure,
+    .table_size = 7
+};
+
+// 16 bar, senders 360-081-037-006, -007 and -019, and 360-081-038-014
+static const float vdo16bar_resistance[] PROGMEM = {
+    10, 24, 37, 49, 62, 74, 85, 97, 108, 119, 129,
+    139, 148, 184
+};
+static const float vdo16bar_pressure[] PROGMEM = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    11, 12, 16
+};
+static const PROGMEM PressureTableCalibration vdo16bar_table_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo16bar_resistance,
+    .pressure_table = vdo16bar_pressure,
+    .table_size = 14
+};
+
+// Dual-station senders (362-081-...) feed two gauges. VDO gives them half the
+// resistance of the ordinary curve.
+// 5 bar, dual-station
+static const float vdo5bar_dual_resistance[] PROGMEM = {
+    5, 24, 41, 58, 92
+};
+static const PROGMEM PressureTableCalibration vdo5bar_dual_table_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo5bar_dual_resistance,
+    .pressure_table = vdo5bar_pressure,
+    .table_size = 5
+};
+
+// 10 bar, dual-station
+static const float vdo10bar_dual_resistance[] PROGMEM = {
+    5, 15.5, 26, 35.5, 45, 53.5, 62, 70, 78, 85, 92
+};
+static const PROGMEM PressureTableCalibration vdo10bar_dual_table_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo10bar_dual_resistance,
+    .pressure_table = vdo10bar_pressure,
     .table_size = 11
+};
+
+// 25 bar, dual-station (28 bar senders too)
+static const float vdo25bar_dual_resistance[] PROGMEM = {
+    5, 16, 26.5, 36.5, 45.5, 54.5, 62.5, 70.5, 78, 85, 92,
+    100.5, 105.5
+};
+static const PROGMEM PressureTableCalibration vdo25bar_dual_table_cal = {
+    .bias_resistor = SENSOR_BIAS_LOW_Z,
+    .resistance_table = vdo25bar_dual_resistance,
+    .pressure_table = vdo25bar_pressure,
+    .table_size = 13
 };
 
 // ===== VDO 80 PSI OIL PRESSURE (US MARKET) TABLE DATA =====

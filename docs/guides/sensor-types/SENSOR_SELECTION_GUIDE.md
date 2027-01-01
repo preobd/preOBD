@@ -89,6 +89,13 @@ See [THERMOCOUPLE_GUIDE.md](THERMOCOUPLE_GUIDE.md) for detailed setup.
 | `VDO_150C_TABLE` | VDO 150°C sender (table) | -40 to 150°C | Most accurate |
 | `VDO_150C_STEINHART` | VDO 150°C sender (Steinhart-Hart) | -40 to 150°C | Faster |
 | `VDO_200C_TABLE` | VDO 200°C cylinder-head sender (table) | 10-250°C (sender rated to 200°C); shows a fault below about 10°C | Table |
+| `VDO_TEMP_CURVE_6` | VDO 323-804-015-005 | 0 to 150°C (sender rated to 120°C) | Table |
+| `VDO_TEMP_CURVE_11` | VDO 323-805-039-001. Needs a 2.49kΩ bias resistor | 5 to 130°C | Table |
+| `VDO_TEMP_CURVE_15` | VDO 323-805-042-001 | 0 to 140°C | Table |
+| `VDO_TEMP_CURVE_18` | VDO 323-805-034-002. Needs a 2.49kΩ bias resistor | 0 to 150°C (sender rated to 130°C) | Table |
+| `VDO_120C_DUAL` | VDO 325-801 and 325-805 dual-station senders, made for two gauges | 0 to 150°C (sender rated to 120°C) | Table |
+
+VDO prints a curve number for each part. Curves 1, 9 and 13 use `VDO_120C_TABLE`; curves 2 and 4 use `VDO_150C_TABLE`; curve 12 uses `VDO_200C_TABLE`.
 
 **Best for:** Coolant temperature, oil temperature, transfer case temperature
 
@@ -144,6 +151,11 @@ See [ADVANCED_CALIBRATION_GUIDE.md](../configuration/ADVANCED_CALIBRATION_GUIDE.
 |-----------|-------------|-------|
 | `VDO_2BAR_CURVE` | VDO 0-2 bar pressure sender | 0-29 PSI |
 | `VDO_5BAR_CURVE` | VDO 0-5 bar pressure sender | 0-73 PSI |
+| `VDO_3BAR` | VDO 0-3 bar pressure sender | 0-44 PSI |
+| `VDO_16BAR` | VDO 0-16 bar pressure sender | 0-232 PSI |
+| `VDO_25BAR_TABLE` | VDO 0-25 and 0-28 bar pressure senders | 0-435 PSI |
+| `VDO_5BAR_DUAL`, `VDO_10BAR_DUAL`, `VDO_25BAR_DUAL` | VDO dual-station senders (362-081), made for two gauges. The 25 bar one covers 28 bar too | 0-73, 0-145, 0-435 PSI |
+| `SW_PRESSURE_15PSI`, `SW_PRESSURE_100PSI`, `SW_PRESSURE_150PSI` | Stewart-Warner senders (240-33.5Ω). For 80 PSI use `SW_OIL_PRESSURE` | 0-15, 0-100, 0-150 PSI |
 | `GENERIC_BOOST` | Generic 0.5-4.5V boost sensor | 0-5 bar |
 | `GENERIC_PRESSURE_150PSI` | Generic 0.5-4.5V sensor | 0-150 PSI |
 | `AEM_30_2130_150` | AEM 30-2130-150 | 0-150 PSI |
@@ -383,6 +395,11 @@ Every sensor in the firmware library, by category (`LIST SENSORS <category>` sho
 | `VDO_120C_TABLE` | VDO 120C (table) | Temperature |
 | `VDO_150C_TABLE` | VDO 150C (table) | Temperature |
 | `VDO_200C_TABLE` | VDO 200C Cylinder Temp (table) | Temperature |
+| `VDO_TEMP_CURVE_6` | VDO 120C, curve 6 | Temperature |
+| `VDO_TEMP_CURVE_11` | VDO 130C, curve 11 | Temperature |
+| `VDO_TEMP_CURVE_15` | VDO 140C, curve 15 | Temperature |
+| `VDO_TEMP_CURVE_18` | VDO 130C, curve 18 | Temperature |
+| `VDO_120C_DUAL` | VDO 120C, dual-station | Temperature |
 | `VDO_120C_STEINHART` | VDO 120C (Steinhart-Hart) | Temperature |
 | `VDO_150C_STEINHART` | VDO 150C (Steinhart-Hart) | Temperature |
 | `GENERIC_NTC_TABLE` | Generic NTC (custom table) | Temperature |
@@ -414,10 +431,18 @@ Every sensor in the firmware library, by category (`LIST SENSORS <category>` sho
 | `VDO_5BAR_TABLE` | VDO 5 Bar (table) | Pressure |
 | `VDO_10BAR_TABLE` | VDO 10 Bar (table) | Pressure |
 | `VDO_10BAR_CURVE` | VDO 10 Bar (curve fit) | Pressure |
-| `VDO_25BAR_TABLE` | VDO 25 Bar Gear Oil (table) | Pressure |
+| `VDO_25BAR_TABLE` | VDO 25/28 Bar Gear Oil (table) | Pressure |
+| `VDO_3BAR` | VDO 3 Bar | Pressure |
+| `VDO_16BAR` | VDO 16 Bar | Pressure |
+| `VDO_5BAR_DUAL` | VDO 5 Bar, dual-station | Pressure |
+| `VDO_10BAR_DUAL` | VDO 10 Bar, dual-station | Pressure |
+| `VDO_25BAR_DUAL` | VDO 25/28 Bar, dual-station | Pressure |
 | `VDO_80PSI_TABLE` | VDO 80 PSI Oil (US, descending, table) | Pressure |
 | `SMITHS_OIL_PRESSURE_BP` | Smiths BP/ACP Oil Pressure Sender (0-80 PSI) | Pressure |
 | `SW_OIL_PRESSURE` | Stewart-Warner Oil Pressure Sender (0-80 PSI) | Pressure |
+| `SW_PRESSURE_15PSI` | Stewart-Warner Pressure Sender (0-15 PSI) | Pressure |
+| `SW_PRESSURE_100PSI` | Stewart-Warner Pressure Sender (0-100 PSI) | Pressure |
+| `SW_PRESSURE_150PSI` | Stewart-Warner Pressure Sender (0-150 PSI) | Pressure |
 | `JEEP_4_0_OIL_GAUGE` | Jeep 4.0L Oil Pressure Sender (Gauge) (0-80 PSI) | Pressure |
 | `JEEP_CJ_OIL_THIN` | Jeep CJ Oil Pressure Sender, 1" Thin Gauge (0-80 PSI) | Pressure |
 | `JEEP_CJ_OIL_DEEP` | Jeep CJ Oil Pressure Sender, 2" Deep Gauge (0-80 PSI) | Pressure |
