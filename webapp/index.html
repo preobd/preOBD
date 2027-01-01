@@ -701,7 +701,6 @@
     border-radius: 3px;
   }
   .badge-warning { background: rgba(184,134,11,0.12); color: #8a6000; border: 1px solid rgba(184,134,11,0.35); }
-  .badge-applied { background: rgba(61,107,61,0.10); color: var(--brand-light); border: 1px solid rgba(61,107,61,0.25); }
 
   /* Table */
   #inputsTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -995,6 +994,14 @@
     background: rgba(184,134,11,0.10); border: 1px solid rgba(184,134,11,0.3); color: #6b4d00;
   }
   .can-notice b { font-weight: 600; }
+  #unsavedBar {
+    position: sticky; top: 64px; z-index: 50;   /* under the page header */
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 9px 12px; border-radius: 8px; font-size: 13px; line-height: 1.4;
+    background: #F7E9C4; border: 1px solid var(--yellow); color: #6b4d00;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  #unsavedText { flex: 1 1 220px; }
   #canForm, #outputForm {
     padding: 14px 16px; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);
     background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, var(--surface-raised) 100%);
@@ -1023,6 +1030,7 @@
   @media (max-width: 600px) {
     .status-grid { display: grid; grid-template-columns: repeat(2, 1fr); }
     #nrfItem { grid-column: span 2; }
+    #unsavedText { flex-basis: 100%; }
     main { padding: 12px 10px; }
     header h1 { display: none; }
     .header-divider { display: none; }
@@ -1049,6 +1057,13 @@
 </header>
 
 <main>
+
+  <!-- One bar for the whole device: SAVE and LOAD act on everything at once -->
+  <div id="unsavedBar" style="display:none">
+    <span id="unsavedText"></span>
+    <button class="btn secondary" id="btnDiscard">Discard</button>
+    <button class="btn primary" id="btnSave">Save to device</button>
+  </div>
 
   <!-- System Status -->
   <div class="panel" id="statusPanel">
@@ -1077,7 +1092,6 @@
     <div class="panel-header">
       <div class="inputs-header">
         <span class="panel-title">Inputs</span>
-        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
       </div>
     </div>
     <div class="table-scroll">
@@ -1096,9 +1110,6 @@
     <div id="inputEditor" style="display:none"></div>
     <div class="config-actions">
       <button class="btn secondary" id="btnAddInput">+ Add Input</button>
-      <button class="btn primary" id="btnApply">Apply</button>
-      <button class="btn primary" id="btnSaveEEPROM">Save to EEPROM</button>
-      <button class="btn secondary" id="btnRevert">Revert</button>
       <button class="btn secondary" id="btnExportJSON">Export JSON</button>
       <label class="btn secondary" for="importFile">Import JSON</label>
       <input type="file" id="importFile" accept=".json" style="display:none">
@@ -1152,9 +1163,6 @@
       <div id="ctlLegend"></div>
       <div class="config-actions" id="ctlFooter" style="display:none">
         <button class="btn secondary" id="ctlAddBtn">+ Add Rule</button>
-        <button class="btn primary" id="ctlSaveEeprom">Save to EEPROM</button>
-        <button class="btn secondary" id="ctlRevert">Revert</button>
-        <span class="badge badge-warning unsaved-badge" style="display:none;margin-left:auto;align-self:center">Unsaved</span>
       </div>
     </div>
   </div>
@@ -1164,7 +1172,6 @@
     <div class="panel-header" id="outputsPanelHeader" style="cursor:pointer">
       <div class="inputs-header">
         <span class="panel-title">Outputs</span>
-        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
       </div>
       <button class="panel-collapse-btn" id="btnOutputsToggle" title="Collapse outputs">▲</button>
     </div>
@@ -1173,7 +1180,6 @@
     <div id="outputsNotice" class="can-notice" style="display:none;margin:12px"></div>
     <div class="config-actions">
       <button class="btn secondary" id="btnOutputAdd">+ Add Output</button>
-      <button class="btn primary" id="btnOutputsSave">Save to EEPROM</button>
     </div>
   </div>
 
@@ -1182,13 +1188,12 @@
     <div class="panel-header" id="settingsPanelHeader" style="cursor:pointer">
       <div class="inputs-header">
         <span class="panel-title">Settings</span>
-        <span class="badge badge-warning unsaved-badge" style="display:none">Unsaved</span>
       </div>
       <button class="panel-collapse-btn" id="btnSettingsToggle" title="Collapse settings">▲</button>
     </div>
     <div class="panel-body" style="padding:12px" id="settingsForm"></div>
     <div class="config-actions">
-      <button class="btn primary" id="btnSettingsSave">Save settings</button>
+      <button class="btn primary" id="btnSettingsSave">Apply &amp; save</button>
       <button class="btn secondary" id="btnRestart">Restart device</button>
     </div>
   </div>
@@ -1632,8 +1637,9 @@ function onDisconnected() {
   faultedRules.clear();
   ack.mode = 'unknown'; ack.acked.clear(); ack.pending = false; ack.refreshing = false;
   actionState.clear();
-  closeCtlForm();   // drop any open Rule/Action edit form so it can't outlive the config it edits
-  ctlDirty = false;
+  closeCtlForm();   // drop any open edit form so it can't outlive the config it edits
+  closeEditor();
+  ownUnsaved = false;
   renderAlarmPanel();
   renderControlPanel();
   mode = null;
@@ -1657,6 +1663,7 @@ function onDisconnected() {
   localConfig = null;
   catalog = { applications: [], sensors: [], units: [] };   // next device may run other firmware
   inputState.clear();
+  updateUnsavedBar();
   document.getElementById('inputsPanel').style.display = 'none';
   document.getElementById('settingsPanel').style.display = 'none';
   document.getElementById('outputsPanel').style.display = 'none';
@@ -1671,50 +1678,153 @@ function onDisconnected() {
 // --- Unsaved changes ---
 
 // Everything SAVE would write counts, whoever changed it: this page's own
-// applied edits show at once, and the device's flag covers the rest.
+// changes show at once, and the device's flag covers the rest.
+let ownUnsaved = false;
+let unsavedError = '';
+let savedUntil = 0;       // a status frame from just before our SAVE may still arrive
 function hasUnsaved() {
-  return deviceUnsaved === true || ctlDirty || [...inputState.values()].some(s => s === 'applied');
+  return deviceUnsaved === true || ownUnsaved;
 }
 
-function updateUnsavedBadges() {
-  const show = hasUnsaved();
-  document.querySelectorAll('.unsaved-badge').forEach(el => { el.style.display = show ? '' : 'none'; });
+function updateUnsavedBar() {
+  const bar = document.getElementById('unsavedBar');
+  const show = !!txChar && hasUnsaved();
+  // A batch that ends in SAVE is unsaved for a moment: don't flash for it
+  if (show && configWriteDepth > 0 && bar.style.display === 'none') return;
+  bar.style.display = show ? '' : 'none';
+  if (!show) unsavedError = '';
+  document.getElementById('unsavedText').textContent =
+    unsavedError || 'Changes are live but not saved. They’re gone at the next restart.';
 }
 
-// A status frame's flag. "Nothing unsaved" also clears this page's own marks
-// (saved from another client, or changed back), unless the frame may be older
-// than a write we just made. Firmware from before the flag always sends 0;
-// its dump has no firmware.unsaved, so the flag means nothing there.
+// "Nothing unsaved", from the device: this page's own marks go too (saved from
+// another client, or changed back).
+function clearOwnUnsaved() {
+  ownUnsaved = false;
+  if (inputState.size) { inputState.clear(); renderInputsPanel(); }
+}
+
+// A status frame's flag, unless the frame may be older than a write we just
+// made. Firmware from before the flag always sends 0; its dump has no
+// firmware.unsaved, so the flag means nothing there.
 function noteDeviceUnsaved(unsaved) {
   if (originalConfig?.firmware?.unsaved === undefined) return;
+  if (unsaved && Date.now() < savedUntil) return;
   deviceUnsaved = unsaved;
-  if (!unsaved && configWriteDepth === 0 && Date.now() >= ownWriteUntil && hasUnsaved()) noteSaved();
-  else updateUnsavedBadges();
+  if (!unsaved && configWriteDepth === 0 && Date.now() >= ownWriteUntil) clearOwnUnsaved();
+  updateUnsavedBar();
 }
 
 function noteDump(dump) {
   deviceUnsaved = dump?.firmware?.unsaved ?? null;
+  if (deviceUnsaved === false) clearOwnUnsaved();
   renderDeviceFacts();
-  updateUnsavedBadges();
+  updateUnsavedBar();
 }
 
 // SAVE writes the whole configuration, so it settles every panel's changes.
 function noteSaved() {
   deviceUnsaved = deviceUnsaved === null ? null : false;
-  ctlDirty = false;
-  for (const [pin, st] of [...inputState]) if (st === 'applied') inputState.delete(pin);
-  renderInputsPanel();   // ends in updateUnsavedBadges()
+  savedUntil = Date.now() + OWN_WRITE_GRACE_MS;
+  clearOwnUnsaved();
+  updateUnsavedBar();
 }
 
-// SAVE persists all of device RAM. Edits not applied yet aren't there and would
-// look saved; other changes waiting in RAM would be saved along. False = don't.
-function okToSaveAll(what) {
-  if ([...inputState.values()].some(s => s === 'dirty')) {
-    alert('You have Inputs edits that are not applied yet. Apply or revert them first, then save the ' + what + '.');
-    return false;
+// The bar's two buttons
+let settling = false;
+async function settleUnsaved(save) {
+  if (settling) return;
+  if (!save && !confirm('Discard changes? The device goes back to the last saved setup. Rules and alarms restart from it, so a silenced alarm may sound again.')) return;
+  settling = true;
+  unsavedError = '';
+  const btn = document.getElementById(save ? 'btnSave' : 'btnDiscard'), label = btn.textContent;
+  const both = ['btnSave', 'btnDiscard'].map(id => document.getElementById(id));
+  both.forEach(x => { x.disabled = true; });
+  btn.textContent = save ? 'Saving…' : 'Discarding…';
+  try {
+    await withConfigMode(() => sendChecked(save ? 'SAVE' : 'LOAD EEPROM'));
+    if (save) { noteSaved(); appendInfo('Saved to the device.'); }
+    else {
+      closeEditor();
+      closeCtlForm();
+      noteSaved();                 // what runs is what was saved
+      await fetchInitialState();   // in RUN (reads are RUN-legal)
+      appendInfo('Changes discarded.');
+    }
+  } catch (e) {
+    if (e.message !== 'Disconnected') unsavedError = (save ? 'Saving' : 'Discarding') + ' failed: ' + canErrText(e.message);
+  } finally {
+    settling = false;
+    btn.textContent = label;
+    both.forEach(x => { x.disabled = false; });
+    updateUnsavedBar();
   }
-  return !hasUnsaved() ||
-    confirm('Saving also writes your other unsaved changes (inputs, rules, actions) to EEPROM. Continue?');
+}
+document.getElementById('btnSave').addEventListener('click', () => settleUnsaved(true));
+document.getElementById('btnDiscard').addEventListener('click', () => settleUnsaved(false));
+
+// --- Apply only / Apply & save: the same two buttons on every form ---
+
+// `fn` is the form's handler, called with true to save too. `adding`: the
+// thing doesn't exist yet.
+function applyButtons(fn, { adding = false, disabled = false, extra = '' } = {}) {
+  const verb = adding ? 'Add' : 'Apply', dis = disabled ? ' disabled' : '';
+  return '<div class="can-notice form-error" style="display:none"></div>' +
+    '<div class="editor-actions">' +
+      `<button class="btn secondary" data-apply="only" onclick="${fn}(false)"${dis}>${verb} only</button>` +
+      `<button class="btn primary" data-apply="save" onclick="${fn}(true)"${dis}>${verb} &amp; save</button>` +
+      `<button class="btn secondary" onclick="${fn === 'saveInput' ? 'closeEditor' : 'closeCtlForm'}()">Cancel</button>` + extra +
+    '</div>' +
+    `<p class="editor-hint" style="margin-top:10px">${verb} only: works now, gone at the next restart. ` +
+      `${verb} &amp; save: also keeps it, with any other unsaved changes.</p>`;
+}
+
+// Run one form's commands, and SAVE if asked. A refusal shows in the form,
+// which stays open. Returns true if the change is live on the device.
+let applying = false;
+async function applyChange(formId, what, save, run) {
+  if (applying) return false;
+  applying = true;
+  const form = document.getElementById(formId), err = form.querySelector('.form-error');
+  const buttons = [...form.querySelectorAll('.editor-actions button')];
+  const btn = form.querySelector(`[data-apply="${save ? 'save' : 'only'}"]`), label = btn.textContent;
+  err.style.display = 'none';
+  buttons.forEach(x => { x.disabled = true; });
+  btn.textContent = save ? 'Saving…' : label.startsWith('Add') ? 'Adding…' : 'Applying…';
+  let applied = false, saved = false;
+  try {
+    await withConfigMode(async () => {
+      await run();
+      applied = true;
+      if (save) { await sendChecked('SAVE'); saved = true; }
+    });
+  } catch (e) {
+    if (e.message === 'Disconnected') { applying = false; return false; }
+    if (saved) appendErr(e.message);                     // only going back to RUN failed
+    else if (applied) unsavedError = 'Applied, but saving failed: ' + canErrText(e.message);
+    else { err.textContent = canErrText(e.message); err.style.display = ''; }
+  }
+  if (saved) noteSaved();
+  else ownUnsaved = true;       // a refused batch may have applied in part; the re-read clears it if not
+  if (applied) appendInfo(what + (saved ? ' applied and saved.' : ' applied, not saved.'));
+  // What the device has now, whether all, some or none of it took
+  try { await rereadConfig(); } catch (_) { /* disconnected */ }
+  btn.textContent = label;
+  buttons.forEach(x => { x.disabled = false; });
+  applying = false;
+  return applied;
+}
+
+// Inputs, rules and actions affect each other (an input's alarm is a rule), so
+// re-read all three. The catalogs never change and settings may be mid-edit.
+async function rereadConfig() {
+  const dump = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
+  if (!originalConfig) return;
+  for (const cfg of [originalConfig, localConfig])
+    for (const k of ['inputs', 'rules', 'actions']) cfg[k] = JSON.parse(JSON.stringify(dump[k] || []));
+  noteDump(dump);
+  renderInputsPanel();
+  renderControlPanel();
 }
 
 function setConnected(connected) {
@@ -1995,12 +2105,12 @@ async function reloadDeviceConfig() {
     return;
   }
   const editorOpen = document.getElementById('inputEditor')?.style.display !== 'none';
-  if (editorOpen || ctlFormMode !== null || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty')) {
-    // Never overwrite unapplied edits or an open form (a re-render would drop
-    // what is being typed): say so once, and keep checking — the reload runs
-    // as soon as the edits are applied or discarded and the forms are closed.
+  if (editorOpen || ctlFormMode !== null || settingsCommands().length) {
+    // Never overwrite an open form (a re-render would drop what is being
+    // typed): say so once, and keep checking — the reload runs as soon as
+    // the forms are closed.
     if (!configStaleNoticeShown)
-      appendInfo('Configuration changed on the device (another client). It will reload once your pending edits are applied or discarded and open forms are closed.');
+      appendInfo('Configuration changed on the device (another client). It will reload once you finish or cancel what you are editing.');
     configStaleNoticeShown = true;
     configSettleTimer = setTimeout(reloadDeviceConfig, CONFIG_SETTLE_MS);
     return;
@@ -2609,15 +2719,11 @@ async function writeActionCommand(id, cmd) {
 // localConfig.rules / localConfig.actions (parsed from SYSTEM DUMP JSON in
 // fetchInitialState). Live Action on/off comes from the ActionBroadcaster
 // (…0031) via actionState. Writes go through the RULE / ACTION CLI verbs in
-// CONFIG mode, mirroring applyInput().
+// CONFIG mode, mirroring sendInput().
 
 let controlTab = 'rules';          // 'rules' | 'actions'
 let ctlFormMode = null;            // null | { kind:'rule'|'action', id:<oldId>|null }
 let ctlActionTrigger = 'manual';   // 'rule' | 'manual' — Add/Edit Action form state
-let ctlDirty = false;              // Rule/Action RAM writes not yet persisted to EEPROM
-let ctlTablesStale = false;        // an input alarm was applied (SET ALARM), so the
-                                   // Rule/Action tables changed under localConfig — the
-                                   // Rules pane needs a reloadControlConfig() to catch up
 
 function renderControlPanel() {
   const panel = document.getElementById('controlPanel');
@@ -2633,19 +2739,6 @@ function renderControlPanel() {
   else renderActionsTab();
 
   document.getElementById('ctlFooter').style.display = '';
-  updateUnsavedBadges();
-}
-
-// Re-read only the control-engine tables from the device (config-only). Skips the
-// static application/sensor/unit catalogs that fetchInitialState also pulls —
-// those never change, so re-fetching them after every Rule/Action edit was pure
-// waste. Inputs staging (localConfig.inputs + inputState) is left untouched.
-async function reloadControlConfig() {
-  const parsed = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON'));
-  noteDump(parsed);
-  if (originalConfig) { originalConfig.rules = parsed.rules; originalConfig.actions = parsed.actions; }
-  if (localConfig)    { localConfig.rules = parsed.rules;    localConfig.actions = parsed.actions; }
-  renderControlPanel();
 }
 
 function fmtVal(n) { return (n == null || Number.isNaN(n)) ? '' : n; }
@@ -2861,35 +2954,6 @@ function setCtlBusy(b) {
   document.querySelectorAll('#ctlForm button, #ctlTableWrap button, #ctlFooter button').forEach(x => { x.disabled = b; });
 }
 
-// Rule/Action edits land in device RAM immediately (like the Inputs panel's
-// Apply); persistence is an explicit panel-footer action rather than a per-save
-// popup. SAVE writes all RAM (inputs + control tables) to EEPROM.
-async function ctlSaveEeprom() {
-  setCtlBusy(true);
-  try {
-    await withConfigMode(() => sendChecked('SAVE'));
-    noteSaved();
-    appendInfo('Saved to EEPROM.');
-    renderControlPanel();
-  } catch (e) { appendErr('Save to EEPROM failed: ' + e.message); }
-  finally { setCtlBusy(false); }
-}
-
-// Revert discards RAM changes by reloading EEPROM on the device. LOAD EEPROM
-// affects all config, so this mirrors the Inputs panel's Revert (full re-read +
-// clear input staging) to keep both panels consistent with the device.
-async function ctlRevert() {
-  if (hasUnsaved() && !confirm('Reload from EEPROM? All unsaved changes will be discarded.')) return;
-  setCtlBusy(true);
-  try {
-    await withConfigMode(() => sendChecked('LOAD EEPROM'));
-    inputState.clear();
-    ctlDirty = false;
-    await fetchInitialState();
-  } catch (e) { appendErr('Revert failed: ' + e.message); }
-  finally { setCtlBusy(false); }
-}
-
 // --- Rule form ---
 
 function ctlSevSelect(sel) {
@@ -2968,6 +3032,7 @@ function ctlInputOptions(selectedPin) {
 }
 
 function openRuleForm(id) {
+  if (applying) return;
   const r = id != null ? (localConfig?.rules || []).find(x => x.id === id) : null;
   ctlFormMode = { kind: 'rule', id: r ? r.id : null };
   const band = r && (r.condition === 'OUTSIDE' || r.condition === 'INSIDE');
@@ -3005,16 +3070,13 @@ function openRuleForm(id) {
             'ruWarnHiField');
       })() +
     '</div>' +
-    '<div class="editor-actions">' +
-      '<button class="btn primary" onclick="saveRuleForm()"' + (editable ? '' : ' disabled') + '>Save Rule</button>' +
-      '<button class="btn secondary" onclick="closeCtlForm()">Cancel</button>' +
-    '</div></div>';
+    applyButtons('saveRuleForm', { adding: !r, disabled: !editable }) + '</div>';
   form.style.display = '';
   updateRuleWarnVisibility();
   form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function saveRuleForm() {
+async function saveRuleForm(save) {
   const pin = document.getElementById('ruInput').value;
   if (!pin) { alert('Select an input.'); return; }
   const sev = document.getElementById('ruSev').value;
@@ -3051,41 +3113,27 @@ async function saveRuleForm() {
   cmd += ' ' + sev;
 
   const oldId = ctlFormMode?.id;
-  setCtlBusy(true);
-  let ok = false;
-  try {
-    await withConfigMode(async () => {
-      // No in-place RULE edit exists; replace = ADD + DEL. Order matters: ADD
-      // the replacement FIRST so a validation failure (e.g. HYST too wide) can't
-      // destroy the original — multiple rules per input are allowed, so the pair
-      // coexisting for a moment is fine. Then re-point any Actions the old rule
-      // drove onto the new id, and only then delete the old (RULE DEL would
-      // otherwise revert those Actions to manual).
-      const resp = await sendChecked(cmd);
-      const m = resp.match(/Rule #(\d+)/);
-      const newId = m ? parseInt(m[1], 10) : null;
-      // A missed parse after a successful ADD would silently orphan the edit
-      // (old rule kept, actions never relinked) — treat it as an error so the
-      // finally-block re-baseline surfaces the true device state.
-      if (newId == null) throw new Error('could not read new rule id from response: ' + resp.trim());
-      if (oldId != null) {
-        const relink = (localConfig?.actions || []).filter(a => a.rule === oldId).map(a => a.id);
-        for (const aid of relink) await sendChecked('ACTION ' + aid + ' RULE ' + newId);
-        await sendChecked('RULE DEL ' + oldId);
-      }
-    });
-    ok = true;
-    ctlDirty = true;
-    appendInfo('Rule saved to device RAM — Save to EEPROM to persist.');
-  } catch (e) {
-    appendErr('Save rule failed: ' + e.message);
-  } finally {
-    // Re-baseline to device truth whether we succeeded or failed partway — a
-    // half-applied batch must not leave the tables showing the pre-edit state.
-    try { await reloadControlConfig(); } catch (_) { /* offline / disconnected */ }
-    if (ok) closeCtlForm();
-    setCtlBusy(false);
-  }
+  const ok = await applyChange('ctlForm', 'Rule', save, async () => {
+    // No in-place RULE edit exists; replace = ADD + DEL. Order matters: ADD
+    // the replacement FIRST so a validation failure (e.g. HYST too wide) can't
+    // destroy the original — multiple rules per input are allowed, so the pair
+    // coexisting for a moment is fine. Then re-point any Actions the old rule
+    // drove onto the new id, and only then delete the old (RULE DEL would
+    // otherwise revert those Actions to manual).
+    const resp = await sendChecked(cmd);
+    const m = resp.match(/Rule #(\d+)/);
+    const newId = m ? parseInt(m[1], 10) : null;
+    // A missed parse after a successful ADD would silently orphan the edit
+    // (old rule kept, actions never relinked) — treat it as an error so the
+    // finally-block re-baseline surfaces the true device state.
+    if (newId == null) throw new Error('could not read new rule id from response: ' + resp.trim());
+    if (oldId != null) {
+      const relink = (localConfig?.actions || []).filter(a => a.rule === oldId).map(a => a.id);
+      for (const aid of relink) await sendChecked('ACTION ' + aid + ' RULE ' + newId);
+      await sendChecked('RULE DEL ' + oldId);
+    }
+  });
+  if (ok) closeCtlForm();
 }
 
 async function delRule(id) {
@@ -3093,10 +3141,11 @@ async function delRule(id) {
   setCtlBusy(true);
   try {
     await withConfigMode(async () => { await sendChecked('RULE DEL ' + id); });
-    ctlDirty = true;
-    appendInfo('Rule #' + id + ' deleted (RAM) — Save to EEPROM to persist.');
+    ownUnsaved = true;
+    appendInfo('Rule #' + id + ' deleted, not saved.');
+    closeCtlForm();   // it may be open in the form, or offered there
   } catch (e) { appendErr('Delete failed: ' + e.message); }
-  finally { try { await reloadControlConfig(); } catch (_) {} setCtlBusy(false); }
+  finally { try { await rereadConfig(); } catch (_) {} setCtlBusy(false); }
 }
 
 // --- Action form ---
@@ -3137,6 +3186,7 @@ function setActionTrigger(mode) {
 }
 
 function openActionForm(id) {
+  if (applying) return;
   const a = id != null ? (localConfig?.actions || []).find(x => x.id === id) : null;
   ctlFormMode = { kind: 'action', id: a ? a.id : null };
   const rules = localConfig?.rules || [];
@@ -3173,11 +3223,8 @@ function openActionForm(id) {
       '<div id="acTrigRuleBody">' + ruleRadios + '</div>' +
       '<div id="acTrigManualBody" style="display:none"><div class="field-hint" style="font-style:italic">No Rule linked — this Action only responds to the manual ON/OFF controls.</div></div>' +
     '</div>' +
-    '<div class="editor-actions">' +
-      '<button class="btn primary" onclick="saveActionForm()">Save Action</button>' +
-      '<button class="btn secondary" onclick="closeCtlForm()">Cancel</button>' +
-      (a ? '<button class="btn danger" style="margin-left:auto" onclick="delAction(' + a.id + ')">Delete</button>' : '') +
-    '</div></div>';
+    applyButtons('saveActionForm', { adding: !a,
+      extra: a ? '<button class="btn danger" style="margin-left:auto" onclick="delAction(' + a.id + ')">Delete</button>' : '' }) + '</div>';
   form.style.display = '';
   setActionTrigger(linkedRule != null ? 'rule' : 'manual');
   form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -3202,7 +3249,7 @@ async function ctlRestoreAction(old) {
   } catch (_) { /* best-effort; the original failure is what surfaces to the user */ }
 }
 
-async function saveActionForm() {
+async function saveActionForm(save) {
   const name = document.getElementById('acName').value.trim();
   const pin = document.getElementById('acPin').value.trim();
   if (!pin) { alert('Enter a pin.'); return; }
@@ -3227,47 +3274,35 @@ async function saveActionForm() {
   const oldFailsafe = old ? ((typeof old.failsafe === 'string') ? old.failsafe : (old.failsafe ? 'ON' : 'OFF')) : null;
   const structural = !old || pin !== pinNumToStr(old.target) || invert !== oldInvert || failsafe !== oldFailsafe;
 
-  setCtlBusy(true);
-  let ok = false;
-  try {
-    await withConfigMode(async () => {
-      if (old && !structural) {
-        // In-place: only name / rule-link changed.
-        if (name !== (old.name || '')) await sendChecked('ACTION ' + oldId + ' NAME ' + (name ? ctlQuoteArg(name) : '""'));
-        const newRuleArg = linkedRule != null ? String(linkedRule) : 'NONE';
-        const oldRuleArg = old.rule != null ? String(old.rule) : 'NONE';
-        if (newRuleArg !== oldRuleArg) await sendChecked('ACTION ' + oldId + ' RULE ' + newRuleArg);
-      } else {
-        // New action, or a structural change with no in-place verb → recreate.
-        // ACTION ADD rejects a pin already claimed by another action, so a same-
-        // pin edit must DEL first; capture the old config to roll back if the ADD
-        // then fails (a bad pin would otherwise leave the action destroyed).
-        const addCmd = 'ACTION ADD RELAY ' + pin + ' FAILSAFE ' + failsafe + (invert ? ' INVERT' : '');
-        if (old) await sendChecked('ACTION DEL ' + oldId);
-        let resp;
-        try {
-          resp = await sendChecked(addCmd);
-        } catch (addErr) {
-          if (old) await ctlRestoreAction(old);
-          throw addErr;
-        }
-        const m = resp.match(/Action #(\d+)/);
-        const newId = m ? parseInt(m[1], 10) : null;
-        if (newId == null) throw new Error('could not read new action id from response: ' + resp.trim());
-        if (name) await sendChecked('ACTION ' + newId + ' NAME ' + ctlQuoteArg(name));
-        if (linkedRule != null) await sendChecked('ACTION ' + newId + ' RULE ' + linkedRule);
+  const ok = await applyChange('ctlForm', 'Action', save, async () => {
+    if (old && !structural) {
+      // In-place: only name / rule-link changed.
+      if (name !== (old.name || '')) await sendChecked('ACTION ' + oldId + ' NAME ' + (name ? ctlQuoteArg(name) : '""'));
+      const newRuleArg = linkedRule != null ? String(linkedRule) : 'NONE';
+      const oldRuleArg = old.rule != null ? String(old.rule) : 'NONE';
+      if (newRuleArg !== oldRuleArg) await sendChecked('ACTION ' + oldId + ' RULE ' + newRuleArg);
+    } else {
+      // New action, or a structural change with no in-place verb → recreate.
+      // ACTION ADD rejects a pin already claimed by another action, so a same-
+      // pin edit must DEL first; capture the old config to roll back if the ADD
+      // then fails (a bad pin would otherwise leave the action destroyed).
+      const addCmd = 'ACTION ADD RELAY ' + pin + ' FAILSAFE ' + failsafe + (invert ? ' INVERT' : '');
+      if (old) await sendChecked('ACTION DEL ' + oldId);
+      let resp;
+      try {
+        resp = await sendChecked(addCmd);
+      } catch (addErr) {
+        if (old) await ctlRestoreAction(old);
+        throw addErr;
       }
-    });
-    ok = true;
-    ctlDirty = true;
-    appendInfo('Action saved to device RAM — Save to EEPROM to persist.');
-  } catch (e) {
-    appendErr('Save action failed: ' + e.message);
-  } finally {
-    try { await reloadControlConfig(); } catch (_) { /* offline / disconnected */ }
-    if (ok) closeCtlForm();
-    setCtlBusy(false);
-  }
+      const m = resp.match(/Action #(\d+)/);
+      const newId = m ? parseInt(m[1], 10) : null;
+      if (newId == null) throw new Error('could not read new action id from response: ' + resp.trim());
+      if (name) await sendChecked('ACTION ' + newId + ' NAME ' + ctlQuoteArg(name));
+      if (linkedRule != null) await sendChecked('ACTION ' + newId + ' RULE ' + linkedRule);
+    }
+  });
+  if (ok) closeCtlForm();
 }
 
 async function delAction(id) {
@@ -3275,10 +3310,11 @@ async function delAction(id) {
   setCtlBusy(true);
   try {
     await withConfigMode(async () => { await sendChecked('ACTION DEL ' + id); });
-    ctlDirty = true;
-    appendInfo('Action #' + id + ' deleted (RAM) — Save to EEPROM to persist.');
+    ownUnsaved = true;
+    appendInfo('Action #' + id + ' deleted, not saved.');
+    closeCtlForm();   // it may be open in the form, or offered there
   } catch (e) { appendErr('Delete failed: ' + e.message); }
-  finally { try { await reloadControlConfig(); } catch (_) {} setCtlBusy(false); }
+  finally { try { await rereadConfig(); } catch (_) {} setCtlBusy(false); }
 }
 
 // ON/OFF/AUTO for an Action (writes the command byte on …0031). On an unlinked
@@ -3446,7 +3482,7 @@ function sendQueued(cmd, opts) {
 // payload that reply can arrive before the final write promise settles. An
 // unclaimed prompt is treated as unsolicited — it frees the slot and drains
 // the queue — and this would then arm on nothing and be resolved by some
-// later, unrelated reply, hiding a failed import behind a "Save to EEPROM?"
+// later, unrelated reply, hiding a failed import behind an "Import complete"
 // prompt.
 function awaitHeldPrompt() {
   return new Promise((resolve, reject) => {
@@ -3563,7 +3599,7 @@ async function endRestart() {
   restarting = false;
   rxBuffer = '';           // boot messages, not part of the next reply
   inputState.clear();      // the device came up with what was saved
-  ctlDirty = false;
+  ownUnsaved = false;
   setSettingsBusy(false);
   await fetchInitialState();
 }
@@ -3647,7 +3683,7 @@ async function fetchInitialState() {
   try {
     // No CONFIG here: SYSTEM DUMP / LIST are RUN-legal, so the device stays
     // live while we load. CONFIG is entered only by withConfigMode() for the
-    // actual write batches (Apply / Save / Revert / Import / Remove).
+    // actual write batches.
     const askedAt = statusExt ? statusExt.configGen : null;
     const dumpResp = await sendQueued('SYSTEM DUMP JSON');
     originalConfig = parseJsonResponse(dumpResp);
@@ -3699,9 +3735,7 @@ function renderInputsPanel() {
       const state = inputState.get(pinStr);
       const alarmMin = inp.alarm?.min != null ? inp.alarm.min : '—';
       const alarmMax = inp.alarm?.max != null ? inp.alarm.max : '—';
-      const badge = state === 'applied'
-        ? '<span class="badge badge-applied">Applied</span>'
-        : (state === 'dirty' ? '<span style="color:var(--dim);font-style:italic;font-size:11px">Pending</span>' : '—');
+      const badge = state === 'applied' ? '<span class="badge badge-warning">Unsaved</span>' : '—';
       const tr = document.createElement('tr');
       tr.innerHTML =
         `<td class="pin-cell">${escHtml(pinStr)}</td>` +
@@ -3720,13 +3754,12 @@ function renderInputsPanel() {
       tbody.appendChild(tr);
     }
   }
-  updateUnsavedBadges();
 }
 
 // Event delegation for table Edit / Remove buttons (avoids inline handlers with user data)
 document.getElementById('inputsTbody').addEventListener('click', e => {
   const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
+  if (!btn || applying) return;
   const pin = btn.dataset.pin;
   if (btn.dataset.action === 'edit') openEditor(pin);
   else if (btn.dataset.action === 'remove') removeInput(pin);
@@ -3841,10 +3874,7 @@ function buildEditorHTML(pinStr, inp, isAdd) {
     </div>
   </div>
 </div>
-<div class="editor-actions">
-  <button class="btn primary" onclick="saveEditorLocal()">${isAdd ? 'Add' : 'Done'}</button>
-  <button class="btn secondary" onclick="closeEditor()">Cancel</button>
-</div>`;
+${applyButtons('saveInput', { adding: isAdd })}`;
 }
 
 // The outputs inputs can be routed to (#612), from the dump's system.outputs
@@ -3877,6 +3907,7 @@ function openEditor(pinStr) {
 }
 
 function openAddEditor() {
+  if (applying) return;
   editingPin = null;
   const editor = document.getElementById('inputEditor');
   editor.innerHTML = buildEditorHTML('', null, true);
@@ -4053,7 +4084,7 @@ function onAlarmEnabledToggle() {
   syncAlarmFieldsToCheckbox();
 }
 
-function saveEditorLocal() {
+async function saveInput(save) {
   const isAdd = editingPin === null;
   const newPin = document.getElementById('edPin').value.trim();
   if (!newPin) { alert('Pin is required.'); return; }
@@ -4106,26 +4137,25 @@ function saveEditorLocal() {
     obd2: obdPid ? { pid: obdPid, length: obdLength } : { pid: 0, length: 0 },
   };
 
-  if (isAdd) {
-    if (localConfig.inputs.some(i => pinNumToStr(i.pin) === newPin || i.pin === newPin)) {
-      alert('Pin ' + newPin + ' is already configured. Edit the existing row instead.');
-      return;
-    }
-    localConfig.inputs.push({ pin: newPin, ...changes });
-    inputState.set(newPin, 'dirty');
-  } else {
-    const inp = localConfig.inputs.find(i => pinNumToStr(i.pin) === editingPin);
-    // A changed application changes what the input measures: drop the
-    // dump's measurementType until the next reload reports the new one
-    if (inp && inp.app !== changes.app) delete inp.measurementType;
-    if (inp) Object.assign(inp, changes);  // preserve inp.pin (numeric)
-    inputState.set(editingPin, 'dirty');
+  const want = newPin.toUpperCase();
+  if (isAdd && originalConfig.inputs.some(i => [pinNumToStr(i.pin), String(i.pinLabel ?? '').toUpperCase()].includes(want))) {
+    alert('Pin ' + newPin + ' is already configured. Edit the existing row instead.');
+    return;
   }
-  renderInputsPanel();
+  const pinStr = isAdd ? newPin : editingPin;
+  const orig = isAdd ? null : editingInput();
+  if (!isAdd && !orig) { alert('Input ' + pinStr + ' is no longer on the device.'); closeEditor(); return; }
+  const before = new Set(originalConfig.inputs.map(i => i.pin));
+  const ok = await applyChange('inputEditor', 'Input ' + pinStr, save, () => sendInput(pinStr, { ...orig, ...changes }, orig));
+  if (!ok) return;
   closeEditor();
+  if (hasUnsaved() && localConfig) {
+    for (const i of localConfig.inputs) if (isAdd ? !before.has(i.pin) : i.pin === orig.pin) inputState.set(pinNumToStr(i.pin), 'applied');
+    renderInputsPanel();
+  }
 }
 
-// --- Apply / Save / Revert ---
+// --- Writing to the device ---
 
 async function sendChecked(cmd) {
   const resp = await sendQueued(cmd);
@@ -4162,7 +4192,20 @@ async function readDeviceMode() {
 // when the prior mode can't be read. Firmware-side dissolution of the
 // CONFIG-mode global freeze (so writes don't stop the world at all) is tracked
 // separately — see #268.
-async function withConfigMode(fn) {
+//
+// Batches take turns: one ending in RUN would pull another out of CONFIG.
+let configTail = Promise.resolve();
+function withConfigMode(fn) {
+  const link = txChar;
+  const run = configTail.then(() => {
+    if (!txChar || txChar !== link) throw new Error('Disconnected');   // or another device by now
+    return configBatch(fn);
+  });
+  configTail = run.catch(() => {});
+  return run;
+}
+
+async function configBatch(fn) {
   // Our own writes bump configGeneration; don't re-read the config we just
   // wrote (see onConfigGenerationChanged).
   configWriteDepth++;
@@ -4185,13 +4228,14 @@ async function withConfigMode(fn) {
   }
 }
 
-async function applyInput(pinStr) {
-  const cur = localConfig.inputs.find(i => pinNumToStr(i.pin) === pinStr || i.pin === pinStr);
-  const orig = originalConfig?.inputs?.find(i => pinNumToStr(i.pin) === pinStr || i.pin === pinStr);
-  if (!cur) return false;
+// Send what differs between `cur` and `orig` (null: a new input). A new one
+// that is refused partway is taken off again.
+async function sendInput(pinStr, cur, orig) {
+  let created = false;
   try {
     if (!orig || cur.app !== orig.app)
       await sendChecked('SET ' + pinStr + ' APPLICATION ' + cur.app);
+    created = !orig;
     if (!orig || cur.sensor !== orig.sensor)
       await sendChecked('SET ' + pinStr + ' SENSOR ' + cur.sensor);
     // cur holds the catalog name (KPA), orig the dump's symbol (kPa)
@@ -4214,10 +4258,6 @@ async function applyInput(pinStr) {
         await sendChecked('SET ' + pinStr + ' ALARM MAX ' + cur.alarm.max);
       else                          // both cleared → remove
         await sendChecked('SET ' + pinStr + ' ALARM DISABLE');
-      // SET ALARM created/edited/removed the input's alarm Rule (and DISABLE can
-      // unlink Actions), so the control-engine tables the Rules pane renders are
-      // now stale — flag a reload for the caller once we're back in RUN.
-      ctlTablesStale = true;
     }
 
     if (!orig || cur.enabled !== orig.enabled)
@@ -4246,94 +4286,18 @@ async function applyInput(pinStr) {
       await sendChecked(`SET ${pinStr} OBD_LENGTH ${curObd.length}`);
     }
 
-    // Mirror applied state into originalConfig so subsequent diffs are accurate
-    if (orig) {
-      Object.assign(orig, { app: cur.app, sensor: cur.sensor, units: cur.units,
-        alarm: { min: cur.alarm?.min ?? null, max: cur.alarm?.max ?? null },
-        enabled: cur.enabled, routeMask: curMask, obd2: { ...curObd } });
-    } else if (originalConfig?.inputs) {
-      originalConfig.inputs.push(JSON.parse(JSON.stringify(cur)));
-    }
-    inputState.set(pinStr, 'applied');
-    return true;
-  } catch(e) {
-    appendErr('Apply failed for pin ' + pinStr + ': ' + e.message);
-    return false;
+  } catch (e) {
+    if (created && e.message !== 'Disconnected') { try { await sendChecked('CLEAR ' + pinStr); } catch (_) { /* the first refusal is the one to show */ } }
+    throw e;
   }
 }
 
 // Disable action buttons while an async operation is running to prevent double-fire
-const CONFIG_ACTION_IDS = ['btnApply', 'btnSaveEEPROM', 'btnRevert', 'btnExportJSON'];
+const CONFIG_ACTION_IDS = ['btnAddInput', 'btnExportJSON'];
 function setConfigBusy(busy) {
   CONFIG_ACTION_IDS.forEach(id => { document.getElementById(id).disabled = busy; });
   document.getElementById('importFile').disabled = busy;
 }
-
-document.getElementById('btnApply').addEventListener('click', async () => {
-  const dirty = [...inputState.entries()].filter(([,s]) => s === 'dirty').map(([p]) => p);
-  if (!dirty.length) { appendInfo('No pending changes to apply.'); return; }
-  setConfigBusy(true);
-  try {
-    let allOk = true;
-    await withConfigMode(async () => {
-      for (const pin of dirty) { if (!await applyInput(pin)) allOk = false; }
-    });
-    renderInputsPanel();
-    // If an alarm edit touched the Rule/Action tables, re-read them so the Rules
-    // pane reflects the new/edited/removed built-in alarm Rule without a page reload.
-    if (ctlTablesStale) { ctlTablesStale = false; await reloadControlConfig(); }
-    if (allOk) appendInfo('Changes applied to device RAM. Click "Save to EEPROM" to persist.');
-    else appendErr('Some inputs failed to apply — check terminal for details.');
-  } catch(e) {
-    appendErr('Apply failed: ' + e.message);
-  } finally {
-    setConfigBusy(false);
-  }
-});
-
-document.getElementById('btnSaveEEPROM').addEventListener('click', async () => {
-  const dirty = [...inputState.values()].filter(s => s === 'dirty');
-  if (dirty.length && !confirm('You have unapplied edits. Apply them now before saving?')) return;
-  setConfigBusy(true);
-  try {
-    await withConfigMode(async () => {
-      if (dirty.length) {
-        const pins = [...inputState.entries()].filter(([,s]) => s === 'dirty').map(([p]) => p);
-        let allOk = true;
-        for (const pin of pins) { if (!await applyInput(pin)) allOk = false; }
-        if (!allOk) { appendErr('Save aborted: some inputs failed to apply.'); renderInputsPanel(); return; }
-      }
-      await sendChecked('SAVE');
-      // An applied alarm edit changed the Rule/Action tables — refresh localConfig
-      // from the device before we snapshot it as the new baseline, so the Rules
-      // pane and originalConfig both reflect the persisted built-in alarm Rule.
-      if (ctlTablesStale) { ctlTablesStale = false; await reloadControlConfig(); }
-      originalConfig = JSON.parse(JSON.stringify(localConfig));
-      inputState.clear();
-      noteSaved();
-      appendInfo('Configuration saved to EEPROM.');
-    });
-  } catch(e) {
-    appendErr('Save failed: ' + e.message);
-  } finally {
-    setConfigBusy(false);
-  }
-});
-
-document.getElementById('btnRevert').addEventListener('click', async () => {
-  if (hasUnsaved() && !confirm('Reload from EEPROM? All unsaved changes will be discarded.')) return;
-  setConfigBusy(true);
-  try {
-    await withConfigMode(() => sendChecked('LOAD EEPROM'));
-    inputState.clear();
-    ctlDirty = false;
-    await fetchInitialState();   // reload in RUN (reads are RUN-legal)
-  } catch(e) {
-    appendErr('Revert failed: ' + e.message);
-  } finally {
-    setConfigBusy(false);
-  }
-});
 
 // --- Export / Import ---
 
@@ -4371,7 +4335,7 @@ document.getElementById('importFile').addEventListener('change', async e => {
     if (!here) { appendErr('Not imported: the board\'s configuration has not been read yet. Reconnect and try again.'); return; }
     if (!from) { appendErr('Not imported: the file doesn\'t say which board it is from (firmware.platform); this board is ' + here + '.'); return; }
     if (from !== here) { appendErr('Not imported: the file is from ' + from + '; this board is ' + here + '. A config imports only on the board type it came from.'); return; }
-    if (!confirm('Import will overwrite current device RAM config. Continue?')) return;
+    if (!confirm('Import this file over the device’s configuration? It works at once; you can still discard it until you save.')) return;
 
     await withConfigMode(async () => {
       // Byte-counted import (#450). Two reasons over the sentinel form: the
@@ -4410,11 +4374,9 @@ document.getElementById('importFile').addEventListener('change', async e => {
       if (!counted && result.trim()) appendOutput(result.trim());
       if (/^\s*ERROR:/m.test(result)) throw new Error(result.trim());
 
-      if (confirm('Import complete. Save to EEPROM now?')) {
-        await sendChecked('SAVE');
-        noteSaved();
-      }
     });
+    ownUnsaved = true;
+    appendInfo('Import complete, not saved.');
     await fetchInitialState();   // reload in RUN (reads are RUN-legal)
   } catch(e) {
     suppressOutput = false;
@@ -4475,8 +4437,6 @@ document.getElementById('ctlTabActions').addEventListener('click', () => {
 document.getElementById('ctlAddBtn').addEventListener('click', () => {
   if (controlTab === 'rules') openRuleForm(null); else openActionForm(null);
 });
-document.getElementById('ctlSaveEeprom').addEventListener('click', ctlSaveEeprom);
-document.getElementById('ctlRevert').addEventListener('click', ctlRevert);
 document.getElementById('ctlTableWrap').addEventListener('click', e => {
   const btn = e.target.closest('button[data-ctl]');
   if (!btn) return;
@@ -4493,8 +4453,8 @@ document.getElementById('ctlTableWrap').addEventListener('click', e => {
 
 // --- Outputs panel ---
 //
-// Changes go to the device at once, like Rules and Actions; Save to EEPROM
-// keeps them. The device decides what may run where and says why not, so the
+// Changes go to the device at once; the unsaved bar's Save keeps them. The
+// device decides what may run where and says why not, so the
 // form offers only what its configuration makes possible and shows its answer.
 
 const OUTPUT_FORMATS = {
@@ -4572,11 +4532,9 @@ function renderOutputs() {
     }).join('') : '<tr><td colspan="6" class="empty-row">No outputs. Click "+ Add Output" to add one.</td></tr>') +
     '</tbody></table>';
   document.getElementById('btnOutputAdd').disabled = outUi.busy;
-  document.getElementById('btnOutputsSave').disabled = outUi.busy;
   const notice = document.getElementById('outputsNotice');
   notice.style.display = outUi.error ? '' : 'none';
   notice.textContent = outUi.error;
-  updateUnsavedBadges();
 }
 
 function renderOutputForm() {
@@ -4615,8 +4573,7 @@ function onOutputTransportChange() {
 }
 
 // Run one OUTPUT command and take over what it changed. ADD and DEL also set
-// or clear that output's route on every input, so only the route bits that
-// changed on the device are copied: an input edit in progress keeps the rest.
+// or clear that output's route on every input.
 async function outputCommand(cmd) {
   if (outUi.busy) return false;
   if (document.getElementById('inputEditor').style.display !== 'none') {
@@ -4630,7 +4587,7 @@ async function outputCommand(cmd) {
   try {
     try {
       await withConfigMode(() => sendChecked(cmd));
-      ok = true;
+      ok = ownUnsaved = true;
     } catch (e) {
       if (e.message === 'Disconnected') throw e;
       outUi.error = canErrText(e.message);
@@ -4639,12 +4596,11 @@ async function outputCommand(cmd) {
     noteDump(dump);
     for (const cfg of [originalConfig, localConfig]) cfg.system.outputs = JSON.parse(JSON.stringify(dump.system.outputs));
     for (const now of dump.inputs || []) {
-      const orig = originalConfig.inputs.find(i => i.pin === now.pin);
-      const cur = localConfig.inputs.find(i => i.pin === now.pin);
-      if (!orig || now.routeMask == null) continue;
-      const changed = (orig.routeMask ?? 0xFF) ^ now.routeMask;
-      if (cur) cur.routeMask = ((cur.routeMask ?? 0xFF) & ~changed) | (now.routeMask & changed);
-      orig.routeMask = now.routeMask;
+      if (now.routeMask == null) continue;
+      for (const cfg of [originalConfig, localConfig]) {
+        const inp = cfg.inputs.find(i => i.pin === now.pin);
+        if (inp) inp.routeMask = now.routeMask;
+      }
     }
     outUi.busy = false;
     await loadOutputs();
@@ -4666,23 +4622,6 @@ async function createOutput() {
                                  (ms && OUTPUT_FORMATS[format].min ? ' INTERVAL ' + ms : ''));
   if (ok) { outUi.form = false; renderOutputForm(); }
   else if (btn.isConnected) btn.disabled = false;
-}
-
-async function saveOutputs() {
-  // okToSaveAll() would ask about "other" changes; here everything waiting is the point
-  if ([...inputState.values()].some(s => s === 'dirty')) {
-    alert('You have Inputs edits that are not applied yet. Apply or revert them first, then save.');
-    return;
-  }
-  if (outUi.busy) return;
-  outUi.busy = true; renderOutputs();
-  try {
-    await withConfigMode(() => sendChecked('SAVE'));
-    noteSaved();
-    renderControlPanel();
-    appendInfo('Configuration saved to EEPROM.');
-  } catch (e) { appendErr('Save failed: ' + e.message); }
-  finally { outUi.busy = false; renderOutputs(); }
 }
 
 document.getElementById('outputsWrap').addEventListener('click', e => {
@@ -4709,7 +4648,6 @@ document.getElementById('outputForm').addEventListener('click', e => {
   else if (e.target.id === 'btnOutputCancel') { outUi.form = false; renderOutputForm(); }
 });
 document.getElementById('btnOutputAdd').addEventListener('click', () => { outUi.form = !outUi.form; outUi.error = ''; renderOutputForm(); renderOutputs(); });
-document.getElementById('btnOutputsSave').addEventListener('click', saveOutputs);
 wirePanelCollapse('outputsPanelHeader', 'outputsPanel', 'btnOutputsToggle', 'outputs');
 document.getElementById('btnOutputsToggle').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -4947,7 +4885,7 @@ async function updInstall() {
     await sendChecked('CONFIG');
     const warning = (await sendChecked('SYSTEM UPDATE INSTALL')).split(/\r?\n/).map(l => l.trim())
       .filter(l => l && !/SYSTEM UPDATE INSTALL/.test(l) && !l.startsWith('[')).join(' ');
-    const lose = hasUnsaved() || settingsCommands().length || [...inputState.values()].some(st => st === 'dirty');
+    const lose = hasUnsaved() || settingsCommands().length;
     if (!confirm(`Install ${updName(want)}?\n\n${warning}` + (lose ? '\n\nChanges you have not saved will be lost.' : ''))) {
       if (prior !== 'CONFIG') await sendChecked('RUN');
       return;
@@ -5108,7 +5046,7 @@ function renderSettings() {
         `<option value="${v}" ${v === shown ? 'selected' : ''}>${l}</option>`).join('') + '</select>') : '') +
     '</div>' +
     '<p class="editor-hint" style="margin-top:10px">Sea-level pressure is used to work out elevation. ' +
-      'A display change takes effect after a restart.</p>';
+      'A display change takes effect after a restart. Apply &amp; save also keeps any other unsaved changes.</p>';
 }
 
 // The commands that take the device from its settings to the form's; [] when
@@ -5137,13 +5075,12 @@ function setSettingsBusy(b) {
 
 async function saveSettings() {
   const cmds = settingsCommands();
-  if (!cmds.length) { appendInfo('No settings to save.'); return; }
+  if (!cmds.length) { appendInfo('No settings changed.'); return; }
   const sea = document.getElementById('setSeaLevel').value.trim();
   if (sea === '' || !(+sea >= SEA_LEVEL_MIN && +sea <= SEA_LEVEL_MAX)) {
     alert(`Sea-level pressure must be ${SEA_LEVEL_MIN}–${SEA_LEVEL_MAX} hPa.`);
     return;
   }
-  if (!okToSaveAll('settings')) return;
   setSettingsBusy(true);
   try {
     try {
@@ -5153,9 +5090,9 @@ async function saveSettings() {
       });
       noteSaved();
       renderControlPanel();
-      appendInfo('Settings saved.' + (cmds.some(c => c.startsWith('DISPLAY TYPE')) ? ' Restart the device to use the new display setting.' : ''));
+      appendInfo('Settings applied and saved.' + (cmds.some(c => c.startsWith('DISPLAY TYPE')) ? ' Restart the device to use the new display setting.' : ''));
     } catch (e) {
-      appendErr('Saving settings failed: ' + e.message);
+      appendErr('Settings failed: ' + e.message);
     }
     // Show what the device has now, whether all, some or none of it took
     const dump = parseJsonResponse(await sendQueued('SYSTEM DUMP JSON', { quiet: true }));
@@ -5171,7 +5108,7 @@ async function saveSettings() {
 }
 
 async function restartDevice() {
-  const lose = hasUnsaved() || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty');
+  const lose = hasUnsaved() || settingsCommands().length;
   if (!confirm('Restart the device? Outputs and relays stop while it restarts.' +
                (lose ? '\n\nChanges you have not saved will be lost.' : ''))) return;
   setSettingsBusy(true);
@@ -5615,9 +5552,10 @@ async function canImportSelected() {
   } catch (e) {
     failed = canErrText(e.message);
   }
+  if (pins.length) ownUnsaved = true;
   await canReloadInputs(pins);
   canUi.busy = false;
-  if (pins.length) appendInfo(`Imported ${pins.length} CAN sensor${pins.length === 1 ? '' : 's'} (${pins.join(', ')}) into device RAM. Click "Save to EEPROM" in Inputs to keep ${pins.length === 1 ? 'it' : 'them'}.`);
+  if (pins.length) appendInfo(`Imported ${pins.length} CAN sensor${pins.length === 1 ? '' : 's'} (${pins.join(', ')}), not saved.`);
   if (failed) appendErr('CAN import failed: ' + failed);
   await canPollBus(true);
   renderCanForm();
@@ -5628,15 +5566,15 @@ async function canImportSelected() {
 async function canReloadInputs(pins) {
   if (!pins.length || !originalConfig) return;
   const editorOpen = document.getElementById('inputEditor')?.style.display !== 'none';
-  if (editorOpen || ctlFormMode !== null || settingsCommands().length || [...inputState.values()].some(s => s === 'dirty')) {
-    // Never overwrite pending edits or an open form: hand the re-read to
-    // reloadDeviceConfig(), which waits until they are applied or discarded
+  if (editorOpen || ctlFormMode !== null || settingsCommands().length) {
+    // Never overwrite an open form: hand the re-read to
+    // reloadDeviceConfig(), which waits until it is closed
     // and then marks these pins unsaved (canUi.pendingPins)
     for (const p of pins) canUi.pendingPins.add(p);
     loadedConfigGen = null;   // our own write: force the re-read past the configGen check
     clearTimeout(configSettleTimer);
     configSettleTimer = setTimeout(reloadDeviceConfig, CONFIG_SETTLE_MS);
-    appendInfo('The new CAN inputs will show in Inputs once your pending edits are applied or discarded and open forms are closed.');
+    appendInfo('The new CAN inputs will show in Inputs once you finish or cancel what you are editing.');
     return;
   }
   try {
@@ -5670,9 +5608,9 @@ function canBusFormHtml() {
     '</div>' +
     '<p class="editor-hint" id="canBusHint" style="margin-top:10px">Most cars use 500 kbps on the OBD-II port. ' +
       'ENABLE polls the ECU for each imported PID; LISTEN only hears what another tool asks for. ' +
-      'Mode and speed belong to the bus: they apply at once and are saved to EEPROM.</p>' +
+      'Mode and speed belong to the bus: they apply at once. Apply &amp; save also keeps any other unsaved changes.</p>' +
     '<div class="editor-actions">' +
-      '<button class="btn primary" data-can="bus-save">Save</button>' +
+      '<button class="btn primary" data-can="bus-save">Apply &amp; save</button>' +
       '<button class="btn secondary" data-can="close">Cancel</button>' +
     '</div>';
 }
@@ -5686,7 +5624,6 @@ async function canSaveBus() {
     alert('LISTEN can’t share the OBD output’s bus: listen-only stops every transmit on it, including OBD-II answers. Pick another bus or ENABLE.');
     return;
   }
-  if (!okToSaveAll('bus settings')) return;
   // One set of settings per bus (#612 phase 2a): the speed first, so a
   // running bus never restarts in its new mode at the old speed; then the
   // mode, then CAN input onto it (which moves it off any other bus)
@@ -5702,7 +5639,6 @@ async function canSaveBus() {
       for (const c of cmds) await sendChecked(c);
       await sendChecked('SAVE');
     });
-    // Nothing was dirty (checked above), so localConfig is exactly what was saved
     originalConfig = JSON.parse(JSON.stringify(localConfig));
     noteSaved();
     renderControlPanel();
@@ -5775,11 +5711,10 @@ async function removeInput(pinStr) {
     appendErr('Remove failed: ' + e.message);
     return;
   }
-  localConfig.inputs = localConfig.inputs.filter(i => pinNumToStr(i.pin) !== pinStr && i.pin !== pinStr);
-  if (originalConfig?.inputs)
-    originalConfig.inputs = originalConfig.inputs.filter(i => pinNumToStr(i.pin) !== pinStr && i.pin !== pinStr);
+  ownUnsaved = true;
   inputState.delete(pinStr);
-  renderInputsPanel();
+  if (editingPin === pinStr) closeEditor();
+  try { await rereadConfig(); } catch (_) { /* disconnected */ }
 }
 </script>
 <script>
