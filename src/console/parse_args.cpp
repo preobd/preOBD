@@ -5,6 +5,8 @@
 
 #include <Arduino.h>
 #include <ctype.h>
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "../config.h"
 #include "../core/message_api.h"
@@ -17,15 +19,71 @@
 #define FLASHMEM
 #endif
 
-FLASHMEM bool parseUint(const char* text, uint16_t max, uint16_t* out) {
+FLASHMEM bool parseUint32(const char* text, uint32_t max, uint32_t* out) {
     if (text == nullptr || *text == '\0') return false;
     uint32_t v = 0;
     for (const char* p = text; *p; p++) {
         if (*p < '0' || *p > '9') return false;
-        v = v * 10 + (uint32_t)(*p - '0');
-        if (v > max) return false;        // also keeps v from overflowing
+        const uint8_t digit = (uint8_t)(*p - '0');
+        if (digit > max || v > (max - digit) / 10) return false;   // before it can overflow
+        v = v * 10 + digit;
     }
+    *out = v;
+    return true;
+}
+
+FLASHMEM bool parseUint(const char* text, uint16_t max, uint16_t* out) {
+    uint32_t v;
+    if (!parseUint32(text, max, &v)) return false;
     *out = (uint16_t)v;
+    return true;
+}
+
+FLASHMEM bool parseNumber(const char* text, float* out) {
+    if (text == nullptr || *text == '\0') return false;
+    for (const char* p = text; *p; p++) {   // strtod also takes nan, inf, hex and leading spaces
+        const char c = *p;
+        if (!((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E')) return false;
+    }
+    char* end = nullptr;
+    const float v = (float)strtod(text, &end);   // strtod: avr-libc has no strtof
+    if (end == text || *end != '\0' || !isfinite(v)) return false;
+    *out = v;
+    return true;
+}
+
+FLASHMEM bool parsePidLiteral(const char* text, uint16_t* out) {
+    if (text == nullptr || *text == '\0') return false;
+    const bool hex = text[0] == '0' && (text[1] == 'x' || text[1] == 'X');
+    const char* p = hex ? text + 2 : text;
+    if (*p == '\0') return false;
+    uint16_t v = 0;
+    for (; *p; p++) {
+        if (!(hex ? isxdigit((unsigned char)*p) : isdigit((unsigned char)*p))) return false;
+        const uint8_t digit = isdigit((unsigned char)*p) ? *p - '0' : toupper((unsigned char)*p) - 'A' + 10;
+        if (v <= 0xFF) v = v * (hex ? 16 : 10) + digit;   // past 0xFF it only has to stay there
+    }
+    *out = v;
+    return true;
+}
+
+FLASHMEM bool readWhole(const char* text, uint32_t max, uint32_t* out) {
+    if (parseUint32(text, max, out)) return true;
+    msg.control.print(FTXT("ERROR: '"));
+    msg.control.print(text);
+    msg.control.print(FTXT("' is not a whole number from 0 to "));
+    msg.control.println((unsigned long)max);
+    return false;
+}
+
+FLASHMEM bool readNumbers(const char* const* args, uint8_t count, float* out) {
+    for (uint8_t i = 0; i < count; i++) {
+        if (parseNumber(args[i], &out[i])) continue;
+        msg.control.print(FTXT("ERROR: '"));
+        msg.control.print(args[i]);
+        msg.control.println(FTXT("' is not a number"));
+        return false;
+    }
     return true;
 }
 

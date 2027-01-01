@@ -1319,9 +1319,9 @@ static FLASHMEM int diagWatchdogStall(int argc, const char* const* argv) {
         msg.control.println(FTXT("ERROR: Usage: SYSTEM DIAG WATCHDOG STALL <ms> [SCOPE <ms>]"));
         return 1;
     }
-    const uint32_t ms = strtoul(argv[4], nullptr, 10);
-    const uint32_t scopeMs = scoped ? strtoul(argv[6], nullptr, 10) : 0;
-    if (ms == 0 || ms > 120000UL || (scoped && (scopeMs == 0 || scopeMs > 65535UL))) {
+    uint32_t ms, scopeMs = 0;
+    if (!parseUint32(argv[4], 120000UL, &ms) || ms == 0 ||
+        (scoped && (!parseUint32(argv[6], 65535UL, &scopeMs) || scopeMs == 0))) {
         msg.control.println(FTXT("ERROR: STALL takes 1..120000 ms, SCOPE 1..65535 ms"));
         return 1;
     }

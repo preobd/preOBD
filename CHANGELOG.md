@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - nRF52840: a phone or browser that connects while the board is off or restarting gets through once the board is back, without having to reconnect
+- A mistyped number in a command is refused, not cut short or read as 0; before, `ALARM MAX 12O` set a limit of 12 and `SET CAN 268` imported PID 12
 - A mistyped pin, rule id or action id is refused; before, `SET D5 …` set up pin 0, and `RULE DEL x` or `ACTION DEL x` deleted rule or action 0
 - Engine RPM and Fuel Pressure are offered when you add an input in the web console; before, they could only be set by typing the command
 

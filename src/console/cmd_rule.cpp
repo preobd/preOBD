@@ -354,7 +354,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
 
     if (streq_P(argv[3], PSTR("ABOVE")) || streq_P(argv[3], PSTR("BELOW"))) {
         condition = streq_P(argv[3], PSTR("ABOVE")) ? RULE_ABOVE : RULE_BELOW;
-        limitLo = atof(argv[4]);
+        if (!readNumbers(&argv[4], 1, &limitLo)) return 1;
         optStart = 5;
     } else if (streq_P(argv[3], PSTR("OUTSIDE"))) {
         if (argc < 6) {
@@ -362,8 +362,10 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
             return 1;
         }
         condition = RULE_OUTSIDE_BAND;
-        limitLo = atof(argv[4]);
-        limitHi = atof(argv[5]);
+        float band[2];
+        if (!readNumbers(&argv[4], 2, band)) return 1;
+        limitLo = band[0];
+        limitHi = band[1];
         if (limitLo >= limitHi) {
             msg.control.println(FTXT("ERROR: OUTSIDE requires lo < hi"));
             return 1;
@@ -388,7 +390,7 @@ static FLASHMEM int ruleAdd(int argc, const char* const* argv) {
     float warnLo = 0.0f, warnHi = 0.0f;
     for (int i = optStart; i < argc; i++) {
         if (streq_P(argv[i], PSTR("HYST")) && (i + 1) < argc) {
-            hysteresis = atof(argv[++i]);
+            if (!readNumbers(&argv[++i], 1, &hysteresis)) return 1;
         } else if (streq_P(argv[i], kDebounceTok)) {
             if (!parseDebounceToken((i + 1 < argc) ? argv[++i] : "", debounceMs)) return 1;
         } else if (streq_P(argv[i], PSTR("WARN"))) {

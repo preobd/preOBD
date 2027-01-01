@@ -81,8 +81,8 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
             return 1;
         }
 
-        uint16_t clock = atoi(argv[3]);
-        if (clock != 100 && clock != 400 && clock != 1000) {
+        uint16_t clock;
+        if (!parseUint(argv[3], 1000, &clock) || (clock != 100 && clock != 400 && clock != 1000)) {
             msg.control.println(FTXT("ERROR: I2C clock must be 100, 400, or 1000 kHz"));
             return 1;
         }
@@ -106,10 +106,10 @@ static FLASHMEM int bus_i2c(int argc, const char* const* argv, int /*tokenIndex*
     }
 
     // BUS I2C <0|1|2> - Select bus
-    uint8_t bus_id = atoi(argv[2]);
-    if (bus_id >= NUM_I2C_BUSES) {
+    uint16_t bus_id;
+    if (!parseUint(argv[2], NUM_I2C_BUSES - 1, &bus_id)) {
         msg.control.print(FTXT("ERROR: I2C bus "));
-        msg.control.print(bus_id);
+        msg.control.print(argv[2]);
         msg.control.print(FTXT(" not available (0-"));
         msg.control.print(NUM_I2C_BUSES - 1);
         msg.control.println(FTXT(")"));
@@ -152,8 +152,8 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
             return 1;
         }
 
-        uint32_t clock = atol(argv[3]);
-        if (clock < 100000 || clock > 50000000) {
+        uint32_t clock;
+        if (!parseUint32(argv[3], 50000000, &clock) || clock < 100000) {
             msg.control.println(FTXT("ERROR: SPI clock must be 100000-50000000 Hz"));
             return 1;
         }
@@ -177,10 +177,10 @@ static FLASHMEM int bus_spi(int argc, const char* const* argv, int /*tokenIndex*
     }
 
     // BUS SPI <0|1|2> - Select bus
-    uint8_t bus_id = atoi(argv[2]);
-    if (bus_id >= NUM_SPI_BUSES) {
+    uint16_t bus_id;
+    if (!parseUint(argv[2], NUM_SPI_BUSES - 1, &bus_id)) {
         msg.control.print(FTXT("ERROR: SPI bus "));
-        msg.control.print(bus_id);
+        msg.control.print(argv[2]);
         msg.control.print(FTXT(" not available (0-"));
         msg.control.print(NUM_SPI_BUSES - 1);
         msg.control.println(FTXT(")"));
@@ -368,7 +368,8 @@ static FLASHMEM int bus_can(int argc, const char* const* argv, int /*tokenIndex*
     }
 
     if (streq_P(verb, PSTR("BAUDRATE"))) {
-        const uint8_t idx = argc >= 5 ? canBaudIndexOf((uint32_t)atol(argv[4])) : 0xFF;
+        uint32_t rate;
+        const uint8_t idx = argc >= 5 && parseUint32(argv[4], 1000000, &rate) ? canBaudIndexOf(rate) : 0xFF;
         if (idx == 0xFF) {
             msg.control.println(FTXT("ERROR: CAN baudrate must be 125000, 250000, 500000, or 1000000"));
             return 1;
@@ -523,7 +524,9 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
     }
 
     // Parse port number
-    uint8_t port_id = atoi(argv[2]);
+    uint16_t port = 0;                  // stays 0 when it isn't one
+    parseUint(argv[2], 8, &port);
+    const uint8_t port_id = (uint8_t)port;
 
     // Check if it's a valid port number (1-8)
     if (port_id >= 1 && port_id <= 8) {
@@ -574,7 +577,8 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
             uint8_t baud_idx = systemConfig.serial.baudrate_index[port_id - 1];
 
             if (argc >= 5) {
-                uint32_t baudrate = atol(argv[4]);
+                uint32_t baudrate;
+                if (!readWhole(argv[4], 10000000, &baudrate)) return 1;
                 baud_idx = getBaudRateIndex(baudrate);
                 if (getBaudRateFromIndex(baud_idx) != baudrate) {
                     msg.control.print(FTXT("WARNING: Baud rate "));
@@ -625,7 +629,8 @@ static FLASHMEM int bus_serial(int argc, const char* const* argv, int /*tokenInd
                 return 1;
             }
 
-            uint32_t baudrate = atol(argv[4]);
+            uint32_t baudrate;
+            if (!readWhole(argv[4], 10000000, &baudrate)) return 1;
             uint8_t baud_idx = getBaudRateIndex(baudrate);
 
             if (getBaudRateFromIndex(baud_idx) != baudrate) {

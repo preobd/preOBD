@@ -63,25 +63,6 @@
 // idempotent — the leaves cannot safely re-parse it.
 //=============================================================================
 
-// True iff `s` looks like a numeric PID literal — decimal digits, or hex
-// prefixed with 0x / 0X. Used to gate the `SET CAN <pid>` prelude so that
-// typos like `SET CAN APPLICATION CHT` fall through to field dispatch
-// instead of allocating a phantom CAN slot with PID 0.
-static bool looksLikePidLiteral(const char* s) {
-    if (!s || !*s) return false;
-    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
-        if (!s[2]) return false;
-        for (const char* p = s + 2; *p; p++) {
-            if (!isxdigit((unsigned char)*p)) return false;
-        }
-        return true;
-    }
-    for (const char* p = s; *p; p++) {
-        if (!isdigit((unsigned char)*p)) return false;
-    }
-    return true;
-}
-
 typedef int (*SetFieldHandler)(uint8_t pin, int argc, const char* const* argv);
 struct SetField {
     const char* token;
@@ -559,7 +540,7 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
             return 1;
         }
         condition = isMin ? RULE_BELOW : RULE_ABOVE;  // floor→BELOW, ceiling→ABOVE
-        lo = atof(argv[4]);
+        if (!readNumbers(&argv[4], 1, &lo)) return 1;
     } else {
         // SET <pin> ALARM <min> <max> — two-sided band.
         if (argc < 5) {
@@ -567,8 +548,10 @@ static int set_alarm(uint8_t pin, int argc, const char* const* argv) {
             return 1;
         }
         condition = RULE_OUTSIDE_BAND;
-        lo = atof(argv[3]);
-        hi = atof(argv[4]);
+        float band[2];
+        if (!readNumbers(&argv[3], 2, band)) return 1;
+        lo = band[0];
+        hi = band[1];
         if (!(lo < hi)) {
             msg.control.println(FTXT("ERROR: ALARM band requires min < max (use MIN/MAX for one-sided)"));
             return 1;
@@ -617,7 +600,8 @@ static int set_divider(uint8_t pin, int argc, const char* const* argv) {
         msg.control.println(FTXT("ERROR: DIVIDER requires a ratio (e.g. 0.6 for 2.2k/3.3k)"));
         return 1;
     }
-    float ratio = atof(argv[3]);
+    float ratio;
+    if (!readNumbers(&argv[3], 1, &ratio)) return 1;
     if (ratio <= 0.0f || ratio > 1.0f) {
         msg.control.println(FTXT("ERROR: Divider ratio must be > 0.0 and <= 1.0"));
         return 1;
@@ -726,29 +710,17 @@ static int set_cal_rpm(uint8_t pin, int argc, const char* const* argv,
     Input* input = requireInput(pin);
     if (!input) return 1;
 
-    byte poles;
-    float pulley_ratio;
-    float calibration_mult = 1.0;
-    uint16_t timeout_ms;
-    uint16_t min_rpm;
-    uint16_t max_rpm;
-
-    int paramStart = argStart;
-    bool hasCustomMult = (argc == argStart + 6);
-
-    poles = (byte)atoi(argv[paramStart]);
-    pulley_ratio = atof(argv[paramStart + 1]);
-
-    if (hasCustomMult) {
-        calibration_mult = atof(argv[paramStart + 2]);
-        timeout_ms = (uint16_t)atoi(argv[paramStart + 3]);
-        min_rpm = (uint16_t)atoi(argv[paramStart + 4]);
-        max_rpm = (uint16_t)atoi(argv[paramStart + 5]);
-    } else {
-        timeout_ms = (uint16_t)atoi(argv[paramStart + 2]);
-        min_rpm = (uint16_t)atoi(argv[paramStart + 3]);
-        max_rpm = (uint16_t)atoi(argv[paramStart + 4]);
-    }
+    const bool hasCustomMult = (argc == argStart + 6);
+    const char* const* limits = &argv[argStart + (hasCustomMult ? 3 : 2)];  // timeout, min, max
+    uint32_t poles32, timeout_ms, min_rpm, max_rpm;
+    float ratios[2] = {0.0f, 1.0f};  // pulley ratio, multiplier
+    if (!readWhole(argv[argStart], 0xFFFF, &poles32) ||
+        !readNumbers(&argv[argStart + 1], hasCustomMult ? 2 : 1, ratios) ||
+        !readWhole(limits[0], 0xFFFF, &timeout_ms) ||
+        !readWhole(limits[1], 0xFFFF, &min_rpm) ||
+        !readWhole(limits[2], 0xFFFF, &max_rpm)) return 1;
+    const byte poles = poles32 > 255 ? 255 : (byte)poles32;  // too many either way
+    const float pulley_ratio = ratios[0], calibration_mult = ratios[1];
 
     CalApplyStatus st = applyCalRpm(input, poles, pulley_ratio, calibration_mult,
                                     timeout_ms, min_rpm, max_rpm);
@@ -813,28 +785,17 @@ static int set_cal_speed(uint8_t pin, int argc, const char* const* argv,
     Input* input = requireInput(pin);
     if (!input) return 1;
 
-    uint8_t pulses_per_rev;
-    uint16_t tire_circumference_mm;
-    float final_drive_ratio;
-    float calibration_mult = 1.0;
-    uint16_t timeout_ms;
-    uint16_t max_speed_kph;
-
-    int paramStart = argStart;
-    bool hasCustomMult = (argc == argStart + 6);
-
-    pulses_per_rev = (uint8_t)atoi(argv[paramStart]);
-    tire_circumference_mm = (uint16_t)atoi(argv[paramStart + 1]);
-    final_drive_ratio = atof(argv[paramStart + 2]);
-
-    if (hasCustomMult) {
-        calibration_mult = atof(argv[paramStart + 3]);
-        timeout_ms = (uint16_t)atoi(argv[paramStart + 4]);
-        max_speed_kph = (uint16_t)atoi(argv[paramStart + 5]);
-    } else {
-        timeout_ms = (uint16_t)atoi(argv[paramStart + 3]);
-        max_speed_kph = (uint16_t)atoi(argv[paramStart + 4]);
-    }
+    const bool hasCustomMult = (argc == argStart + 6);
+    const char* const* limits = &argv[argStart + (hasCustomMult ? 4 : 3)];  // timeout, max speed
+    uint32_t pulses32, tire_circumference_mm, timeout_ms, max_speed_kph;
+    float ratios[2] = {0.0f, 1.0f};  // final drive ratio, multiplier
+    if (!readWhole(argv[argStart], 0xFFFF, &pulses32) ||
+        !readWhole(argv[argStart + 1], 0xFFFF, &tire_circumference_mm) ||
+        !readNumbers(&argv[argStart + 2], hasCustomMult ? 2 : 1, ratios) ||
+        !readWhole(limits[0], 0xFFFF, &timeout_ms) ||
+        !readWhole(limits[1], 0xFFFF, &max_speed_kph)) return 1;
+    const uint8_t pulses_per_rev = pulses32 > 255 ? 255 : (uint8_t)pulses32;  // too many either way
+    const float final_drive_ratio = ratios[0], calibration_mult = ratios[1];
 
     CalApplyStatus st = applyCalSpeed(input, pulses_per_rev, tire_circumference_mm,
                                       final_drive_ratio, calibration_mult, timeout_ms,
@@ -899,17 +860,10 @@ static int set_obd_pid(uint8_t pin, int argc, const char* const* argv) {
         return 1;
     }
 
-    bool isHex = (argv[3][0] == '0' && (argv[3][1] == 'x' || argv[3][1] == 'X'));
-    if (isHex && !looksLikePidLiteral(argv[3])) {
+    uint16_t pidVal;
+    if (!parsePidLiteral(argv[3], &pidVal)) {
         msg.control.println(FTXT("ERROR: OBD_PID requires a numeric or 0xNN hex PID"));
         return 1;
-    }
-
-    uint16_t pidVal;
-    if (isHex) {
-        pidVal = (uint16_t)strtoul(argv[3] + 2, nullptr, 16);
-    } else {
-        pidVal = (uint16_t)atoi(argv[3]);
     }
     if (pidVal > 0xFF) {
         msg.control.println(FTXT("ERROR: PID must be between 0x00 and 0xFF"));
@@ -968,15 +922,13 @@ static int set_obd_length(uint8_t pin, int argc, const char* const* argv) {
     // it, whatever is asked. Clients re-send the length they read back, so
     // this must not be an error.
     ObdOutputPid spec;
-    int length;
+    uint32_t length;
+    if (!readWhole(argv[3], 255, &length)) return 1;
     if (input->obd2pid != 0 && obdOutputSpec(input->obd2pid, spec)) {
         length = spec.length;
-    } else {
-        length = atoi(argv[3]);
-        if (length < 1 || length > 5) {
-            msg.control.println(FTXT("ERROR: OBD_LENGTH must be between 1 and 5"));
-            return 1;
-        }
+    } else if (length < 1 || length > 5) {
+        msg.control.println(FTXT("ERROR: OBD_LENGTH must be between 1 and 5"));
+        return 1;
     }
 
     setInputOBD(pin, input->obd2pid, (uint8_t)length);
@@ -1011,7 +963,8 @@ static int set_can_timeout(uint8_t pin, int argc, const char* const* argv) {
         return 1;
     }
 
-    uint16_t timeout_ms = (uint16_t)atoi(argv[3]);
+    uint32_t timeout_ms;
+    if (!readWhole(argv[3], 0xFFFF, &timeout_ms)) return 1;
     if (timeout_ms < 100 || timeout_ms > 30000) {
         msg.control.println(FTXT("ERROR: Timeout must be between 100 and 30000 ms"));
         return 1;
@@ -1021,7 +974,7 @@ static int set_can_timeout(uint8_t pin, int argc, const char* const* argv) {
         memcpy_P(&input->customCalibration.can, input->presetCalibration, sizeof(input->customCalibration.can));
         input->flags.useCustomCalibration = true;
     }
-    input->customCalibration.can.timeout_ms = timeout_ms;
+    input->customCalibration.can.timeout_ms = (uint16_t)timeout_ms;
 
     msg.control.print(FTXT("CAN timeout set for pin "));
     msg.control.print(argv[1]);
@@ -1049,10 +1002,9 @@ static int set_cal_pressure_linear(uint8_t pin, int argc, const char* const* arg
         return 1;
     }
 
-    float vmin = atof(argv[argStart]);
-    float vmax = atof(argv[argStart + 1]);
-    float pmin = atof(argv[argStart + 2]);
-    float pmax = atof(argv[argStart + 3]);
+    float v[4];
+    if (!readNumbers(&argv[argStart], 4, v)) return 1;
+    const float vmin = v[0], vmax = v[1], pmin = v[2], pmax = v[3];
 
     CalApplyStatus st = applyCalLinear(input, vmin, vmax, pmin, pmax);
     switch (st) {
@@ -1106,7 +1058,8 @@ static int set_cal_bias(uint8_t pin, int argc, const char* const* argv,
         return 1;
     }
 
-    float bias = atof(argv[argStart]);
+    float bias;
+    if (!readNumbers(&argv[argStart], 1, &bias)) return 1;
 
     CalApplyStatus st = applyCalBias(input, bias);
     switch (st) {
@@ -1151,10 +1104,9 @@ static int set_cal_steinhart(uint8_t pin, int argc, const char* const* argv,
         return 1;
     }
 
-    float bias_r = atof(argv[argStart]);
-    float a = atof(argv[argStart + 1]);
-    float b = atof(argv[argStart + 2]);
-    float c = atof(argv[argStart + 3]);
+    float v[4];
+    if (!readNumbers(&argv[argStart], 4, v)) return 1;
+    const float bias_r = v[0], a = v[1], b = v[2], c = v[3];
 
     if (a == 0 || b == 0 || c == 0) {
         msg.control.println(FTXT("WARNING: Zero coefficient detected - may indicate error"));
@@ -1198,10 +1150,9 @@ static int set_cal_beta(uint8_t pin, int argc, const char* const* argv,
         return 1;
     }
 
-    float bias_r = atof(argv[argStart]);
-    float beta = atof(argv[argStart + 1]);
-    float r0 = atof(argv[argStart + 2]);
-    float t0 = atof(argv[argStart + 3]);
+    float v[4];
+    if (!readNumbers(&argv[argStart], 4, v)) return 1;
+    const float bias_r = v[0], beta = v[1], r0 = v[2], t0 = v[3];
 
     if (beta < 1000 || beta > 10000) {
         msg.control.println(FTXT("WARNING: Beta typically 2000-6000K. Value may be incorrect."));
@@ -1254,10 +1205,9 @@ static int set_cal_pressure_poly(uint8_t pin, int argc, const char* const* argv,
         return 1;
     }
 
-    float bias_r = atof(argv[argStart]);
-    float a = atof(argv[argStart + 1]);
-    float b = atof(argv[argStart + 2]);
-    float c = atof(argv[argStart + 3]);
+    float v[4];
+    if (!readNumbers(&argv[argStart], 4, v)) return 1;
+    const float bias_r = v[0], a = v[1], b = v[2], c = v[3];
 
     if (applyCalPressurePoly(input, bias_r, a, b, c) != CAL_APPLY_OK) {
         msg.control.println(FTXT("ERROR: bias_r must be > 0"));
@@ -1296,10 +1246,10 @@ static FLASHMEM int set_cal_voltage_divider(uint8_t pin, int argc, const char* c
         return 1;
     }
 
-    float r1 = atof(argv[argStart]);
-    float r2 = atof(argv[argStart + 1]);
-    float correction = (argc > argStart + 2) ? atof(argv[argStart + 2]) : 1.0f;
-    float offset = (argc > argStart + 3) ? atof(argv[argStart + 3]) : 0.0f;
+    float v[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+    const int given = argc - argStart;
+    if (!readNumbers(&argv[argStart], given > 4 ? 4 : (uint8_t)given, v)) return 1;
+    const float r1 = v[0], r2 = v[1], correction = v[2], offset = v[3];
 
     switch (applyCalVoltageDivider(input, r1, r2, correction, offset)) {
         case CAL_APPLY_OK:
@@ -1651,19 +1601,18 @@ int cmd_set(int argc, const char* const* argv) {
     // different shape).
     //
     // Use SET CAN:N <field> ... to configure an existing CAN sensor.
-    if (streq_P(argv[1], PSTR("CAN")) && argc >= 3 && !looksLikePidLiteral(argv[2])) {
+    uint16_t pidVal = 0;
+    if (streq_P(argv[1], PSTR("CAN")) && argc >= 3 && !parsePidLiteral(argv[2], &pidVal)) {
         msg.control.println(FTXT("ERROR: 'SET CAN <pid>' requires a numeric or 0xNN hex PID"));
         msg.control.println(FTXT("  Use 'SET CAN:N <field> ...' to configure an existing CAN sensor"));
         return 1;
     }
     if (streq_P(argv[1], PSTR("CAN")) && argc >= 3) {
-        // Parse PID (supports hex like 0x0C or decimal like 12)
-        uint8_t pid;
-        if (argv[2][0] == '0' && (argv[2][1] == 'x' || argv[2][1] == 'X')) {
-            pid = (uint8_t)strtoul(argv[2] + 2, nullptr, 16);
-        } else {
-            pid = (uint8_t)atoi(argv[2]);
+        if (pidVal > 0xFF) {
+            msg.control.println(FTXT("ERROR: PID must be between 0x00 and 0xFF"));
+            return 1;
         }
+        const uint8_t pid = (uint8_t)pidVal;
 
         // Optional ECU response ID (#511): SCAN PIDS lists each ECU's PIDs,
         // and one only a second ECU (0x7E9 transmission, ...) answers must be

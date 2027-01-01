@@ -1,4 +1,4 @@
-// Native unit test: reading pins and record ids from a command (#818). atoi()
+// Native unit test: reading the numbers in a command (#818, #819). atoi()
 // made pin 0, rule #0 and action #0 the target of any typo.
 #include <unity.h>
 #include <Arduino.h>
@@ -115,6 +115,74 @@ static void test_virtual_slots(void) {
     TEST_ASSERT_EQUAL_UINT8(0xC2, pin("CAN"));
 }
 
+static void test_uint32_never_wraps(void) {
+    uint32_t v = 77;
+    TEST_ASSERT_TRUE(parseUint32("4294967295", 0xFFFFFFFFUL, &v)); TEST_ASSERT_EQUAL_UINT32(4294967295UL, v);
+    v = 77;
+    const char* bad[] = { "4294967296", "42949672950", "99999999999999999999", "96OO", "10s", "" };
+    for (const char* t : bad) TEST_ASSERT_FALSE_MESSAGE(parseUint32(t, 0xFFFFFFFFUL, &v), t);
+    TEST_ASSERT_FALSE(parseUint32("50000001", 50000000, &v));
+    TEST_ASSERT_EQUAL_UINT32(77, v);
+    TEST_ASSERT_TRUE(parseUint32("50000000", 50000000, &v));
+    TEST_ASSERT_TRUE(parseUint32("0", 0, &v));
+    TEST_ASSERT_FALSE(parseUint32("1", 0, &v));
+    // Every value against every small maximum: 9 is above 8 with one digit too
+    for (uint32_t max = 0; max <= 30; max++) {
+        for (uint32_t n = 0; n <= 320; n++) {
+            char t[8]; snprintf(t, sizeof(t), "%u", (unsigned)n);
+            TEST_ASSERT_EQUAL_MESSAGE(n <= max, parseUint32(t, max, &v), t);
+        }
+    }
+}
+
+static void test_number_takes_the_whole_text(void) {
+    float v = 77;
+    const char* bad[] = { "", "12O", "1OO", "1,5", "x", "nan", "inf", "-inf", "infinity", "0x10", " 1", "1 ",
+                          "1.2.3", "-", ".", "e5", "1e", "--1", "1e99", "5V" };
+    for (const char* t : bad) TEST_ASSERT_FALSE_MESSAGE(parseNumber(t, &v), t);
+    TEST_ASSERT_FALSE(parseNumber(nullptr, &v));
+    TEST_ASSERT_EQUAL_FLOAT(77, v);
+    struct { const char* t; float want; } ok[] = { {"0", 0}, {"-40", -40}, {"+3", 3}, {"120.5", 120.5f}, {".5", .5f},
+        {"5.", 5}, {"-6.75e-4", -6.75e-4f}, {"1.87E-9", 1.87e-9f}, {"1e+3", 1000}, {"0.00000008775", 8.775e-8f} };
+    for (auto& c : ok) {
+        TEST_ASSERT_TRUE_MESSAGE(parseNumber(c.t, &v), c.t);
+        TEST_ASSERT_EQUAL_FLOAT(c.want, v);
+    }
+}
+
+static void test_pid_literal_does_not_wrap(void) {
+    uint16_t v = 77;
+    const char* bad[] = { "", "0x", "COOLANT", "0xG1", "1F", "12x", "-5", "0x-5", " 5" };
+    for (const char* t : bad) TEST_ASSERT_FALSE_MESSAGE(parsePidLiteral(t, &v), t);
+    TEST_ASSERT_EQUAL_UINT16(77, v);
+    TEST_ASSERT_TRUE(parsePidLiteral("12", &v));    TEST_ASSERT_EQUAL_UINT16(12, v);
+    TEST_ASSERT_TRUE(parsePidLiteral("0x0C", &v));  TEST_ASSERT_EQUAL_UINT16(12, v);
+    TEST_ASSERT_TRUE(parsePidLiteral("0Xff", &v));  TEST_ASSERT_EQUAL_UINT16(255, v);
+    TEST_ASSERT_TRUE(parsePidLiteral("0x000C", &v)); TEST_ASSERT_EQUAL_UINT16(12, v);
+    const char* big[] = { "256", "268", "0x100", "0x10C", "65548", "0x1000C", "4294967308", "0x10000000C" };
+    for (const char* t : big) {
+        TEST_ASSERT_TRUE_MESSAGE(parsePidLiteral(t, &v), t);   // 268 imported PID 12
+        TEST_ASSERT_TRUE_MESSAGE(v > 0xFF, t);
+    }
+}
+
+static void test_readers_name_what_they_refuse(void) {
+    uint32_t u = 77;
+    reply.clear();
+    TEST_ASSERT_FALSE(readWhole("2OOO", 65535, &u));
+    TEST_ASSERT_NOT_NULL(strstr(reply.out, "ERROR: '2OOO' is not a whole number from 0 to 65535"));
+    float v[3] = { 1, 2, 3 };
+    const char* args[] = { "0.5", "4,5", "x" };
+    reply.clear();
+    TEST_ASSERT_FALSE(readNumbers(args, 3, v));
+    TEST_ASSERT_NOT_NULL(strstr(reply.out, "ERROR: '4,5' is not a number"));
+    TEST_ASSERT_NULL(strstr(reply.out, "'x'"));
+    reply.clear();
+    TEST_ASSERT_TRUE(readNumbers(args, 1, v));
+    TEST_ASSERT_TRUE(readWhole("2000", 65535, &u));
+    TEST_ASSERT_EQUAL_STRING("", reply.out);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_uint_is_digits_only_and_in_range);
@@ -123,5 +191,9 @@ int main(int, char**) {
     RUN_TEST(test_real_pins_still_parse);
     RUN_TEST(test_a_pin_the_board_lacks_is_refused);
     RUN_TEST(test_virtual_slots);
+    RUN_TEST(test_uint32_never_wraps);
+    RUN_TEST(test_number_takes_the_whole_text);
+    RUN_TEST(test_pid_literal_does_not_wrap);
+    RUN_TEST(test_readers_name_what_they_refuse);
     return UNITY_END();
 }

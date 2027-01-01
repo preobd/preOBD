@@ -564,8 +564,8 @@ int cmd_json(int argc, const char* const* argv) {
         // already knows its payload length. Validated up front so an
         // oversized count fails immediately instead of partway through a
         // multi-second transfer.
-        long n = strtol(argv[2], nullptr, 10);
-        if (n <= 0 || (unsigned long)n > (unsigned long)(JSON_IMPORT_MAX_BYTES - 1)) {
+        uint32_t n;
+        if (!parseUint32(argv[2], JSON_IMPORT_MAX_BYTES - 1, &n) || n == 0) {
             msg.control.print(FTXT("ERROR: byte count must be 1-"));
             msg.control.println(JSON_IMPORT_MAX_BYTES - 1);
             return 1;
@@ -1023,7 +1023,8 @@ int cmd_test(int argc, const char* const* argv) {
         if (!pinOk) return 1;   // parsePin() said why
         Input* in = requireInput(pin);   // prints standard error if unconfigured
         if (!in) return 1;
-        float v = atof(argv[3]);
+        float v = NAN;   // "NAN" injects a dead sensor
+        if (!streq_P(argv[3], PSTR("NAN")) && !readNumbers(&argv[3], 1, &v)) return 1;
         if (!injectInputValue(getInputIndex(pin), v)) {
             msg.control.println(FTXT("ERROR: could not inject (input not enabled?)"));
             return 1;
@@ -1547,7 +1548,8 @@ int cmd_scan(int argc, const char* const* argv) {
         // Get duration (default 10 seconds)
         uint16_t duration = 10000;
         if (nArgs >= 3) {
-            long ms = atol(argv[2]);
+            uint32_t ms;
+            if (!readWhole(argv[2], 0xFFFFFFFFUL, &ms)) return 1;
             if (ms < 1000) {
                 msg.control.println(FTXT("ERROR: Duration must be at least 1000ms"));
                 return 1;
@@ -1622,8 +1624,8 @@ int cmd_at(int argc, const char* const* argv) {
         return 1;
     }
 
-    const int n = atoi(argv[1]);                    // int first: 257 must not wrap to 1
-    if (n < 1 || n > NUM_SERIAL_PORTS) {
+    uint16_t n;
+    if (!parseUint(argv[1], NUM_SERIAL_PORTS, &n) || n == 0) {
         msg.control.print(FTXT("ERROR: Invalid port (1-"));
         msg.control.print(NUM_SERIAL_PORTS);
         msg.control.println(FTXT(")"));

@@ -126,7 +126,7 @@ if any(i.get("application") == "ENGINE_RPM" for i in base.get("inputs", [])):
 # ---- 1. CLEAR detaches -------------------------------------------------------
 r = cmd(f"SET {A} ENGINE_RPM W_PHASE_RPM") + cmd(f"SET {B} ENGINE_RPM W_PHASE_RPM")
 # B: 1 pulse per rev, 2 s timeout, 1..100000 RPM, so any edge pair reads in range
-r += cmd(f"SET {B} CAL RPM 2 1.0 2000 1 100000")
+r += cmd(f"SET {B} CAL RPM 2 1.0 2000 1 60000")
 check("two RPM inputs set", "ERROR" not in r, r)
 r = cmd(f"CLEAR {A}")
 check(f"CLEAR {A}", "ERROR" not in r, r)
