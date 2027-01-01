@@ -4,6 +4,9 @@
  * Contains all VDO sensor calibrations stored in PROGMEM (flash memory).
  * Includes thermistor lookup tables, Steinhart-Hart coefficients, and
  * pressure sensor polynomial calibrations.
+ *
+ * "SingleViu manual" below is the Continental/VDO SingleViu operating manual,
+ * 28-0190-0113.1, rev 3.0, 14/06/2023, Appendix B (sensor curves).
  */
 
 #ifndef VDO_CALIBRATIONS_H
@@ -14,7 +17,9 @@
 #include "../../sensor_calibration_data.h"
 
 // ===== VDO 120°C (323 095) TABLE DATA =====
-// Source: VDO datasheet and empirical measurements
+// Source: VDO datasheet and empirical measurements (revision not recorded)
+// Agrees with SingleViu manual curve 5.3 (thermistor 92-027-004), 40-120°C.
+// Below 40°C isn't in the manual.
 // Valid range: 0°C to 150°C (extrapolated beyond 120°C)
 // Resistance vs Temperature lookup table for VDO 120°C (323 095) sensors
 static const float vdo120_resistance[] PROGMEM = {
@@ -29,6 +34,8 @@ static const float vdo120_temperature[] PROGMEM = {
 };
 
 // ===== VDO 150°C (323 057) TABLE DATA =====
+// Agrees with SingleViu manual curve 5.5 (thermistor 92-027-006), 50-150°C.
+// Points outside that range aren't in the manual.
 // Resistance vs Temperature lookup table for VDO 150°C (323 057) sensors
 static const float vdo150_resistance[] PROGMEM = {
     3240.18, 2473.60, 1905.87, 1486.65, 1168.64, 926.71, 739.98, 594.90, 481.53,
@@ -87,7 +94,7 @@ static const PROGMEM ThermistorSteinhartCalibration vdo150_steinhart_cal = {
 // ===== PRESSURE SENSOR CALIBRATIONS =====
 
 // VDO 5-bar (360 003) pressure sensor polynomial calibration
-// Source: VDO datasheet curve-fit
+// Source: VDO datasheet curve-fit; agrees with SingleViu manual curve 3.11
 // Polynomial: R = -0.3682*P² + 36.465*P + 10.648
 // Valid range: 0-5 bar
 // Bias: SENSOR_BIAS_LOW_Z (100Ω)
@@ -99,7 +106,7 @@ static const PROGMEM PolynomialCalibration vdo5bar_polynomial_cal = {
 };
 
 // VDO 2-bar (360 043) pressure sensor polynomial calibration
-// Source: VDO datasheet curve-fit
+// Source: VDO datasheet curve-fit; agrees with SingleViu manual curve 3.14
 // Polynomial: R = -3.1515*P² + 93.686*P + 9.6307
 // Valid range: 0-2 bar
 // Bias: SENSOR_BIAS_LOW_Z (100Ω)
@@ -113,7 +120,7 @@ static const PROGMEM PolynomialCalibration vdo2bar_polynomial_cal = {
 // ===== PRESSURE SENSOR TABLE DATA =====
 
 // VDO 2-bar (360 043) table - Resistance in ASCENDING order
-// Source: VDO datasheet
+// Source: VDO datasheet; agrees with SingleViu manual curve 3.14
 static const float vdo2bar_resistance[] PROGMEM = {
     10.0, 55.0, 100.0, 144.0, 168.0, 184.0
 };
@@ -122,7 +129,7 @@ static const float vdo2bar_pressure[] PROGMEM = {
 };
 
 // VDO 5-bar (360 003) table - Resistance in ASCENDING order
-// Source: VDO datasheet
+// Source: VDO datasheet; agrees with SingleViu manual curve 3.11
 static const float vdo5bar_resistance[] PROGMEM = {
     10.0, 48.0, 82.0, 116.0, 184.0
 };
@@ -214,7 +221,7 @@ static const PROGMEM PressureTableCalibration vdo25bar_table_cal = {
 };
 
 // ===== VDO 80 PSI OIL PRESSURE (US MARKET) TABLE DATA =====
-// Source: VDO SingleViu manual curve 5.12
+// Source: VDO SingleViu manual curve 3.12
 // Valid range: 0-80 PSI, 240-34Ω (DESCENDING resistance)
 // Stored in DESCENDING resistance order (high R = low pressure)
 // Pressure values stored as bar (1 PSI = 0.0689476 bar)
@@ -233,6 +240,7 @@ static const PROGMEM PressureTableCalibration vdo80psi_table_cal = {
 };
 
 // ===== VDO FUEL LEVEL SENSOR TABLE DATA =====
+// Source: VDO SingleViu manual curves 2.1 to 2.4
 // Level values: 0.0 = Empty, 100.0 = Full
 
 // Curve 2.1: 3-180Ω ascending (European standard)

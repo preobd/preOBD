@@ -5,7 +5,7 @@
  * resistance-to-pressure conversion. Used by VDO 2-bar and 5-bar sensors.
  *
  * Polynomial: R = A*P² + B*P + C
- * Solved for P using quadratic formula: P = (-B - sqrt(B² - 4*A*(C-R))) / (2*A)
+ * Solved for P with the quadratic formula, taking the solution nearest zero.
  */
 
 #include "../../../config.h"
@@ -78,8 +78,12 @@ void readPressurePolynomial(Input *ptr) {
         return;
     }
 
-    // Take the positive root (pressure is always positive)
-    float pressure = (-b - sqrt(discriminant)) / (2.0 * a);
+    // Two pressures give this resistance; the sender's is the one nearest zero
+    // (#841: the other one read 99 bar at rest on a VDO 5 bar). This form of the
+    // formula gives it for a sender that rises (b > 0) or falls (b < 0) with
+    // pressure, and doesn't divide by a.
+    float root = sqrt(discriminant);
+    float pressure = 2.0f * c / (b < 0 ? root - b : -root - b);
 
     ptr->value = pressure;  // Store in bar
 }

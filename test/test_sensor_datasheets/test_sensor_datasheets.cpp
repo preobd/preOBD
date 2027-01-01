@@ -1,18 +1,39 @@
-// Native unit test: sensor presets against their makers' formulas (#839).
+// Native unit test: sensor presets against their makers' documents (#839).
 //
-// Each case computes the voltage the datasheet gives for a pressure, feeds it
+// VDO: each resistance printed in the SingleViu manual goes through the real
+// driver and must give the value printed with it.
+//
+// MPX: each case computes the voltage the datasheet gives for a pressure, feeds it
 // to the real driver, and expects that pressure back. The formula is written
 // out here on its own, so a wrong preset can't agree with itself.
 #include <unity.h>
 #include <Arduino.h>
 #include <math.h>
 #include <string.h>
+#include <initializer_list>
 
 #include "../../src/sensors/drivers/linear/linear_sensor.cpp"
+#include "../../src/sensors/drivers/thermistors/table.cpp"
+#include "../../src/sensors/drivers/thermistors/steinhart.cpp"
+#include "../../src/sensors/drivers/pressure/table.cpp"
+#include "../../src/sensors/drivers/pressure/polynomial.cpp"
+#include "../../src/sensors/drivers/level/table.cpp"
 #include "../../src/sensors/sensor_calibration_data/nxp/nxp_calibrations.h"
+#include "../../src/sensors/sensor_calibration_data/vdo/vdo_calibrations.h"
 
 static int nextAdc = 0;
 int readAnalogPin(int, bool* isValid) { *isValid = true; return nextAdc; }
+
+// The resistance the next read finds: exact, so no ADC rounding in the way
+static float nextOhms = 0;
+float calculateResistance(int, float) { return nextOhms; }
+
+// The real interpolate(); its pin and resistance helpers are faked above
+#define readAnalogPin realReadAnalogPin
+#define calculateResistance realCalculateResistance
+#include "../../src/sensors/drivers/sensor_utils.cpp"
+#undef readAnalogPin
+#undef calculateResistance
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -53,8 +74,86 @@ static void test_no_signal_is_nan(void) {
     TEST_ASSERT_TRUE(isnan(readKpa(&mpx5700ap_linear_cal, 0.0f)));
 }
 
+// ---- VDO: SingleViu manual 28-0190-0113.1, rev 3.0, 14/06/2023, Appendix B ----
+
+struct Pt { float value, ohms; };
+
+template <size_t N>
+static void checkCurve(const char* name, void (*read)(Input*), CalibrationType type,
+                       const void* cal, const Pt (&pts)[N], float tol, float scale = 1.0f) {
+    for (const Pt& p : pts) {
+        Input in;
+        memset(&in, 0, sizeof(in));
+        in.pin = 14;
+        in.calibrationType = type;
+        in.presetCalibration = cal;
+        nextOhms = p.ohms;
+        read(&in);
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(tol, p.value * scale, in.value, name);
+    }
+}
+
+// The manual rounds to whole ohms, about 1 degree at the hot end
+static void test_vdo_temperature(void) {
+    static const Pt curve5_3[] = {{40,291},{50,197},{60,134},{70,97},{80,70},{90,51},{100,38},{110,29},{120,22}};
+    static const Pt curve5_5[] = {{50,322},{60,221},{75,131},{90,83},{100,62},{110,47},{125,32},{140,23},{150,19}};
+    static const Pt curve5_1[] = {{60,483},{80,265},{100,151},{120,85},{140,53},{160,32},{180,21},{200,14}};
+    checkCurve("120 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo120_lookup_cal, curve5_3, 1.5f);
+    checkCurve("120 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo120_steinhart_cal, curve5_3, 1.5f);
+    checkCurve("150 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo150_lookup_cal, curve5_5, 1.5f);
+    checkCurve("150 formula", readThermistorSteinhart, CAL_THERMISTOR_STEINHART, &vdo150_steinhart_cal, curve5_5, 1.5f);
+    checkCurve("200 table", readThermistorLookup, CAL_THERMISTOR_TABLE, &vdo200_lookup_cal, curve5_1, 0.01f);
+}
+
+static void test_vdo_pressure(void) {
+    static const Pt curve3_14[] = {{0,10},{0.25f,33},{0.5f,56},{0.75f,78},{1,100},{1.25f,122},{1.5f,143},{1.75f,164},{2,184}};
+    static const Pt curve3_11[] = {{0,11},{0.5f,29},{1,47},{1.5f,65},{2,82},{2.5f,100},{3,117},{3.5f,134},{4,151},{4.5f,167},{5,184}};
+    static const Pt curve3_2[] = {{0,10},{1,31},{2,52},{3,71},{4,90},{5,107},{6,124},{7,140},{8,156},{9,170},{10,184}};
+    static const Pt curve3_5[] = {{0,10},{2.5f,32},{5,53},{7.5f,73},{10,91},{12.5f,109},{15,125},{17.5f,141},{20,156},{22.5f,170},{25,184}};
+    static const Pt curve3_12psi[] = {{0,240},{10,198},{20,177},{25,148},{30,120},{35,104},{40,82},{60,63},{80,34}};
+    checkCurve("2 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo2bar_table_cal, curve3_14, 0.02f);
+    checkCurve("2 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo2bar_polynomial_cal, curve3_14, 0.02f);
+    checkCurve("5 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo5bar_table_cal, curve3_11, 0.05f);
+    checkCurve("5 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo5bar_polynomial_cal, curve3_11, 0.05f);
+    checkCurve("10 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo10bar_table_cal, curve3_2, 0.001f);
+    checkCurve("10 bar formula", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, &vdo10bar_polynomial_cal, curve3_2, 0.05f);
+    checkCurve("25 bar table", readPressureTable, CAL_PRESSURE_TABLE, &vdo25bar_table_cal, curve3_5, 0.001f);
+    checkCurve("80 PSI table", readPressureTableDescending, CAL_PRESSURE_TABLE, &vdo80psi_table_cal, curve3_12psi, 0.001f, 0.0689476f);
+}
+
+// A custom PRESSURE_POLY works for a sender that falls with pressure, and for a
+// straight line (a = 0), as well as for VDO's rising curve (#841)
+static void test_custom_polynomial_shapes(void) {
+    static const PolynomialCalibration falling = {100.0f, 1.5f, -45.0f, 240.0f};
+    static const PolynomialCalibration risingUp = {100.0f, 1.5f, 30.0f, 10.0f};
+    static const PolynomialCalibration line = {100.0f, 0.0f, 35.0f, 10.0f};
+    for (const PolynomialCalibration* cal : {&falling, &risingUp, &line}) {
+        Pt pts[6];
+        for (int i = 0; i < 6; i++) {
+            float p = (float)i;
+            pts[i] = {p, cal->poly_a * p * p + cal->poly_b * p + cal->poly_c};
+        }
+        checkCurve("custom", readPressurePolynomial, CAL_PRESSURE_POLYNOMIAL, cal, pts, 0.001f);
+    }
+}
+
+static void test_vdo_fuel_level(void) {
+    static const Pt curve2_1[] = {{0,3},{12.5f,21},{25,45},{37.5f,65},{50,85},{62.5f,112},{75,138},{87.5f,159},{100,180}};
+    static const Pt curve2_2[] = {{0,240},{12.5f,197},{25,153},{37.5f,128},{50,103},{62.5f,85},{75,68},{87.5f,51},{100,34}};
+    static const Pt curve2_3[] = {{0,75},{12.5f,66},{25,57},{37.5f,48},{50,39},{62.5f,30},{75,21},{87.5f,12},{100,3}};
+    static const Pt curve2_4[] = {{0,0},{12.5f,11},{25,23},{37.5f,34},{50,45},{62.5f,56},{75,68},{87.5f,79},{100,90}};
+    checkCurve("3-180", readLevelTable, CAL_LEVEL_TABLE, &vdo_fuel180_table_cal, curve2_1, 0.01f);
+    checkCurve("240-34", readLevelTable, CAL_LEVEL_TABLE, &vdo_fuel240_table_cal, curve2_2, 0.01f);
+    checkCurve("75-3", readLevelTable, CAL_LEVEL_TABLE, &vdo_fuel75_table_cal, curve2_3, 0.01f);
+    checkCurve("0-90", readLevelTable, CAL_LEVEL_TABLE, &vdo_fuel90_table_cal, curve2_4, 0.01f);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_vdo_temperature);
+    RUN_TEST(test_vdo_pressure);
+    RUN_TEST(test_custom_polynomial_shapes);
+    RUN_TEST(test_vdo_fuel_level);
     RUN_TEST(test_mpx4250ap);
     RUN_TEST(test_mpx5700ap);
     RUN_TEST(test_no_signal_is_nan);
