@@ -58,7 +58,7 @@
 // One line per console source (#624: two here, primary and secondary). The
 // stack peaks at a measured 633 B (SAVE), so keep static RAM ≲ 89% (#523).
 #define CLI_CMD_BUFFER_SIZE     128   // one line: 127 chars + NUL
-#define CLI_MAX_ARGS            9     // longest cmd: set <name> rpm 4 <4 pairs> <max>
+#define CLI_MAX_ARGS            16    // words past this are ignored; RULE ADD takes up to 14 (#834)
 
 // ===== JSON CAPABILITY (CEILING — AVR RAM can't host it) =====
 #define SUPPORTS_JSON_CONFIG        0

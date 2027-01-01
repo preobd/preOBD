@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mistyped number in a command is refused, not cut short or read as 0; before, `ALARM MAX 12O` set a limit of 12 and `SET CAN 268` imported PID 12
 - A mistyped pin, rule id or action id is refused; before, `SET D5 …` set up pin 0, and `RULE DEL x` or `ACTION DEL x` deleted rule or action 0
 - Mega: alternator (W-phase) RPM works on its default settings (12 poles, 3:1); before, it showed an error unless you had set your own with `CAL RPM`
+- Mega: commands longer than 9 words are read whole; before, a long `RULE ADD` lost its last words without an error (a rule set to `NONE` or `INFO` became an `ALARM`), and `CAL RPM` and `CAL SPEED` were refused with a multiplier
 - Engine RPM and Fuel Pressure are offered when you add an input in the web console; before, they could only be set by typing the command
 
 ## [0.19.0-beta] - 2026-12-23
