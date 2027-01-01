@@ -1,0 +1,22 @@
+diff --git a/src/console/command_dispatch.cpp b/src/console/command_dispatch.cpp
+index bc5af8c8..41179368 100644
+--- a/src/console/command_dispatch.cpp
++++ b/src/console/command_dispatch.cpp
+@@ -83,6 +83,17 @@ int dispatchSubcommand(const Subcommand* table, uint8_t tableLen,
+ int dispatchCommand(int argc, const char* const* argv) {
+     if (argc == 0) return 0;
+ 
++    // Bench only (tools/bench/mega_rpm.py): BP <n> puts 1000000/(n+1) Hz on pin 3; 0 stops
++    if (argc == 2 && strcmp(argv[0], "BP") == 0) {
++        uint16_t n = (uint16_t)atol(argv[1]);
++        TCCR3A = _BV(COM3C0); TCCR3B = _BV(WGM32);  // stopped; CTC first, PWM mode holds OCR3x writes back
++        if (n) {
++            TCNT3 = 0; OCR3A = n; OCR3C = 0;
++            DDRE |= _BV(5); TCCR3B |= _BV(CS31);
++        }
++        return 0;
++    }
++
+     // Convert command name to uppercase for comparison
+     char cmdUpper[32];
+     strncpy(cmdUpper, argv[0], sizeof(cmdUpper) - 1);

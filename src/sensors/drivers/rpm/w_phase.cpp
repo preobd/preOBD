@@ -11,7 +11,6 @@
 #include "../../../core/platform.h"
 #include "../../../inputs/input.h"
 #include "../../calibration_types.h"
-#include "../../sensor_library.h"
 #include "../../../core/message_api.h"
 #include "../../../core/log_tags.h"
 #include "rpm_window.h"
@@ -142,16 +141,17 @@ void readWPhaseRPM(Input *ptr) {
         min_rpm = ptr->customCalibration.rpm.min_rpm;
         max_rpm = ptr->customCalibration.rpm.max_rpm;
     } else {
-        // Use preset calibration from sensor library
-        const SensorInfo* sensorInfo = getSensorByIndex(ptr->sensorIndex);
-        if (sensorInfo && sensorInfo->defaultCalibration) {
-            const RPMCalibration* cal = (const RPMCalibration*)sensorInfo->defaultCalibration;
-            poles = cal->poles;
-            pulley_ratio = cal->pulley_ratio;
-            calibration_mult = cal->calibration_mult;
-            timeout_ms = cal->timeout_ms;
-            min_rpm = cal->min_rpm;
-            max_rpm = cal->max_rpm;
+        // Preset calibration: it lives in PROGMEM, so copy it to RAM first. A
+        // plain dereference reads the wrong memory on AVR (#829).
+        if (ptr->presetCalibration) {
+            RPMCalibration cal;
+            memcpy_P(&cal, ptr->presetCalibration, sizeof(cal));
+            poles = cal.poles;
+            pulley_ratio = cal.pulley_ratio;
+            calibration_mult = cal.calibration_mult;
+            timeout_ms = cal.timeout_ms;
+            min_rpm = cal.min_rpm;
+            max_rpm = cal.max_rpm;
         } else {
             // Fallback defaults (12-pole, 3:1 ratio)
             poles = 12;             // Most common automotive alternator
